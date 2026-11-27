@@ -37,7 +37,8 @@ function bridgeConfig(env) {
  * @param {Record<string, string|undefined>} env
  * @returns {Readonly<{host: string, port: number, dbPath: string, siteOrigin: string,
  *   allowedOrigins: string[], adminEmails: string[], secureCookies: boolean,
- *   providers: {google: object|null, github: object|null}}>}
+ *   providers: {google: object|null, github: object|null},
+ *   market: {token: string|null, tokenExpires: string|null}}>}
  */
 export function loadConfig(env = process.env) {
   const siteOrigin = env.SITE_ORIGIN || 'https://blogspro.in';
@@ -46,6 +47,11 @@ export function loadConfig(env = process.env) {
     oauthBridge,
     // Bearer token for /api/service/* (pipeline and Cloudflare workers); null = off.
     serviceToken: serviceToken(env),
+    // Upstox Analytics Token (read-only, valid one year); null = market routes off.
+    market: Object.freeze({
+      token: (env.UPSTOX_ANALYTICS_TOKEN || '').trim() || null,
+      tokenExpires: (env.UPSTOX_ANALYTICS_TOKEN_EXPIRES || '').trim() || null
+    }),
     host: env.HOST || '127.0.0.1',
     port: Number(env.PORT || DEFAULT_PORT),
     dbPath: env.DB_PATH || '/var/lib/blogspro-api/blogspro.db',

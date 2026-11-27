@@ -10,14 +10,18 @@ import { HttpError, sendJson, isTrustedOrigin, createRateLimiter, log } from './
 import { handleAuth } from './routes/auth.js';
 import { handleData } from './routes/data.js';
 import { handleService } from './routes/service.js';
+import { handleMarket } from './routes/market.js';
+import { createUpstoxClient } from './market/upstox.js';
+import { createMarketService } from './market/service.js';
+import { INSTRUMENTS, DEFAULT_SYMBOLS } from './market/instruments.js';
 
 const MINUTE = 60_000;
 
 /**
  * @param {ReturnType<import('./config.js').loadConfig>} config
- * @param {{fetchImpl?: typeof fetch}} [deps] injectable for tests
+ * @param {{fetchImpl?: typeof fetch, now?: () => number}} [deps] injectable for tests
  */
-export function createApp(config, { fetchImpl = (...args) => fetch(...args) } = {}) {
+export function createApp(config, { fetchImpl = (...args) => fetch(...args), now } = {}) {
   const db = openDatabase(config.dbPath);
   const sessions = createSessionStore(db);
   const users = createUserRepository(db, { adminEmails: config.adminEmails });
@@ -27,8 +31,16 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args) } = 
     register: createRateLimiter({ max: 10, windowMs: 60 * MINUTE }),
     subscribe: createRateLimiter({ max: 20, windowMs: 60 * MINUTE }),
     // Counts only failed service-token attempts.
-    service: createRateLimiter({ max: 20, windowMs: 15 * MINUTE })
+    service: createRateLimiter({ max: 20, windowMs: 15 * MINUTE }),
+    market: createRateLimiter({ max: 120, windowMs: MINUTE })
   };
+  // No token: the market routes answer 503 and everything else works as before.
+  const market = config.market.token
+    ? createMarketService({
+      client: createUpstoxClient({ token: config.market.token, fetchImpl }),
+      instruments: INSTRUMENTS, prioritySymbols: DEFAULT_SYMBOLS, now
+    })
+    : null;
 
   async function handle(req, res) {
     const url = new URL(req.url, config.siteOrigin);
@@ -36,6 +48,8 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args) } = 
       if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true });
       // Bearer-token routes for the pipeline and workers: no cookies, so no CSRF origin check.
       if (await handleService({ req, res, url, config, documents, limits })) return;
+      // Public GET-only market data: no cookies or session involved.
+      if (await handleMarket({ req, res, url, market, limits })) return;
       if (!isTrustedOrigin(req, config.allowedOrigins)) throw new HttpError(403, 'Cross-site request refused.');
 
       const userId = sessions.userIdFor(readCookie(req.headers.cookie, SESSION_COOKIE));
