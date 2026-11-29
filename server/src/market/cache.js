@@ -4,9 +4,10 @@
  */
 
 /**
- * @param {{ttlMs: number, now?: () => number}} options
+ * @param {{ttlMs: number, retryMs?: number, now?: () => number}} options `retryMs` is the wait
+ *   after a failed load
  */
-export function createCache({ ttlMs, now = () => Date.now() }) {
+export function createCache({ ttlMs, retryMs = ttlMs, now = () => Date.now() }) {
   let entry = null; // {value, asOf} of the last successful load
   let failure = null; // error of the last load, when it failed
   let nextLoadAt = 0;
@@ -25,7 +26,7 @@ export function createCache({ ttlMs, now = () => Date.now() }) {
       nextLoadAt = now() + ttlMs;
     } catch (error) {
       failure = error;
-      nextLoadAt = now() + Math.max(ttlMs, error?.retryAfterMs ?? 0);
+      nextLoadAt = now() + Math.max(retryMs, error?.retryAfterMs ?? 0);
     } finally {
       inFlight = null;
     }

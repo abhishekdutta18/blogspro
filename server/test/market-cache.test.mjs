@@ -57,6 +57,28 @@ test('with no good value a failure rejects, and is not retried within the TTL', 
   assert.equal(source.calls, 1);
 });
 
+test('retryMs shortens the wait after a failure, not the TTL after success', async () => {
+  const clock = { time: 0 };
+  let calls = 0;
+  let broken = true;
+  const cache = createCache({ ttlMs: 3_600_000, retryMs: 60_000, now: () => clock.time });
+  const get = () => cache.get(async () => {
+    calls += 1;
+    if (broken) throw new Error('down');
+    return 'ok';
+  });
+  await assert.rejects(get);
+  clock.time += 59_999;
+  await assert.rejects(get);
+  assert.equal(calls, 1);
+  clock.time += 1;
+  broken = false;
+  assert.equal((await get()).value, 'ok');
+  clock.time += 3_599_999;
+  await get();
+  assert.equal(calls, 2);
+});
+
 test('retryAfterMs on the error holds retries off for that long', async () => {
   const { clock, source, get } = harness();
   source.error = Object.assign(new Error('limited'), { retryAfterMs: 60_000 });
