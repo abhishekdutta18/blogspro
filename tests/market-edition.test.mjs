@@ -197,6 +197,26 @@ test('parseOverview keeps paragraphs the model filed under numbered keys such as
   assert.deepEqual(onlyNumbered.india, ['i1', 'i2'], 'a reply with no plain "india" key still has an India section');
 });
 
+test('parseOverview splits an India list that holds every paragraph back into India, global and macro', () => {
+  // Shape of Sarvam's 27 Nov evening and 29 Nov weekly overviews: all 10 paragraphs (4+3+3) under "india".
+  // The cap kept 5 and dropped 5; global and macro came out empty.
+  const india = Array.from({ length: 10 }, (_, i) => `p${i + 1}`);
+  const overview = parseOverview(JSON.stringify({ title: 'T', summary: 's', india, global: [], macro: [] }));
+  assert.deepEqual(overview.india, ['p1', 'p2', 'p3', 'p4']);
+  assert.deepEqual(overview.global, ['p5', 'p6', 'p7']);
+  assert.deepEqual(overview.macro, ['p8', 'p9', 'p10']);
+
+  const seven = parseOverview(JSON.stringify({ title: 'T', india: Array.from({ length: 7 }, (_, i) => `p${i + 1}`) }));
+  assert.deepEqual([seven.india.length, seven.global.length, seven.macro.length], [4, 3, 0]);
+
+  const five = parseOverview(JSON.stringify({ title: 'T', india: ['a', 'b', 'c', 'd', 'e'] }));
+  assert.deepEqual(five.india, ['a', 'b', 'c', 'd', 'e'], 'within the cap: a long India section, not a flattened reply');
+  assert.deepEqual(five.global, []);
+
+  const withGlobal = parseOverview(JSON.stringify({ title: 'T', india: Array.from({ length: 7 }, (_, i) => `p${i + 1}`), global: ['g'] }));
+  assert.deepEqual(withGlobal.global, ['g'], 'only split when both other sections are empty');
+});
+
 test('writer prompts show several paragraph slots per list, so models do not copy a one-item array', () => {
   const context = {
     edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [], board: null,

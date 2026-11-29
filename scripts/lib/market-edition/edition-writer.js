@@ -28,6 +28,8 @@ const SHARED_RULES = [
  * A JSON-shape list with one slot per expected paragraph. Models copy the shape literally: a one-item example
  * (["4 paragraphs: ..."]) came back as one paragraph, or as one paragraph under each of india, india_2, ...
  */
+/** Paragraphs the overview prompt asks for per section; also used to split a reply that put them all under india. */
+const OVERVIEW_SLOTS = Object.freeze({ india: 4, global: 3, macro: 3 });
 const slots = (count, what) => Array.from({ length: count }, (_, i) => `paragraph ${i + 1} of ${count}: ${what}`);
 
 /** Numbered headline list for prompts, with the feed summary when there is one. */
@@ -61,9 +63,9 @@ export function overviewPrompt(context) {
   ], {
     title: 'specific headline for this edition, under 90 characters',
     summary: '2-3 sentences: the most important takeaway',
-    india: slots(4, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move; 100-140 words'),
-    global: slots(3, 'US, Europe and Asia, and what they mean for India; 100-140 words'),
-    macro: slots(3, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets; 100-140 words'),
+    india: slots(OVERVIEW_SLOTS.india, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move; 100-140 words'),
+    global: slots(OVERVIEW_SLOTS.global, 'US, Europe and Asia, and what they mean for India; 100-140 words'),
+    macro: slots(OVERVIEW_SLOTS.macro, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets; 100-140 words'),
   });
 }
 
@@ -159,9 +161,31 @@ export function regroupSections(json) {
 }
 
 /** A section's cleaned paragraphs, logging any cut by its cap so a long or misfiled reply is visible. */
+const cleanAll = (items) => cleanList(items, { limit: Number.MAX_SAFE_INTEGER });
+
+/**
+ * Sections with a flattened reply undone: when every paragraph sits under india (more than its cap) and global
+ * and macro are empty, the paragraphs are dealt back out in the prompt's order and counts (4, 3, 3).
+ * Sarvam did this on 27 Nov and in the 29 Nov weekly; the cap kept 5 of 10 and the other regions were empty.
+ * @param {Record<string, unknown[]>} sections
+ * @returns {Record<string, string[]>}
+ */
+function unflattenSections(sections) {
+  const cleaned = Object.fromEntries(OVERVIEW_SECTIONS.map((k) => [k, cleanAll(sections[k])]));
+  const { india, global, macro } = cleaned;
+  if (india.length <= SECTION_LIMITS.india || global.length > 0 || macro.length > 0) return cleaned;
+  const globalEnd = OVERVIEW_SLOTS.india + OVERVIEW_SLOTS.global;
+  console.warn(`⚠️ [Edition] Overview: all ${india.length} paragraphs were under india; split them ${OVERVIEW_SLOTS.india}/${OVERVIEW_SLOTS.global}/${OVERVIEW_SLOTS.macro} by position`);
+  return {
+    india: india.slice(0, OVERVIEW_SLOTS.india),
+    global: india.slice(OVERVIEW_SLOTS.india, globalEnd),
+    macro: india.slice(globalEnd),
+  };
+}
+
 function sectionList(sections, key) {
   const limit = SECTION_LIMITS[key];
-  const all = cleanList(sections[key], { limit: Number.MAX_SAFE_INTEGER });
+  const all = cleanAll(sections[key]);
   if (all.length > limit) console.warn(`⚠️ [Edition] Overview ${key}: dropped ${all.length - limit} paragraph(s) over the cap of ${limit}`);
   return all.slice(0, limit);
 }
@@ -169,9 +193,10 @@ function sectionList(sections, key) {
 /** Normalised overview, or null when unusable. `lenient` repairs a cut-off reply (last attempt only). */
 export function parseOverview(reply, { lenient = false } = {}) {
   const json = extractJson(reply, { repair: lenient });
-  const { sections, moved } = regroupSections(json);
+  const { sections: regrouped, moved } = regroupSections(json);
   const title = cleanText(json?.title, 120);
   if (moved > 0) console.warn(`⚠️ [Edition] Overview: moved ${moved} misfiled paragraph(s) back to their section`);
+  const sections = unflattenSections(regrouped);
   const india = sectionList(sections, 'india');
   if (!title || india.length === 0) return null;
   return {
