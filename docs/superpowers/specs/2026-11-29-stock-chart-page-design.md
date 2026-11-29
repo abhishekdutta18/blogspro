@@ -67,7 +67,8 @@ History costs one upstream call per symbol and range, and Upstox allows 2,000 st
 
 - Our history calls are capped at 1,500 per 30 minutes and 300 per minute; 300 of the 30-minute allowance is
   reserved for the default UI symbols.
-- Each address may make 30 history requests per minute.
+- Each address may make 30 history requests per minute and 200 per 30 minutes.
+- Upstox calls are also capped at 25 per second.
 - The cache holds at most 500 symbol-and-range entries, dropping the least recently used.
 - At the cap: cached candles are served as stale; otherwise 503.
 

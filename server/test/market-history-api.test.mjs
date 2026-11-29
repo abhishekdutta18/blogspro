@@ -14,11 +14,11 @@ const candles = () => reply(200, { status: 'success', data: { candles: ROWS } })
 const servers = [];
 after(() => servers.forEach(s => s.close()));
 
-async function start({ upstream = candles, env = { UPSTOX_ANALYTICS_TOKEN: TOKEN } } = {}) {
+async function start({ upstream = candles, env = { UPSTOX_ANALYTICS_TOKEN: TOKEN },
+  now = () => Date.parse('2026-11-27T04:00:00Z') } = {}) {
   const calls = [];
   const fetchImpl = async url => { calls.push(new URL(url)); return upstream(); };
-  const app = createApp(loadConfig({ DB_PATH: ':memory:', ...env }),
-    { fetchImpl, now: () => Date.parse('2026-11-27T04:00:00Z') });
+  const app = createApp(loadConfig({ DB_PATH: ':memory:', ...env }), { fetchImpl, now });
   const server = createServer(app.handle);
   servers.push(server);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -68,6 +68,21 @@ test('each address gets 30 history requests a minute', async () => {
   assert.equal((await call('/api/market/history?symbol=TCS', { ip: '203.0.113.1' })).status, 429);
   assert.equal((await call('/api/market/history?symbol=TCS', { ip: '203.0.113.2' })).status, 200);
   assert.equal((await call('/api/market/search?q=tc', { ip: '203.0.113.1' })).status, 200);
+});
+
+test('each address gets 200 history requests in 30 minutes, so one reader cannot spend the quota', async () => {
+  const clock = { time: Date.parse('2026-11-27T04:00:00Z') };
+  const { call } = await start({ now: () => clock.time });
+  const ask = ip => call('/api/market/history?symbol=TCS', { ip });
+  for (let i = 0; i < 200; i += 1) {
+    if (i && i % 30 === 0) clock.time += 60_000;
+    assert.equal((await ask('203.0.113.1')).status, 200);
+  }
+  clock.time += 60_000;
+  assert.equal((await ask('203.0.113.1')).status, 429);
+  assert.equal((await ask('203.0.113.2')).status, 200);
+  clock.time += 30 * 60_000;
+  assert.equal((await ask('203.0.113.1')).status, 200);
 });
 
 test('without a token history is off and search still works', async () => {

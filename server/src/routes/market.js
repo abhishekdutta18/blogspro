@@ -3,7 +3,7 @@
  *
  *   GET /api/market/quotes?symbols=A,B   up to 100 allowlisted symbols (default: the UI set)
  *   GET /api/market/status               NSE, BSE and MCX
- *   GET /api/market/history?symbol=&range=   candles for one symbol (30 a minute per address)
+ *   GET /api/market/history?symbol=&range=   candles for one symbol (30 a minute and 200 in 30 minutes per address)
  *   GET /api/market/search?q=            allowlisted symbols matching q, from memory
  *
  * Every reply is {success, data, error, meta: {source, asOf, stale}}.
@@ -60,7 +60,8 @@ async function view(ctx) {
     const results = searchInstruments(ctx.url.searchParams.get('q'), INSTRUMENTS);
     return { data: { results }, asOf: null, stale: false, source: 'allowlist', maxAge: 300 };
   }
-  if (route === 'history' && !ctx.limits.history.allow(ip)) throw busy();
+  // The minute limit goes first, so a refused request does not use up the 30-minute allowance.
+  if (route === 'history' && !(ctx.limits.history.allow(ip) && ctx.limits.historyWindow.allow(ip))) throw busy();
   if (!ctx.market) throw new HttpError(503, UNAVAILABLE);
 
   const load = loader(ctx, route);

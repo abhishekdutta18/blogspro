@@ -3,6 +3,8 @@
  * the two site routes it reads, and what to say when there is nothing to draw.
  */
 
+import { staleLabel } from '../../../js/market-api.js';
+
 export const RANGES = Object.freeze(['1D', '1M', '6M', '1Y', '5Y']);
 
 /** Vela's spelling of each range's candle size: minutes, day, week. */
@@ -64,6 +66,31 @@ export const CHART_SETTINGS = Object.freeze({ timezone: 'Asia/Kolkata', countdow
 /** Vela's constructor options. The page shows candles only, so the drawing toolbar is off. */
 export function chartOptions(candles, range, theme) {
   return { data: toBars(candles, range), timeframe: TIMEFRAMES[range], theme, drawings: false };
+}
+
+const CANDLE_FIELDS = ['time', 'open', 'high', 'low', 'close', 'volume'];
+
+/** @returns {boolean} true when a refresh brought nothing new, so the chart can be left alone */
+export function sameCandles(before, after) {
+  return Boolean(before) && before.length === after.length
+    && before.every((candle, i) => CANDLE_FIELDS.every((field) => candle[field] === after[i][field]));
+}
+
+/**
+ * The range to show after new candles arrive: a view that reaches the newest candle moves on with
+ * it at the same zoom, with one candle of room on its right; a view scrolled into history stays put.
+ * @param {{from: number, to: number}|null} view @param {number} oldLast @param {number} newLast
+ * @param {number} [room] the time one candle takes
+ */
+export function followView(view, oldLast, newLast, room = 0) {
+  if (!view) return undefined;
+  if (view.to < oldLast) return view;
+  return { from: view.from + (newLast - oldLast), to: newLast + room };
+}
+
+/** @param {{failed?: boolean, meta?: {asOf: string, stale: boolean}}} outcome of the price request */
+export function priceNote({ failed, meta }) {
+  return `Price: ${failed ? 'Stale · the last refresh failed' : staleLabel(meta)}`;
 }
 
 /** Wraps promises so that only the newest one ever settles; replies to older requests are ignored. */

@@ -10,6 +10,7 @@ function harness() {
     let granted = 0;
     for (let i = 0; i < count; i += 1) {
       if (i && i % 250 === 0) clock.time += 60_000;
+      clock.time += 40; // 25 a second, so the per-second limit cannot bite
       if (budget.take(priority)) granted += 1;
     }
     return granted;
@@ -19,12 +20,26 @@ function harness() {
 
 test('at most 300 calls in any minute', () => {
   const { budget, clock } = harness();
-  for (let i = 0; i < 300; i += 1) assert.equal(budget.take(true), true);
+  const start = clock.time;
+  for (let i = 0; i < 300; i += 1) {
+    assert.equal(budget.take(true), true);
+    clock.time += 40;
+  }
   assert.equal(budget.take(true), false);
-  clock.time += 59_999;
+  clock.time = start + 59_999;
   assert.equal(budget.take(true), false);
-  clock.time += 1;
+  clock.time = start + 60_000;
   assert.equal(budget.take(true), true);
+});
+
+test('at most 25 calls in any second, half of what Upstox allows', () => {
+  const { budget, clock } = harness();
+  for (let i = 0; i < 25; i += 1) assert.equal(budget.take(false), true);
+  assert.equal(budget.take(true), false);
+  clock.time += 999;
+  assert.equal(budget.take(false), false);
+  clock.time += 1;
+  assert.equal(budget.take(false), true);
 });
 
 test('300 of the 30-minute allowance stay for priority symbols', () => {

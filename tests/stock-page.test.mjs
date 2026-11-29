@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  RANGES, TIMEFRAMES, parseQuery, toQuery, chartTheme, toBars, chartOptions, CHART_SETTINGS, createLatest, fetchHistory, searchSymbols, stateMessage
+  RANGES, TIMEFRAMES, parseQuery, toQuery, chartTheme, toBars, chartOptions, CHART_SETTINGS, sameCandles, followView, priceNote, createLatest, fetchHistory, searchSymbols, stateMessage
 } from '../frontend/src/lib/stock.js';
 
 const reply = (status, body) => async url => {
@@ -123,6 +123,32 @@ test('chart times are IST and no bar-close countdown suggests the candles are li
 test('the legend buttons that can remove the volume bars are hidden', () => {
   const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
   assert.match(page, /<style is:global>\s*\[data-chart\] span:has\(> \.vela-ind-close\) \{ display: none !important; \}/);
+});
+
+test('a refresh with identical candles is recognised', () => {
+  const bar = { time: 1, open: 1, high: 2, low: 1, close: 2, volume: 5 };
+  assert.equal(sameCandles([bar], [{ ...bar }]), true);
+  assert.equal(sameCandles([bar], [{ ...bar, close: 3 }]), false);
+  assert.equal(sameCandles([bar], [bar, { ...bar, time: 2 }]), false);
+  assert.equal(sameCandles(null, [bar]), false);
+});
+
+test('a view that reaches the newest candle moves with it and keeps its zoom', () => {
+  // One candle of room on the right, or the newest candle is drawn half off the chart.
+  assert.deepEqual(followView({ from: 100, to: 200 }, 200, 230, 10), { from: 130, to: 240 });
+});
+
+test('a view scrolled into history stays where the reader left it', () => {
+  const view = { from: 10, to: 50 };
+  assert.deepEqual(followView(view, 200, 230), view);
+  assert.equal(followView(null, 200, 230), undefined);
+});
+
+test('the header price says how old it is, and when it could not be refreshed', () => {
+  const meta = { asOf: '2026-11-27T04:00:00Z', stale: false };
+  assert.equal(priceNote({ meta }), 'Price: Updated 09:30:00');
+  assert.equal(priceNote({ meta: { ...meta, stale: true } }), 'Price: Stale · Updated 09:30:00');
+  assert.equal(priceNote({ failed: true }), 'Price: Stale · the last refresh failed');
 });
 
 test('market page stock cards link to the chart page', () => {

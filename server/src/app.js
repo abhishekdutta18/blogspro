@@ -34,9 +34,11 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args), now
     subscribe: createRateLimiter({ max: 20, windowMs: 60 * MINUTE }),
     // Counts only failed service-token attempts.
     service: createRateLimiter({ max: 20, windowMs: 15 * MINUTE }),
-    market: createRateLimiter({ max: 120, windowMs: MINUTE }),
+    market: createRateLimiter({ max: 120, windowMs: MINUTE }, now),
     // History costs an upstream call per symbol and range, so it has its own tighter limit.
-    history: createRateLimiter({ max: 30, windowMs: MINUTE })
+    history: createRateLimiter({ max: 30, windowMs: MINUTE }, now),
+    // One address may cost at most 400 of the 1200 upstream calls open to uncached symbols.
+    historyWindow: createRateLimiter({ max: 200, windowMs: 30 * MINUTE }, now)
   };
   // No token: the market routes answer 503 and everything else works as before.
   const upstox = config.market.token ? createUpstoxClient({ token: config.market.token, fetchImpl }) : null;

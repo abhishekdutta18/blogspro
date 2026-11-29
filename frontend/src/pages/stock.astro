@@ -44,7 +44,7 @@ import { RANGES } from '../lib/stock.js';
         <div><dt class="text-ink-3">{label}</dt><dd class="font-mono num text-ink" data-stat={key}>—</dd></div>
       ))}
     </dl>
-    <p class="mt-3 text-xs text-ink-3">Source: Upstox. For information only. <span data-asof></span></p>
+    <p class="mt-3 text-xs text-ink-3">Source: Upstox. For information only. <span data-price-asof></span> <span data-asof></span></p>
   </section>
 </BaseLayout>
 
@@ -54,7 +54,7 @@ import { RANGES } from '../lib/stock.js';
 
 <script>
   import {
-    parseQuery, toQuery, chartTheme, chartOptions, CHART_SETTINGS, createLatest, fetchHistory, searchSymbols, stateMessage,
+    parseQuery, toQuery, chartTheme, chartOptions, CHART_SETTINGS, toBars, sameCandles, followView, priceNote, createLatest, fetchHistory, searchSymbols, stateMessage,
   } from '../lib/stock.js';
   import { fetchQuotes, formatChange, staleLabel } from '../../../js/market-api.js';
 
@@ -78,6 +78,7 @@ import { RANGES } from '../lib/stock.js';
   let query = parseQuery(location.search);
   let chart: any = null;
   let drawn = ''; // the "symbol|range" on screen
+  let shown: any[] | null = null; // its candles
   let quoted = ''; // the symbol whose price is on screen
   let velaModule: Promise<any> | null = null;
 
@@ -99,6 +100,7 @@ import { RANGES } from '../lib/stock.js';
     chart?.destroy();
     chart = null;
     drawn = '';
+    shown = null;
     chartEl.replaceChildren();
   }
 
@@ -117,6 +119,17 @@ import { RANGES } from '../lib/stock.js';
     chart.renderer.set(CHART_SETTINGS);
   }
 
+  /** Puts newer candles into the chart on screen without rebuilding it, so the zoom survives. */
+  async function update(candles: any[], range: string) {
+    if (sameCandles(shown, candles)) return;
+    const oldLast = toBars(shown!, range).at(-1)!.time;
+    const data = toBars(candles, range);
+    shown = candles;
+    const last = data.at(-1)!.time;
+    const room = last - (data.at(-2)?.time ?? last);
+    await chart.setMarket({ data, visibleRange: followView(chart.getVisibleRange(), oldLast, last, room) });
+  }
+
   async function loadHistory() {
     const { symbol, range } = query;
     const wanted = `${symbol}|${range}`;
@@ -127,8 +140,10 @@ import { RANGES } from '../lib/stock.js';
       const message = stateMessage({ candles: body.data.candles });
       text('[data-name]', body.data.name);
       if (message) { showMessage(message); return; }
-      draw(vela.Vela, body.data.candles, range);
+      if (drawn === wanted) await update(body.data.candles, range);
+      else draw(vela.Vela, body.data.candles, range);
       drawn = wanted;
+      shown = body.data.candles;
       text('[data-asof]', `Chart: ${staleLabel(body.meta)}`);
     } catch (error: any) {
       console.warn('[stock] history:', error.message);
@@ -150,14 +165,17 @@ import { RANGES } from '../lib/stock.js';
 
   async function loadQuote() {
     const { symbol } = query;
-    if (quoted !== symbol) { showQuote(null); quoted = ''; }
+    if (quoted !== symbol) { showQuote(null); quoted = ''; text('[data-price-asof]', ''); }
     if (!symbol) return;
     try {
-      const { data } = await latestQuote(fetchQuotes([symbol]));
+      const { data, meta } = await latestQuote(fetchQuotes([symbol]));
       showQuote(data.quotes[0] ?? null);
+      text('[data-price-asof]', priceNote({ meta }));
       quoted = symbol;
     } catch (error: any) {
       console.warn('[stock] quote:', error.message);
+      // The price already on screen stays, marked as old.
+      if (quoted === symbol) text('[data-price-asof]', priceNote({ failed: true }));
     }
   }
 
