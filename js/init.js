@@ -7,6 +7,7 @@ import { loadHybridPosts } from './posts.js';
 import { initNewsWire } from './news-wire.js';
 import { ENDPOINTS } from './endpoints.js?v=vps1';
 import { debounce } from './utils.js';
+import { fetchQuotes, formatChange, staleLabel } from './market-api.js';
 
 window.registerGoogle = () => {
   api.auth.google("index.html");
@@ -1505,9 +1506,12 @@ let _pollFailures = 0;
 const POLL_MAX_FAILURES = 3;
 const UPSTOX_BASE = ENDPOINTS.upstox;
 let marketPollInterval = null;
+const TERMINAL_INDICES = [['NIFTY50', 'NIFTY 50'], ['BANKNIFTY', 'BANK NIFTY']];
+const TERMINAL_STOCKS = ['RELIANCE', 'HDFCBANK', 'ICICIBANK', 'INFY', 'TCS'];
 
 let _isPollActive = false;
 async function pollMarkets() {
+  if (document.hidden) return;
   if (_isPollActive) return; // Concurrency guard — prevent overlapping fetches
   _isPollActive = true;
   const indicesBox = document.getElementById('terminal-indices');
@@ -1530,43 +1534,22 @@ async function pollMarkets() {
 
   try {
     if (view === 'india') {
-      const res  = await fetch(`${UPSTOX_BASE}/quotes`);
-      const data = await res.json();
-
-      if (data.status === 'success' && data.data) {
-        _pollFailures = 0;
-        const d    = data.data;
-        const nifty = d['NSE_INDEX|Nifty 50'] || d['NSE_INDEX|NIFTY 50'];
-        const bank  = d['NSE_INDEX|Nifty Bank'] || d['NSE_INDEX|NIFTY BANK'];
-        indicesBox.style.display = 'grid';
-        
-        const niftyPrice = nifty?.last_price || nifty?.ltp || 0;
-        const niftyPrev  = nifty?.close || nifty?.prev_close || niftyPrice;
-        const bankPrice  = bank?.last_price || bank?.ltp || 0;
-        const bankPrev   = bank?.close || bank?.prev_close || bankPrice;
-
-        indicesBox.innerHTML = `
-          <div style="text-align:center"><small style="display:block;color:var(--muted)">NIFTY 50</small>
-            <b style="color:${niftyPrice >= niftyPrev ? 'var(--emerald)' : 'var(--red)'}">${niftyPrice.toLocaleString('en-IN') || '—'}</b></div>
-          <div style="text-align:center"><small style="display:block;color:var(--muted)">BANK NIFTY</small>
-            <b style="color:${bankPrice >= bankPrev ? 'var(--emerald)' : 'var(--red)'}">${bankPrice.toLocaleString('en-IN') || '—'}</b></div>`;
-        
-        const symbols = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS"];
-        stocksBox.innerHTML = symbols.map(s => {
-          const item = d[`NSE_EQ|${s}`];
-          if (!item) return '';
-          const last = item.last_price || item.ltp || 0;
-          const close = item.close || item.prev_close || last;
-          const rawChg = close ? ((last - close) / close) * 100 : 0;
-          const chg = Number.isFinite(rawChg) ? rawChg.toFixed(2) : '0.00';
-          return `<div style="display:flex;justify-content:space-between;font-size:0.8rem">
-            <span>${s}</span>
-            <span style="color:${parseFloat(chg) >= 0 ? 'var(--emerald)' : 'var(--red)'}">${last.toLocaleString('en-IN')} <small>(${chg}%)</small></span>
+      const { data, meta } = await fetchQuotes([...TERMINAL_INDICES.map(([s]) => s), ...TERMINAL_STOCKS]);
+      _pollFailures = 0;
+      const bySymbol = Object.fromEntries(data.quotes.map((q) => [q.symbol, q]));
+      const colour = (q) => (!Number.isFinite(q?.changePct) ? 'var(--muted)' : q.changePct >= 0 ? 'var(--emerald)' : 'var(--red)');
+      const price = (q) => (Number.isFinite(q?.price) ? q.price.toLocaleString('en-IN') : '—');
+      indicesBox.style.display = 'grid';
+      indicesBox.innerHTML = TERMINAL_INDICES.map(([symbol, label]) => `
+          <div style="text-align:center"><small style="display:block;color:var(--muted)">${label}</small>
+            <b style="color:${colour(bySymbol[symbol])}">${price(bySymbol[symbol])}</b></div>`).join('');
+      stocksBox.innerHTML = TERMINAL_STOCKS.map((symbol) => {
+        const q = bySymbol[symbol];
+        return `<div style="display:flex;justify-content:space-between;font-size:0.8rem">
+            <span>${symbol}</span>
+            <span style="color:${colour(q)}">${price(q)} <small>${formatChange(q?.changePct ?? null)}</small></span>
           </div>`;
-        }).join('');
-      } else {
-        _pollFailures++;
-      }
+      }).join('') + `<div style="font-size:0.65rem;color:var(--muted)">${staleLabel(meta)}</div>`;
     } else {
       const res  = await fetch(`${UPSTOX_BASE}/global`);
       const json = await res.json();
@@ -1590,6 +1573,7 @@ async function pollMarkets() {
   } catch (e) {
     _pollFailures++;
     console.warn("Market poll fail:", e);
+    if (view === 'india') stocksBox.innerHTML = '<div style="font-size:0.75rem;color:var(--muted)">Market data unavailable.</div>';
   } finally {
     _isPollActive = false;
   }
