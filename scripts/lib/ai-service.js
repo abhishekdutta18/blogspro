@@ -134,6 +134,28 @@ export const GROQ_QWEN_MAX_OUTPUT_TOKENS = 1000;
 /** Groq quotas are per organization and model; nodes that share one also share its daily limit. */
 const groqQuota = (model) => `groq:${model}`;
 
+/**
+ * Extra request fields for a gpt-oss JSON call. By default Groq caps a reply at 3,072 completion tokens and gpt-oss
+ * spent 3,070 of them reasoning on an edition overview, returning empty content every run (diagnosed 30 Nov 2026).
+ * Low reasoning leaves the room to the answer. The explicit cap stays modest: Groq counts it against the 8,000
+ * tokens-per-minute limit, and a ~2,200-token section prompt plus 4,096 still fits. Qwen takes other values.
+ * @param {string} model
+ * @returns {object}
+ */
+function groqJsonOptions(model) {
+    return /gpt-oss/i.test(model) ? { reasoning_effort: "low", max_completion_tokens: GROQ_JSON_MAX_COMPLETION_TOKENS } : {};
+}
+const GROQ_JSON_MAX_COMPLETION_TOKENS = 4096;
+
+/** Why a Groq reply had no text: stop reason and how much of the reply went to reasoning. Never a rate-limit word. */
+function emptyGroqReplyMessage(data) {
+    const choice = data.choices?.[0] || {};
+    const used = data.usage?.completion_tokens;
+    const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens;
+    const spent = reasoning !== undefined && used !== undefined ? ` (reasoning used ${reasoning} of ${used} tokens)` : '';
+    return `Groq empty reply: finish_reason=${choice.finish_reason || 'unknown'}${spent}`;
+}
+
 export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, context = {}) {
     const key = context?.GROQ_API_KEY || process.env.GROQ_API_KEY;
     if (!key) throw new Error("GROQ_API_KEY missing.");
@@ -163,11 +185,11 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
             method: "POST",
             signal: controller.signal,
             headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
-            // A JSON reply must come from the prompt alone: offered web search, gpt-oss looped on tool calls until it
-            // returned no content and Qwen wrote the tool calls out as text, so edition sections were lost.
+            // A JSON reply must come from the prompt alone: offered web search, Qwen wrote the tool calls out as
+            // text and edition sections were lost. gpt-oss gets the room it needs to answer (see groqJsonOptions).
             body: JSON.stringify({
                 model, messages: [{ role: "user", content: promptStr }], temperature: 0.2,
-                ...(context?.responseFormat === 'json' ? {} : { tools, tool_choice: "auto" }),
+                ...(context?.responseFormat === 'json' ? groqJsonOptions(model) : { tools, tool_choice: "auto" }),
             })
         });
         let data = await res.json();
@@ -211,7 +233,9 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
 
         if (data && data.choices && data.choices.length > 0) {
             const content = data.choices[0].message.content;
-            return typeof content === 'string' ? content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : content;
+            const text = typeof content === 'string' ? content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : content;
+            if (!text) throw new Error(emptyGroqReplyMessage(data));
+            return text;
         }
         // Keep the status and code so markFailure can tell rate limits (cooldown) from dead keys (blacklist).
         throw new Error(`Groq API Error: ${res.status} ${data.error?.code || ''} - ${data.error?.message || "Unknown error"}`);

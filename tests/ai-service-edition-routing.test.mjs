@@ -94,3 +94,27 @@ test('askAI routes a long section past an output-capped node without calling it'
 test('the Groq Qwen node is capped at the free tier\'s 1,000 output tokens per minute', () => {
   assert.equal(GROQ_QWEN_MAX_OUTPUT_TOKENS, 1000);
 });
+
+test('gpt-oss JSON calls ask for low reasoning and room to answer; other calls are unchanged', async () => {
+  // Diagnostic on 30 Nov: the overview spent 3,070 of Groq's default 3,072 completion tokens reasoning and
+  // returned empty content (finish_reason "length"), which askAI logged as INTELLIGENCE_CORRUPTED every run.
+  stubGroq();
+  await generateGroqContent('Reply with JSON only.', 'openai/gpt-oss-120b', { GROQ_API_KEY: 'gsk_test', responseFormat: 'json' });
+  assert.equal(requests[0].reasoning_effort, 'low');
+  assert.equal(requests[0].max_completion_tokens, 4096, 'prompt (~2,200) plus this stays under the 8,000 TPM limit');
+  await generateGroqContent('Reply with JSON only.', 'qwen/qwen3.8-27b', { GROQ_API_KEY: 'gsk_test', responseFormat: 'json' });
+  assert.equal(requests[1].reasoning_effort, undefined, 'Qwen takes different reasoning_effort values');
+  await generateGroqContent('Research this.', 'openai/gpt-oss-120b', { GROQ_API_KEY: 'gsk_test' });
+  assert.equal(requests[2].reasoning_effort, undefined);
+  assert.equal(requests[2].max_completion_tokens, undefined);
+});
+
+test('an empty Groq reply cut off by the token limit fails with the reason, not as "HTML content"', async () => {
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    choices: [{ finish_reason: 'length', message: { content: '', reasoning: 'x'.repeat(100) } }],
+    usage: { completion_tokens: 3072, completion_tokens_details: { reasoning_tokens: 3070 } },
+  }), { status: 200 });
+  const err = await generateGroqContent('Reply with JSON only.', undefined, { GROQ_API_KEY: 'gsk_test', responseFormat: 'json' }).catch((e) => e);
+  assert.match(err.message, /empty reply.*finish_reason=length.*3070 of 3072/);
+  assert.doesNotMatch(err.message, /429|TPM|rate_limit/, 'not mistaken for a rate limit');
+});
