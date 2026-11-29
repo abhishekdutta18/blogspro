@@ -1,16 +1,17 @@
 /**
- * upstox.js — the two read-only Upstox calls the market routes need. There is deliberately
+ * upstox.js — the read-only Upstox calls the market routes need. There is deliberately
  * no order, portfolio or funds call here.
  */
 
-const BASE = 'https://api.upstox.com/v2';
+const V2 = 'https://api.upstox.com/v2';
+const V3 = 'https://api.upstox.com/v3';
 const TIMEOUT_MS = 8_000;
 const RATE_LIMIT_PAUSE_MS = 60_000;
 
 /** @param {{token: string, fetchImpl: typeof fetch}} options */
 export function createUpstoxClient({ token, fetchImpl }) {
-  async function read(path) {
-    const response = await fetchImpl(`${BASE}${path}`, {
+  async function read(path, base = V2) {
+    const response = await fetchImpl(`${base}${path}`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(TIMEOUT_MS)
     });
@@ -28,6 +29,12 @@ export function createUpstoxClient({ token, fetchImpl }) {
     /** @param {string[]} keys at most 500 instrument keys */
     quotes: keys => read(`/market-quote/quotes?${new URLSearchParams({ instrument_key: keys.join(',') })}`),
     /** @param {'NSE'|'BSE'|'MCX'} exchange */
-    status: exchange => read(`/market/status/${exchange}`)
+    status: exchange => read(`/market/status/${exchange}`),
+    /** @returns {Promise<{candles: unknown[]}>} candle rows between two YYYY-MM-DD dates */
+    candles: (key, unit, interval, to, from) =>
+      read(`/historical-candle/${encodeURIComponent(key)}/${unit}/${interval}/${to}/${from}`, V3),
+    /** @returns {Promise<{candles: unknown[]}>} today's candle rows */
+    intraday: (key, unit, interval) =>
+      read(`/historical-candle/intraday/${encodeURIComponent(key)}/${unit}/${interval}`, V3)
   };
 }
