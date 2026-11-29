@@ -141,6 +141,7 @@
       transition: border-color 0.2s;
     }
     .stock-card:hover { border-color: rgba(201,168,76,0.45); }
+    a.stock-card { display: block; color: inherit; text-decoration: none; }
     .stock-card .sc-ticker { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; color: var(--gold); }
     .stock-card .sc-name   { font-size: 0.72rem; color: var(--muted); margin-bottom: 0.5rem; }
     .stock-card .sc-price  { font-family: monospace; font-size: 1.1rem; font-weight: 700; }
@@ -364,12 +365,12 @@
   }
 
   function stockCard(symbol, q) {
-    return `<div class="stock-card">
+    return `<a class="stock-card" href="/stock.html?symbol=${encodeURIComponent(symbol)}">
       <div class="sc-ticker">${symbol}</div>
       <div class="sc-name">${STOCKS[symbol].name}</div>
       <div class="sc-price">${q ? fmt(q.price) : 'Unavailable'}</div>
       <div class="sc-change ${changeClass(q?.changePct)}">${formatChange(q?.changePct ?? null)}</div>
-    </div>`;
+    </a>`;
   }
 
   let lastQuoteMeta = null;

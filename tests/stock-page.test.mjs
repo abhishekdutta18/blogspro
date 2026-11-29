@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  RANGES, TIMEFRAMES, parseQuery, toQuery, chartTheme, createLatest, fetchHistory, searchSymbols, stateMessage
+  RANGES, TIMEFRAMES, parseQuery, toQuery, chartTheme, toBars, chartOptions, CHART_SETTINGS, createLatest, fetchHistory, searchSymbols, stateMessage
 } from '../frontend/src/lib/stock.js';
 
 const reply = (status, body) => async url => {
@@ -91,4 +91,41 @@ test('state messages', () => {
   assert.equal(stateMessage({ status: 503 }), 'Chart unavailable');
   assert.equal(stateMessage({}), 'Chart unavailable');
   assert.equal(stateMessage({ candles: [{}] }), null);
+});
+
+test('daily and weekly bars are stamped on their IST date at 00:00 UTC, as Vela reads them', () => {
+  const midnightIst = Date.parse('2026-11-26T00:00:00+05:30');
+  for (const range of ['6M', '1Y', '5Y']) {
+    assert.equal(toBars([{ time: midnightIst, close: 1 }], range)[0].time, Date.parse('2026-11-26T00:00:00Z'));
+  }
+});
+
+test('intraday bars keep their time', () => {
+  const bar = { time: Date.parse('2026-11-26T09:15:00+05:30'), close: 1 };
+  assert.deepEqual(toBars([bar], '1D'), [bar]);
+  assert.deepEqual(toBars([bar], '1M'), [bar]);
+});
+
+test('unknown volume is left out of a bar', () => {
+  assert.equal('volume' in toBars([{ time: 0, close: 1, volume: null }], '1D')[0], false);
+});
+
+test('the chart is read-only candles: Vela\'s drawing toolbar stays hidden', () => {
+  const theme = { background: '#fff' };
+  const bar = { time: Date.parse('2026-11-26T09:15:00+05:30'), close: 1 };
+  assert.deepEqual(chartOptions([bar], '1D', theme), { data: [bar], timeframe: '5', theme, drawings: false });
+});
+
+test('chart times are IST and no bar-close countdown suggests the candles are live', () => {
+  assert.deepEqual(CHART_SETTINGS, { timezone: 'Asia/Kolkata', countdown: false });
+});
+
+test('the legend buttons that can remove the volume bars are hidden', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /<style is:global>\s*\[data-chart\] span:has\(> \.vela-ind-close\) \{ display: none !important; \}/);
+});
+
+test('market page stock cards link to the chart page', () => {
+  const page = readFileSync(new URL('../market.html', import.meta.url), 'utf8');
+  assert.match(page, /<a class="stock-card" href="\/stock\.html\?symbol=\$\{encodeURIComponent\(symbol\)\}">/);
 });

@@ -42,6 +42,30 @@ export function chartTheme(tokens) {
   };
 }
 
+const IST_OFFSET_MS = 5.5 * 60 * 60_000;
+const DATED = new Set(['D', 'W']);
+
+/**
+ * API candles as Vela bars. Vela reads a daily or weekly bar as a date at 00:00 UTC, while Upstox
+ * stamps it at midnight IST (the evening before in UTC), so those move to their IST date.
+ */
+export function toBars(candles, range) {
+  const dated = DATED.has(TIMEFRAMES[range]);
+  return candles.map(({ volume, time, ...prices }) => ({
+    ...prices,
+    time: dated ? Date.parse(`${new Date(time + IST_OFFSET_MS).toISOString().slice(0, 10)}T00:00:00Z`) : time,
+    ...(Number.isFinite(volume) ? { volume } : {}),
+  }));
+}
+
+/** Renderer settings: exchange time, and no countdown because these candles are not live. */
+export const CHART_SETTINGS = Object.freeze({ timezone: 'Asia/Kolkata', countdown: false });
+
+/** Vela's constructor options. The page shows candles only, so the drawing toolbar is off. */
+export function chartOptions(candles, range, theme) {
+  return { data: toBars(candles, range), timeframe: TIMEFRAMES[range], theme, drawings: false };
+}
+
 /** Wraps promises so that only the newest one ever settles; replies to older requests are ignored. */
 export function createLatest() {
   let newest = 0;
