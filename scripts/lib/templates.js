@@ -1,3 +1,4 @@
+import { SHARE_BUTTON } from './share-button.js';
 import { extractChartBlocks, chartPageAssets } from "../../js/chart-engine/index.js";
 import { reportChartFailures, reportChartDegradations } from "./chart-telemetry.js";
 
@@ -189,6 +190,7 @@ function getBaseTemplate({ title, excerpt, content, dateLabel, type, freq, fileN
             <div class="status-tag">${freq.toUpperCase()} STRATEGIC MANUSCRIPT • ${dateLabel}</div>
             <h1>${title}</h1>
             <div class="excerpt">${excerpt}</div>
+            ${SHARE_BUTTON}
             
             <div class="institutional-adsense">
                 <div class="ads-label">COMMERCIAL PROTOCOL</div>
