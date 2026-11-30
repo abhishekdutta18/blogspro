@@ -56,8 +56,8 @@ open · high · low · volume                                  Source · Updated
 - Range buttons stay until stage 2: each sets the active chart's timeframe and visible window.
 - Heading, price, day figures and the URL follow the active chart. `?symbol=&range=` links keep working and
   win over the saved symbol.
-- Bottom bar off (its chips use timeframes the server does not serve). Alerts bell off until something can
-  raise an alert.
+- Desktop bottom bar hidden (its chips use timeframes the server does not serve); the phone bar stays. Alerts
+  bell off until something can raise an alert.
 - Theme from the site's tokens, re-applied on light/dark change. Vela's attribution stays on.
 
 ### Data provider
@@ -99,12 +99,26 @@ No new dependency.
 - Browser check with fake data: draw, add indicators, change symbol, timeframe and layout, reload; light,
   dark, phone width.
 
-## Unverified, to settle early in the build
+## Findings of the browser check (30 Nov 2026, fake data)
 
-- How per-symbol drawings combine with the drawings inside Vela's saved workspace, including symbol sync.
-- Whether a colour changed in Vela's settings overrides the site theme after a light/dark switch.
-- Whether any built-in indicator can raise alerts.
-- How often Vela asks the provider for bars besides our poll.
+- Drawings: Vela's saved workspace also holds a copy per chart; the per-symbol copy is restored over it. With
+  symbol sync on, a drawing leaves on a symbol change, returns with its symbol on both charts and survives a
+  reload.
+- Colours: Vela saves theme colours as if the reader chose them. The page records the theme with each save and
+  swaps theme colours on a light/dark switch; any other colour stays. A chosen colour equal to a theme colour
+  is swapped too.
+- Alerts: Vela's documentation ties them to scripts, which are out. Not tried on every built-in indicator.
+- Requests: Vela subscribes only with `live: true`. It loads once per symbol or timeframe change; after that
+  our poll is the only repeat seen, two requests a tick on a daily chart. Server and browser cache daily and
+  weekly history for an hour, so those candles change at most hourly.
+- A chart whose load failed gets the whole series from the next good poll, up to 60 s later.
+- Vela's styles need `all: revert-layer` inside the chart, against the site's reset.
+- Bottom bar: on, because Vela's phone toolbar comes with it. The desktop bar and the phone sheet's date
+  range chips are hidden, so there is no bottom clock or timezone picker.
+- Weight against the PR 563 build: `_astro` 1440 KB to 1824 KB; gzipped JavaScript 389 KB to 495 KB.
+- Seen, left as is: symbol search shows empty Crypto, Futures, Forex and Commodities tabs; a chart added by a
+  layout change shows all its history, not the page's range; four charts are cramped on a phone.
+- Not measured: first load time on a real device.
 
 ## Release
 
