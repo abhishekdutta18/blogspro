@@ -22,6 +22,8 @@ const SHARED_RULES = [
     'unit MARKET DATA gives for every other instrument.',
   'Write complete paragraphs of plain text. No markdown, no bullet characters, no headings inside strings.',
   'Every list holds one paragraph per string: fill each slot the shape shows, and keep each key exactly as shown.',
+  'Word counts are minimums, not targets: a short paragraph fails the edition. Develop each point with the data, ' +
+    'the cause and what it means for Indian investors until it reaches its count.',
 ];
 
 /**
@@ -30,7 +32,15 @@ const SHARED_RULES = [
  */
 /** Paragraphs the overview prompt asks for per section; also used to split a reply that put them all under india. */
 const OVERVIEW_SLOTS = Object.freeze({ india: 4, global: 3, macro: 3 });
-const slots = (count, what) => Array.from({ length: count }, (_, i) => `paragraph ${i + 1} of ${count}: ${what}`);
+/**
+ * Word floors per paragraph. Ranges ("100-140 words") came back at or under the low end from gpt-oss at low
+ * reasoning (59-81 words per overview paragraph), so prompts state a minimum instead.
+ */
+const MIN_WORDS = Object.freeze({ overview: 110, thesis: 120, risk: 75, story: 150, sector: 40 });
+const slots = (count, minWords, what) => Array.from(
+  { length: count },
+  (_, i) => `paragraph ${i + 1} of ${count} (at least ${minWords} words): ${what}`,
+);
 
 /** Numbered headline list for prompts, with the feed summary when there is one. */
 export function headlinesToText(headlines, { withSummary = false } = {}) {
@@ -59,35 +69,36 @@ function prompt(context, task, shape) {
 export function overviewPrompt(context) {
   return prompt(context, [
     `HEADLINES:\n${headlinesToText(context.headlines, { withSummary: true }) || 'None available.'}`,
-    'Write the market description for this edition, about 1,300 words in total. Each paragraph 100-140 words.',
+    'Write the market description for this edition, at least 1,100 words in total.',
   ], {
     title: 'specific headline for this edition, under 90 characters',
     summary: '2-3 sentences: the most important takeaway',
-    india: slots(OVERVIEW_SLOTS.india, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move; 100-140 words'),
-    global: slots(OVERVIEW_SLOTS.global, 'US, Europe and Asia, and what they mean for India; 100-140 words'),
-    macro: slots(OVERVIEW_SLOTS.macro, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets; 100-140 words'),
+    india: slots(OVERVIEW_SLOTS.india, MIN_WORDS.overview, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move'),
+    global: slots(OVERVIEW_SLOTS.global, MIN_WORDS.overview, 'US, Europe and Asia, and what they mean for India'),
+    macro: slots(OVERVIEW_SLOTS.macro, MIN_WORDS.overview, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets'),
   });
 }
 
 export function newsPrompt(context) {
   return prompt(context, [
     `HEADLINES (numbered):\n${headlinesToText(context.headlines, { withSummary: true }) || 'None available.'}`,
-    `Pick the ${STORY_LIMIT - 2}-${STORY_LIMIT} most market-relevant stories. For each, write one analysis of 150-180 words: ` +
+    `Pick the ${STORY_LIMIT - 2}-${STORY_LIMIT} most market-relevant stories. For each, write one analysis of at least ${MIN_WORDS.story} words: ` +
       'what happened, why it matters for markets, which sectors or assets it affects, and what would change the picture. ' +
       'Use only facts in the headline and its summary; say so when the detail is not yet known.',
-  ], { stories: [{ id: 'headline number', analysis: '150-180 words' }] });
+  ], { stories: [{ id: 'headline number', analysis: `at least ${MIN_WORDS.story} words` }] });
 }
 
 export function viewPrompt(context) {
   return prompt(context, [
     `ANALYST BOARD:\n${boardToText(context.board)}`,
     `HEADLINES:\n${headlinesToText(context.headlines) || 'None available.'}`,
-    'Write the house view, about 1,100 words in total. Keep the house stance given by the board.',
+    'Write the house view, at least 1,000 words in total. Keep the house stance given by the board.',
     `Sector calls must use sector names from the "NSE sectors" data and one of ${JSON.stringify(SECTOR_CALLS)}.`,
   ], {
-    thesis: slots(4, 'the house stance and the evidence for it; 110-140 words'),
-    sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: '40-60 words' }],
-    risks: slots(3, 'what would prove the view wrong; 70-90 words'),
+    thesis: slots(4, MIN_WORDS.thesis, 'the house stance and the evidence for it'),
+    sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: `at least ${MIN_WORDS.sector} words` }],
+    risks: slots(3, MIN_WORDS.risk, 'one thing that would prove the view wrong: the trigger, the level or data print that would confirm it, ' +
+      'which sectors and assets it would hit, and how the house stance would change'),
     watch: Array.from({ length: 5 }, (_, i) => `thing to watch ${i + 1} of 5: one specific sentence`),
   });
 }
@@ -248,7 +259,7 @@ const MAX_ATTEMPTS = 2;
  * skips nodes that cannot return this much (Groq's free Qwen: 1,000 output tokens a minute) and the pacer
  * reserves it, so a long reply is not mistaken for a short one.
  */
-export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2200, news: 2400, view: 2000 });
+export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200 });
 
 /**
  * One section, retried once. Returns the parsed section (or null) and every attempt's raw reply or error,

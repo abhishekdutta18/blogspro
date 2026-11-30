@@ -233,6 +233,24 @@ test('writer prompts show several paragraph slots per list, so models do not cop
   assert.match(overviewPrompt(context), /one paragraph per string/i);
 });
 
+test('writer prompts give each paragraph a word floor, not a range models drift below', () => {
+  const context = {
+    edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [], board: null,
+  };
+  const shape = (text) => JSON.parse(text.slice(text.lastIndexOf('\n{') + 1));
+  const floor = (slot) => Number(/at least (\d+) words/.exec(slot)?.[1]);
+  const overview = shape(overviewPrompt(context));
+  for (const slot of [...overview.india, ...overview.global, ...overview.macro]) assert.ok(floor(slot) >= 110, slot);
+  const view = shape(viewPrompt(context));
+  for (const slot of view.thesis) assert.ok(floor(slot) >= 120, slot);
+  for (const slot of view.risks) assert.ok(floor(slot) >= 75, slot);
+  assert.ok(floor(shape(newsPrompt(context)).stories[0].analysis) >= 150);
+  for (const text of [overviewPrompt(context), newsPrompt(context), viewPrompt(context)]) {
+    assert.doesNotMatch(text, /\d+-\d+ words/, 'ranges invite the low end');
+    assert.match(text, /short paragraph/i);
+  }
+});
+
 test('the writer tells the router how long each section reply will be', async () => {
   const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
   const seen = [];
