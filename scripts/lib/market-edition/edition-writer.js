@@ -36,6 +36,7 @@ const OVERVIEW_SLOTS = Object.freeze({ india: 4, global: 3, macro: 3 });
  * Word floors per paragraph. Ranges ("100-140 words") came back at or under the low end from gpt-oss at low
  * reasoning (59-81 words per overview paragraph), so prompts state a minimum instead.
  */
+// Risk paragraphs land near 60 words whether their floor is 75 or 90 (measured 30 Nov), so the floor stays at 75.
 const MIN_WORDS = Object.freeze({ overview: 110, thesis: 120, risk: 75, story: 150, sector: 40 });
 const slots = (count, minWords, what) => Array.from(
   { length: count },
@@ -122,29 +123,29 @@ function readMarker(item) {
   return joined ? { section: joined[1].toLowerCase(), text: joined[2].replace(TRAILING_JSON, '') } : null;
 }
 
-// A section key, plain or numbered: "india", "india_2", "global 3", "Macro3". A plain key counts as number 1.
-const SECTION_KEY = /^(india|global|macro)(?:[\s_-]*(\d+))?$/i;
-
 /**
- * Each section's items in the reply, read from its plain key and any numbered keys ("india_2") in number order.
- * A string value counts as a one-item list.
+ * The items under a list key, read from the plain key and any numbered keys ("india_2", "thesis 3", "Macro3") in
+ * number order; a plain key counts as number 1. A string value counts as a one-item list.
  * @param {unknown} json
- * @returns {Record<string, unknown[]>}
+ * @param {string} key
+ * @returns {unknown[]}
  */
-function sectionItems(json) {
-  const found = Object.fromEntries(OVERVIEW_SECTIONS.map((k) => [k, []]));
-  if (!json || typeof json !== 'object') return found;
+function keyedItems(json, key) {
+  if (!json || typeof json !== 'object') return [];
+  const pattern = new RegExp(`^${key}(?:[\\s_-]*(\\d+))?$`, 'i');
+  const found = [];
   for (const [rawKey, value] of Object.entries(json)) {
-    const match = rawKey.trim().match(SECTION_KEY);
+    const match = rawKey.trim().match(pattern);
     if (!match) continue;
     const items = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
-    found[match[1].toLowerCase()].push({ order: match[2] ? Number(match[2]) : 1, items });
+    found.push({ order: match[1] ? Number(match[1]) : 1, items });
   }
   // Array sort is stable, so keys with the same number keep their order in the reply.
-  return Object.fromEntries(OVERVIEW_SECTIONS.map((k) => [
-    k, [...found[k]].sort((a, b) => a.order - b.order).flatMap((entry) => entry.items),
-  ]));
+  return found.sort((a, b) => a.order - b.order).flatMap((entry) => entry.items);
 }
+
+/** Each overview section's items, plain and numbered keys merged. */
+const sectionItems = (json) => Object.fromEntries(OVERVIEW_SECTIONS.map((k) => [k, keyedItems(json, k)]));
 
 /**
  * The overview's section lists with misfiled paragraphs put back. An item that names a section ("macro=[")
@@ -231,10 +232,17 @@ export function parseNews(reply, headlines, { lenient = false } = {}) {
   return stories.length ? stories : null;
 }
 
+/** The view object itself when the model wrapped the whole reply in one key, as in {"view": {"thesis": [...]}}. */
+function unwrapView(json) {
+  if (!json || typeof json !== 'object' || keyedItems(json, 'thesis').length > 0) return json;
+  const objects = Object.values(json).filter((v) => v && typeof v === 'object' && !Array.isArray(v));
+  return objects.length === 1 ? objects[0] : json;
+}
+
 /** Normalised view; sector calls limited to known sectors and calls. Null when there is no thesis. */
 export function parseView(reply, sectorNames, { lenient = false } = {}) {
-  const json = extractJson(reply, { repair: lenient });
-  const thesis = cleanList(json?.thesis, { limit: 5 });
+  const json = unwrapView(extractJson(reply, { repair: lenient }));
+  const thesis = cleanList(keyedItems(json, 'thesis'), { limit: 5 });
   if (thesis.length === 0) return null;
   const known = new Map(sectorNames.map((n) => [n.toLowerCase(), n]));
   const seen = new Set();
@@ -248,8 +256,8 @@ export function parseView(reply, sectorNames, { lenient = false } = {}) {
   return {
     thesis,
     sectors,
-    risks: cleanList(json.risks, { limit: 4 }),
-    watch: cleanList(json.watch, { limit: 6, max: 400 }),
+    risks: cleanList(keyedItems(json, 'risks'), { limit: 4 }),
+    watch: cleanList(keyedItems(json, 'watch'), { limit: 6, max: 400 }),
   };
 }
 
@@ -261,22 +269,68 @@ const MAX_ATTEMPTS = 2;
  */
 export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200 });
 
+/** Below this share of its paragraphs' word floors, a section's first reply is asked for again. */
+const SHORT_SECTION_RATIO = 0.75;
+const wordCount = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
+const sumWords = (texts) => texts.reduce((total, text) => total + wordCount(text), 0);
+
+/** Words written in a parsed section's paragraphs, and the sum of their floors. */
+const SECTION_LENGTH = Object.freeze({
+  overview: (s) => {
+    const paragraphs = [...s.india, ...s.global, ...s.macro];
+    return { written: sumWords(paragraphs), floor: paragraphs.length * MIN_WORDS.overview };
+  },
+  news: (stories) => ({ written: sumWords(stories.map((s) => s.analysis)), floor: stories.length * MIN_WORDS.story }),
+  view: (v) => ({
+    written: sumWords([...v.thesis, ...v.risks]),
+    floor: v.thesis.length * MIN_WORDS.thesis + v.risks.length * MIN_WORDS.risk,
+  }),
+});
+
+/** The section's length when it falls far below its floors, else null. */
+function shortfall(section, parsed) {
+  const length = SECTION_LENGTH[section](parsed);
+  return length.written < length.floor * SHORT_SECTION_RATIO ? length : null;
+}
+
+/** The parsed section with more words; `current` wins ties and stands when there is no other. */
+function longer(section, current, candidate) {
+  if (!current) return candidate;
+  return SECTION_LENGTH[section](candidate).written > SECTION_LENGTH[section](current).written ? candidate : current;
+}
+
+const tooShortNote = ({ written, floor }) => `YOUR PREVIOUS REPLY WAS TOO SHORT: its paragraphs came to ${written} words ` +
+  `against a minimum of ${floor}. Write the whole section again in the same JSON shape, every paragraph at least ` +
+  'its minimum.';
+
 /**
- * One section, retried once. Returns the parsed section (or null) and every attempt's raw reply or error,
- * so a bad render can be diagnosed — or rebuilt — without paying for the calls again.
+ * One section, tried at most twice. A second attempt follows a failed call, an unusable reply, or a reply far under
+ * its word floors (the second prompt says by how much); the longer usable reply is kept, so a failed retry never
+ * loses the first. Returns the parsed section (or null) and every attempt's raw reply or error, so a bad render can
+ * be diagnosed, or rebuilt, without paying for the calls again.
  */
 async function callSection(name, { askAI, env }, text, parse) {
   const attempts = [];
   const section = name.toLowerCase();
   const outputTokens = SECTION_OUTPUT_TOKENS[section];
+  let best = null;
+  let prompt = text;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+    const isLast = attempt === MAX_ATTEMPTS;
     try {
-      const reply = await askAI(text, { role: 'generate', env, responseFormat: 'json', outputTokens });
+      const reply = await askAI(prompt, { role: 'generate', env, responseFormat: 'json', outputTokens });
       attempts.push({ section, attempt, reply: String(reply ?? '') });
       // The last attempt also accepts a repaired (cut-off) reply rather than losing the section.
-      const parsed = parse(reply, { lenient: attempt === MAX_ATTEMPTS });
-      if (parsed) return { parsed, attempts };
-      console.warn(`⚠️ [Edition] ${name} attempt ${attempt}: reply was not valid JSON for this section`);
+      const parsed = parse(reply, { lenient: isLast });
+      if (!parsed) {
+        console.warn(`⚠️ [Edition] ${name} attempt ${attempt}: reply was not valid JSON for this section`);
+        continue;
+      }
+      best = longer(section, best, parsed);
+      const short = shortfall(section, parsed);
+      if (!short || isLast) return { parsed: best, attempts };
+      console.warn(`⚠️ [Edition] ${name} attempt ${attempt}: ${short.written} words against floors of ${short.floor}; asking again`);
+      prompt = `${text}\n\n${tooShortNote(short)}`;
     } catch (error) {
       attempts.push({ section, attempt, error: error.message });
       console.warn(`⚠️ [Edition] ${name} attempt ${attempt} failed: ${error.message}`);
@@ -284,7 +338,7 @@ async function callSection(name, { askAI, env }, text, parse) {
       if (error?.name === 'BudgetExceededError') break;
     }
   }
-  return { parsed: null, attempts };
+  return { parsed: best, attempts };
 }
 
 /**

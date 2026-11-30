@@ -70,12 +70,15 @@ function fakeFetch() {
   };
 }
 
+/** A lead sentence padded to `words` words, so a fixture paragraph meets the writer's word floors. */
+const prose = (lead, words = 130) => [lead, ...Array.from({ length: Math.max(0, words - lead.split(' ').length) }, () => 'detail')].join(' ');
+
 function fakeWriter(prompt) {
   if (prompt.includes('Write the market description')) {
-    return JSON.stringify({ title: 'A week of gains', summary: 'Nifty rose.', india: ['Nifty rose 3.00% over the week.'], global: ['US firm.'], macro: ['Rupee firm.'] });
+    return JSON.stringify({ title: 'A week of gains', summary: 'Nifty rose.', india: [prose('Nifty rose 3.00% over the week.')], global: [prose('US firm.')], macro: [prose('Rupee firm.')] });
   }
-  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: 'Policy steady.' }] });
-  return JSON.stringify({ thesis: ['Stay invested.'], sectors: [], risks: ['Oil.'], watch: ['CPI'] });
+  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: prose('Policy steady.', 160) }] });
+  return JSON.stringify({ thesis: [prose('Stay invested.')], sectors: [], risks: [prose('Oil.', 95)], watch: ['CPI'] });
 }
 
 test('a weekly report uses week-over-week quotes, the week digest, and the weekly page labels', async () => {

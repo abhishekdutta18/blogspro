@@ -15,6 +15,11 @@ import { renderEditionBody } from '../scripts/lib/market-edition/edition-templat
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 
 const ist = (hh, mm = 0) => new Date(Date.UTC(2026, 10, 23, hh, mm) - 330 * 60 * 1000);
+/** A lead sentence padded to `words` words, so a fixture paragraph meets the writer's word floors. */
+const prose = (lead, words = 130) => [lead, ...Array.from({ length: Math.max(0, words - lead.split(' ').length) }, () => 'detail')].join(' ');
+const WRITER_CONTEXT = Object.freeze({
+  edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [{ title: 'H', source: 'S', url: 'u' }], board: null,
+});
 
 test('resolveEdition picks the nearest edition in IST', () => {
   assert.equal(resolveEdition(ist(8, 0)).id, 'morning');
@@ -256,9 +261,7 @@ test('the writer tells the router how long each section reply will be', async ()
   const seen = [];
   const askAI = async (prompt, options) => {
     seen.push(options.outputTokens);
-    if (prompt.includes('market description')) return JSON.stringify({ title: 'T', summary: 's', india: ['i'], global: [], macro: [] });
-    if (prompt.includes('market-relevant')) return JSON.stringify({ stories: [{ id: 1, analysis: 'a' }] });
-    return JSON.stringify({ thesis: ['t'] });
+    return fakeWriter(prompt);
   };
   const context = { edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [{ title: 'H', source: 'S' }], board: null };
   await writeEdition({ askAI, env: {}, ...context });
@@ -281,6 +284,43 @@ test('parseView keeps only known sectors and calls, and needs a thesis', () => {
   assert.deepEqual(view.sectors, [{ name: 'Auto', call: 'overweight', reason: 'demand' }]);
   assert.deepEqual(view.watch, ['w1']);
   assert.equal(parseView('{"thesis":[]}', ['Auto']), null);
+});
+
+test('parseView reads a thesis under numbered keys, as a plain string, or inside a wrapper object', () => {
+  const numbered = parseView(JSON.stringify({ thesis_2: ['Second.'], thesis_1: ['First.'], risks_1: 'Oil.', watch: ['CPI'] }), []);
+  assert.deepEqual(numbered.thesis, ['First.', 'Second.']);
+  assert.deepEqual(numbered.risks, ['Oil.']);
+  assert.deepEqual(parseView(JSON.stringify({ thesis: 'One stance.' }), []).thesis, ['One stance.']);
+  const wrapped = parseView(JSON.stringify({ view: { thesis: ['Wrapped.'], risks: ['R.'] } }), []);
+  assert.deepEqual(wrapped.thesis, ['Wrapped.']);
+  assert.deepEqual(wrapped.risks, ['R.']);
+});
+
+// The 30 Nov 05:30 IST daily overview came back at 729 words against ~1,100 asked: valid JSON, so it was published.
+test('a section far under its word floors is asked for again, and the longer reply is kept', async () => {
+  const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
+  const thin = JSON.stringify({ title: 'Thin', summary: 's', india: [prose('Thin.', 40)], global: [prose('G.', 40)], macro: [prose('M.', 40)] });
+  const full = JSON.stringify({ title: 'Full', summary: 's', india: [prose('Full.', 120)], global: [prose('G.', 120)], macro: [prose('M.', 120)] });
+  const run = async (overviewReplies) => {
+    const prompts = [];
+    const askAI = async (prompt) => {
+      if (!prompt.includes('market description')) return fakeWriter(prompt);
+      prompts.push(prompt);
+      return overviewReplies.shift();
+    };
+    const { text } = await writeEdition({ askAI, env: {}, sectorNames: ['Auto'], ...WRITER_CONTEXT });
+    return { text, prompts };
+  };
+  const retried = await run([thin, full]);
+  assert.equal(retried.prompts.length, 2);
+  assert.match(retried.prompts[1], /previous reply was too short: its paragraphs came to \d+ words against a minimum of 330/i);
+  assert.equal(retried.text.title, 'Full');
+  const keptFirst = await run([thin, 'not json']);
+  assert.equal(keptFirst.text.title, 'Thin', 'a failed retry never loses a usable first reply');
+  const shorterRetry = await run([thin, JSON.stringify({ title: 'Shorter', india: ['x'] })]);
+  assert.equal(shorterRetry.text.title, 'Thin', 'the longer of the two replies wins');
+  const enough = await run([full]);
+  assert.equal(enough.prompts.length, 1, 'a section near its floors is not asked for again');
 });
 
 test('long text is cut at a sentence, never mid-word with a stray ellipsis', () => {
@@ -352,10 +392,10 @@ function fakeFetch({ failAll = false } = {}) {
 // Answers each section prompt with its own JSON shape, keyed on a phrase only that prompt contains.
 function fakeWriter(prompt) {
   if (prompt.includes('Write the market description')) {
-    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: ['Nifty rose 1.00%.'], global: ['US firm.'], macro: ['Rupee firmer.'] });
+    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: [prose('Nifty rose 1.00%.')], global: [prose('US firm.')], macro: [prose('Rupee firmer.')] });
   }
-  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: 'Oil relief.' }] });
-  return JSON.stringify({ thesis: ['Stay invested.'], sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: ['A VIX spike.'], watch: ['US CPI'] });
+  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: prose('Oil relief.', 160) }] });
+  return JSON.stringify({ thesis: [prose('Stay invested.')], sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: [prose('A VIX spike.', 95)], watch: ['US CPI'] });
 }
 
 test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer sections', async () => {
@@ -376,7 +416,7 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   assert.ok(result.wordCount > 10);
   const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
   assert.match(page, /Market close · 23 Nov 2026, 16:01 IST/);
-  assert.match(page, /Oil relief\./);
+  assert.match(page, /Oil relief\. detail/);
   assert.match(page, /<td><span class="call overweight">overweight<\/span><\/td><td>Demand\.<\/td>/);
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
