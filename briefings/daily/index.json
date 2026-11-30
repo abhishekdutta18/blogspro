@@ -1,44 +1,74 @@
 [
   {
-    "title": "DAILY   Nexus Institutional Terminal",
-    "date": "2026-06-20",
-    "timestamp": 1781946198202,
-    "excerpt": "**SYNTHESIS: THE 2026-2027 LIQUIDITY TERMINUS** Institutional consensus is no longer debating the probability of a downturn; we are documenting the mechanics of a structural systemic exhaustion. The 2025 comparative baseline reveals a catastrophic de...",
-    "fileName": "swarm-daily-1781946198189.html",
+    "title": "India markets slip as global risk appetite wanes; rupee under pressure",
+    "date": "2026-11-29",
+    "timestamp": 1795910535950,
+    "excerpt": "Indian equities fell across the board on Friday, with the Nifty 50 down 1.07% and breadth turning sharply negative. While US, European and Asian markets posted gains, higher US Treasury yields and a weaker rupee set a cautious tone for the upcoming session.",
+    "fileName": "swarm-daily-1795910535242.html",
     "type": "briefing",
     "frequency": "daily",
-    "liveNews": {
-      "summary": "RBI: Auction of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62983) | RBI to conduct Overnight Variable Rate Repo (VRR) auction under LAF on June 22, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62982) | Revised Kisan Credit Card (KCC) Scheme (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62981) | SEBI: Release Order - Recovery Certificate No. RC7663 of 2024 in respect of Madhav Trust (PAN: AABTM6615Q) in the matter of JMD Telefilms Industries Ltd. (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7663-of-2024-in-respect-of-madhav-trust-pan-aabtm6615q-in-the-matter-of-jmd-telefilms-industries-ltd-_102270.html) | Release Order - Recovery Certificate No. RC7649 of 2024 in respect of Adarsh Trust (PAN: AABTA7344L) in the matter of JMD Telefilms Industries Limited (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7649-of-2024-in-respect-of-adarsh-trust-pan-aabta7344l-in-the-matter-of-jmd-telefilms-industries-limited_102268.html) | Release Order - Recovery Certificate No. RC7668 of 2024 in respect of Renuka Trust (PAN: AABTR0465M) in the matter of JMD Telefilms Industries Ltd. (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7668-of-2024-in-respect-of-renuka-trust-pan-aabtr0465m-in-the-matter-of-jmd-telefilms-industries-ltd-_102266.html) | GLOBAL: BLOOMBERG | US-Iran Nuclear Talks Stall Over Lebanon Before They Begin - Bloomberg.com | BLOOMBERG | Collapsed Lender MFS Said to Have Never Registered \u00a3300 Million of Mortgages - Bloomberg.com | BLOOMBERG | China\u2019s $300 Billion Pile of Bad Consumer Debt Threatens Economy - Bloomberg.com | FT | Markets get the measure of Trump - Financial Times | FT | \u2018Hawkish shift\u2019 in US rates upends global currency bets - Financial Times | FT | Indian billionaire Mukesh Ambani files for blockbuster Jio float - Financial Times | REUTERS | SpaceX bankers prepare for potential $20 billion bond offering, sources say - Reuters | REUTERS | Indian banks push for lending via GIFT City units in dollar deposit scheme, sources say - Reuters | REUTERS | EU leaders to discuss new sources of financing for EU budget in Oct - Reuters | CNBC | Fedspeak vs. war deal: Here are the things that drove this week's stock market - CNBC | CNBC | The riskiest SpaceX stock trade of all had a big first week - CNBC | CNBC | Struggling to find a job? Try looking in Nevada - CNBC | NIKKEI | Hong Kong pushes Beijing's bay area dream as it advances first 5-year plan - Nikkei Asia | NIKKEI | 'BOJ shadow governor' Bessent pushed for rate hike - Nikkei Asia | NIKKEI | China retail sales fall for first time since COVID lockdowns - Nikkei Asia",
-      "rbi": "Auction of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62983) | RBI to conduct Overnight Variable Rate Repo (VRR) auction under LAF on June 22, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62982) | Revised Kisan Credit Card (KCC) Scheme (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62981)",
-      "sebi": "Release Order - Recovery Certificate No. RC7663 of 2024 in respect of Madhav Trust (PAN: AABTM6615Q) in the matter of JMD Telefilms Industries Ltd. (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7663-of-2024-in-respect-of-madhav-trust-pan-aabtm6615q-in-the-matter-of-jmd-telefilms-industries-ltd-_102270.html) | Release Order - Recovery Certificate No. RC7649 of 2024 in respect of Adarsh Trust (PAN: AABTA7344L) in the matter of JMD Telefilms Industries Limited (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7649-of-2024-in-respect-of-adarsh-trust-pan-aabta7344l-in-the-matter-of-jmd-telefilms-industries-limited_102268.html) | Release Order - Recovery Certificate No. RC7668 of 2024 in respect of Renuka Trust (PAN: AABTR0465M) in the matter of JMD Telefilms Industries Ltd. (URL: https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7668-of-2024-in-respect-of-renuka-trust-pan-aabtr0465m-in-the-matter-of-jmd-telefilms-industries-ltd-_102266.html)",
-      "docs": [
-        {
-          "title": "Auction of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62983"
-        },
-        {
-          "title": "RBI to conduct Overnight Variable Rate Repo (VRR) auction under LAF on June 22, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62982"
-        },
-        {
-          "title": "Revised Kisan Credit Card (KCC) Scheme",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=62981"
-        },
-        {
-          "title": "Release Order - Recovery Certificate No. RC7663 of 2024 in respect of Madhav Trust (PAN: AABTM6615Q) in the matter of JMD Telefilms Industries Ltd.",
-          "link": "https://www.sebi.gov.in/enforcement/recovery-proceedings/jun-2026/release-order-recovery-certificate-no-rc7663-of-2024-in-respect-of-madhav-trust-pan-aabtm6615q-in-the-matter-of-jmd-telefilms-industries-ltd-_102270.html"
-        }
-      ]
-    }
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
   },
   {
-    "id": "swarm-daily-24258645667",
-    "title": "DAILY   Nexus Institutional Terminal",
-    "excerpt": "DAILY Strategic Manuscript | Nexus Institutional Terminal",
-    "timestamp": "2026-04-10T18:47:29.043Z",
+    "title": "Indian markets brace for higher yields, selective buying amid global rally",
+    "date": "2026-11-28",
+    "timestamp": 1795824133126,
+    "excerpt": "Indian equities slipped on Friday as higher US yields and a stronger dollar pressured risk assets, while IT and metals showed resilience. Global equity markets posted solid gains, but the dollar's rise and rising yields set a cautious tone for the Indian open.",
+    "fileName": "swarm-daily-1795824132405.html",
+    "type": "briefing",
     "frequency": "daily",
-    "url": "manuscripts/swarm-daily-24258645667.html",
-    "pdfUrl": "manuscripts/swarm-daily-24258645667.pdf",
-    "type": "article"
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
+  },
+  {
+    "title": "India Defies Global AI Rout as FMCG and Pharma Lead Broad-Based Rally",
+    "date": "2026-11-26",
+    "timestamp": 1795651339063,
+    "excerpt": "Indian equities staged a sharp recovery on Wednesday, with the Nifty 50 gaining 1.85% as defensive sectors offset global tech weakness. The rupee strengthened against the dollar, providing a supportive backdrop for foreign inflows. Investors should watch for a potential spillover from the US AI sell-off into Indian IT stocks.",
+    "fileName": "swarm-daily-1795651338302.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "neutral"
+  },
+  {
+    "title": "India markets brace after US tech wobble, rupee holds steady",
+    "date": "2026-11-25",
+    "timestamp": 1795564894475,
+    "excerpt": "Indian equities retreated sharply on Monday as global tech stocks fell and financials slumped, while the rupee remained flat at 92.90 per dollar. Volatility rose and investors are likely to stay defensive ahead of key domestic and overseas data releases.",
+    "fileName": "swarm-daily-1795564893743.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
+  },
+  {
+    "title": "Daily strategy: markets at 24 Nov 2026, 05:30 IST",
+    "date": "2026-11-24",
+    "timestamp": 1795478423722,
+    "excerpt": "Live prices and the latest market headlines for the daily strategy.",
+    "fileName": "swarm-daily-1795478423058.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
+  },
+  {
+    "title": "Indian markets tumble as banks slide, US AI rally fuels mixed sentiment",
+    "date": "2026-11-23",
+    "timestamp": 1795445776026,
+    "excerpt": "The Nifty 50 and Sensex closed down more than 1.7% on Monday, led by a 3.2% fall in Bank Nifty, while US equity indices surged on renewed AI enthusiasm. A weaker rupee, higher US yields and falling oil prices add pressure, leaving investors cautious ahead of the Indian open.",
+    "fileName": "swarm-daily-1795445775347.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
   }
 ]
