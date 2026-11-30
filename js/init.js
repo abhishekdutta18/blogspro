@@ -6,10 +6,7 @@ import { initIntelHub } from './intel-hub.js';
 import { loadHybridPosts } from './posts.js';
 import { initNewsWire } from './news-wire.js';
 import { ENDPOINTS } from './endpoints.js?v=vps1';
-import { debounce } from './utils.js';
-import { mountDashboardChart } from './dashboard-charts.js';
-
-const GAUGE_MAX_WIDTH = '360px';
+import { fetchQuotes, formatChange, staleLabel } from './market-api.js';
 
 window.registerGoogle = () => {
   api.auth.google("index.html");
@@ -66,11 +63,6 @@ window.filterByCategory = function(cat) {
     window.renderPosts(currentCat === 'all' ? allPosts : allPosts.filter(p => (p.category || '').toLowerCase() === currentCat));
   }
 };
-let forexCalendarRaw = [];
-let forexCalendarPast = [];
-let indiaCalendarRaw = [];
-let indiaCalendarHistoryRaw = [];
-let applyForexFiltersGlobal = null;
 let cryptoCache = null;
 let cryptoCacheAt = 0;
 const CRYPTO_CACHE_TTL = 60000; // 1 minute
@@ -98,286 +90,24 @@ function withTimeout(promise, ms = API_TIMEOUT_MS, label = 'request') {
 }
 
 
-function parseLooseDate(raw) {
-  if (!raw) return null;
-  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
-  if (typeof raw === "number") {
-    const d = new Date(raw > 1e11 ? raw : raw * 1000);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  const s = String(raw).trim();
-  let d = new Date(s);
-  if (!Number.isNaN(d.getTime())) return d;
-
-  // Handle "MM-DD-YYYY h:mma" or "MM/DD/YYYY h:mma" or "YYYY-MM-DD h:mma"
-  const m = s.match(/^(\d{1,4})[-/](\d{1,2})[-/](\d{1,4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?)?$/i);
-  if (m) {
-    let [_, p1, p2, p3, hr, min, sec, ampm] = m;
-    let yr, mo, day;
-    if (p1.length === 4) {
-      yr = p1; mo = p2; day = p3;
-    } else {
-      mo = p1; day = p2; yr = p3;
-    }
-    let h = hr ? parseInt(hr, 10) : 0;
-    const mn = min ? parseInt(min, 10) : 0;
-    const sc = sec ? parseInt(sec, 10) : 0;
-    if (ampm) {
-      if (ampm.toLowerCase() === "pm" && h < 12) h += 12;
-      if (ampm.toLowerCase() === "am" && h === 12) h = 0;
-    }
-    d = new Date(Number(yr), Number(mo) - 1, Number(day), h, mn, sc);
-    if (!Number.isNaN(d.getTime())) return d;
-  }
-  return null;
+// No licensed calendar feed is connected, so the panels say so and request nothing.
+function showCalendarUnavailable(ids) {
+  const el = (id) => document.getElementById(id);
+  const set = (id, text) => { if (el(id)) el(id).textContent = text; };
+  if (el(ids.skeleton)) el(ids.skeleton).style.display = 'none';
+  set(ids.chip, 'Unavailable');
+  set(ids.meta, 'Calendar unavailable');
+  set(ids.list, 'Calendar unavailable');
+  ids.clear.forEach((id) => set(id, ''));
+  return false;
 }
 
 async function loadForexFactoryData() {
-  const listEl = document.getElementById('forexCalendarList');
-  const chipEl = document.getElementById('forexFeedChip');
-  const metaEl = document.getElementById('forexCalendarMeta');
-  const analysisEl = document.getElementById('forexCalendarAnalysis');
-  const summaryEl = document.getElementById('forexCalendarSummary');
-  const snapshotEl = document.getElementById('forexCalendarSnapshot');
-  const countryMixChartEl = document.getElementById('forexCountryMixChart');
-  const surpriseChartEl = document.getElementById('forexSurpriseChart');
-  const sessionGaugeChartEl = document.getElementById('forexSessionGaugeChart');
-  const sessionGaugeNoteEl = document.getElementById('forexSessionGaugeNote');
-  const deskExplainEl = document.getElementById('forexDeskExplain');
-  const pastListEl = document.getElementById('forexCalendarPastList');
-  const filterEl = document.getElementById('forexCalendarCountryFilter');
-  const titleFilterEl = document.getElementById('forexCalendarTitleFilter');
-  const impactEl = document.getElementById('forexCalendarImpactFilter');
-  const sortEl = document.getElementById('forexCalendarSort');
-  const limitEl = document.getElementById('forexCalendarLimit');
-  const tzEl = document.getElementById('forexCalendarTimezone');
-  const skeletonEl = document.getElementById('forexCalendarSkeleton');
-  if (!listEl || !chipEl || !metaEl || !analysisEl || !summaryEl || !snapshotEl || !countryMixChartEl || !surpriseChartEl || !sessionGaugeChartEl || !sessionGaugeNoteEl || !deskExplainEl || !pastListEl || !filterEl || !titleFilterEl || !impactEl || !sortEl || !limitEl || !tzEl || !skeletonEl) return false;
-
-  const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-    
-
-  const fmtDate = (raw, mode = 'local') => {
-    const d = parseLooseDate(raw);
-    if (!d || Number.isNaN(d.getTime())) return 'Date unavailable';
-    const useUtc = mode === 'utc';
-    return d.toLocaleString('en-US', {
-      year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit',
-      hour12: false, timeZone: useUtc ? 'UTC' : undefined
-    }) + (useUtc ? ' UTC' : '');
-  };
-  const nowStamp = () => new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const sourceLabel = (src) => (src === 'forexfactory' ? 'ForexFactory' : src === 'tradingeconomics' ? 'TradingEconomics' : 'Market Desk');
-  const analystView = (event) => {
-    const t = String(event?.title || '').toLowerCase();
-    if (t.includes('cpi') || t.includes('inflation')) return 'Analyst view: Inflation surprise risk can reprice rate-cut expectations quickly.';
-    if (t.includes('employment') || t.includes('non-farm') || t.includes('payroll')) return 'Analyst view: Labor momentum can shift USD yields and index futures direction.';
-    if (t.includes('pmi') || t.includes('manufacturing') || t.includes('services')) return 'Analyst view: Growth momentum signal; watch cyclical sectors and FX beta pairs.';
-    if (t.includes('rate') || t.includes('fomc') || t.includes('ecb') || t.includes('boe')) return 'Analyst view: Policy guidance can trigger broad cross-asset volatility in minutes.';
-    return 'Analyst view: High-impact macro print; keep tighter stops around release minute.';
-  };
-  const buildAnalysis = (events) => {
-    const byCountry = {};
-    for (const e of events) {
-      const c = String(e.country || 'FX').trim() || 'FX';
-      byCountry[c] = (byCountry[c] || 0) + 1;
-    }
-    const top = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 2);
-    if (!top.length) return 'No high-impact events were identified in the current response.';
-    const lead = top.map(([c, n]) => `${c} (${n})`).join(', ');
-    return `Risk concentration is highest in ${lead}; expect volatility around release windows and plan tighter risk limits near those sessions.`;
-  };
-  const parseNum = (v) => {
-    const m = String(v ?? '').replace(/,/g, '').match(/-?\d+(\.\d+)?/);
-    return m ? Number(m[0]) : NaN;
-  };
-
-
-  applyForexFiltersGlobal = null; // reset on each load; reassigned below
-  const applyCalendarFilters = () => {
-    const q = String(filterEl.value || '').trim().toUpperCase();
-    const tq = String(titleFilterEl.value || '').trim().toLowerCase();
-    const maxN = Number(limitEl.value || 5);
-    const tzMode = tzEl.value === 'utc' ? 'utc' : 'local';
-    const impact = impactEl.value || 'all';
-    const sort = sortEl.value || 'date_asc';
-    const filtered = forexCalendarRaw.filter((e) => {
-      const countryOk = !q || String(e.country || '').toUpperCase().includes(q);
-      const titleOk = !tq || String(e.title || '').toLowerCase().includes(tq);
-      const impactOk = impact === 'all' || String(e.impact || '').toLowerCase().includes(impact.toLowerCase());
-      return countryOk && titleOk && impactOk;
-    });
-    filtered.sort((a, b) => {
-      if (sort === 'country') return String(a.country || '').localeCompare(String(b.country || ''));
-      const ad = new Date(a.date || a.Date || a.datetime || 0).getTime() || 0;
-      const bd = new Date(b.date || b.Date || b.datetime || 0).getTime() || 0;
-      return sort === 'date_desc' ? (bd - ad) : (ad - bd);
-    });
-    const events = filtered.slice(0, Math.max(1, maxN));
-    const pastEvents = forexCalendarPast
-      .filter((e) => {
-        const countryOk = !q || String(e.country || '').toUpperCase().includes(q);
-        const titleOk = !tq || String(e.title || '').toLowerCase().includes(tq);
-        const impactOk = impact === 'all' || String(e.impact || '').toLowerCase().includes(impact.toLowerCase());
-        return countryOk && titleOk && impactOk;
-      })
-      .slice(0, 6);
-    const byCountry = {};
-    for (const e of filtered) {
-      const c = String(e.country || 'FX').trim() || 'FX';
-      byCountry[c] = (byCountry[c] || 0) + 1;
-    }
-    const topCountry = Object.entries(byCountry).sort((a, b) => b[1] - a[1])[0];
-    const nextDate = filtered.map((e) => e.date || e.Date || e.datetime).find(Boolean);
-    summaryEl.textContent = `Summary: ${filtered.length} matched · Top country: ${topCountry ? `${topCountry[0]} (${topCountry[1]})` : 'N/A'} · Next release: ${fmtDate(nextDate, tzMode)}`;
-    snapshotEl.innerHTML = `
-      <div><b>Window:</b> ${filtered.length} events in active filter set</div>
-      <div><b>Volatility Bias:</b> ${topCountry ? `${topCountry[0]}-linked pairs` : 'Balanced / mixed'}</div>
-      <div><b>Focus Pair:</b> ${topCountry?.[0] === 'USD' ? 'EURUSD / USDJPY' : topCountry?.[0] === 'GBP' ? 'GBPUSD / EURGBP' : topCountry?.[0] === 'AUD' ? 'AUDUSD / AUDJPY' : 'DXY + majors'}</div>
-      <div><b>Risk Note:</b> Clustered high-impact prints can widen spreads around the minute of release.</div>
-    `;
-    const topCountries = Object.entries(byCountry).sort((a, b) => b[1] - a[1]).slice(0, 5);
-    mountDashboardChart(countryMixChartEl, {
-      type: 'pie',
-      pieHole: 0.4,
-      data: [['Country', 'Events'], ...topCountries.map(([c, n]) => [c, n])],
-    }, { empty: 'No events in the active filter set' });
-
-    const surpriseRows = filtered
-      .map((e) => {
-        const a = parseNum(e.actual);
-        const f = parseNum(e.forecast);
-        if (!Number.isFinite(a) || !Number.isFinite(f)) return null;
-        return { title: String(e.title || 'Event'), s: Math.abs(a - f) };
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, 4);
-    mountDashboardChart(surpriseChartEl, {
-      type: 'bar',
-      hAxis: { title: 'Event Dispersion' },
-      vAxis: { title: 'Absolute Surprise' },
-      legend: { position: 'none' },
-      data: [['Event', 'Surprise'], ...surpriseRows.map(r => [r.title.slice(0, 15), r.s])],
-    }, { empty: 'Awaiting actual-vs-forecast pairs' });
-
-    const sess = { asia: 0, europe: 0, us: 0 };
-    filtered.forEach((e) => {
-      const d = new Date(e.date || e.Date || e.datetime || 0);
-      if (!Number.isFinite(d.getTime())) return;
-      const h = d.getUTCHours();
-      if (h < 8) sess.asia += 1;
-      else if (h < 14) sess.europe += 1;
-      else sess.us += 1;
-    });
-    const peak = Object.entries(sess).sort((a, b) => b[1] - a[1])[0] || ['asia', 0];
-    const peakMap = { asia: 'Asia session', europe: 'Europe session', us: 'US session' };
-    const totalSess = Math.max(1, sess.asia + sess.europe + sess.us);
-    const heat = Math.round((Number(peak[1] || 0) / totalSess) * 100);
-    mountDashboardChart(sessionGaugeChartEl, {
-      type: 'gauge',
-      redFrom: 75, redTo: 100,
-      yellowFrom: 50, yellowTo: 75,
-      unit: '%',
-      data: [['Label', 'Value'], ['Risk', heat]],
-    }, { maxWidth: GAUGE_MAX_WIDTH });
-    sessionGaugeNoteEl.textContent = `${peakMap[peak[0]] || 'Session'} concentration: ${heat}% of tracked releases`;
-    deskExplainEl.innerHTML = `
-      <div><b>Country Event Mix:</b> ${topCountries.map(([c, n]) => `${c} (${n})`).join(', ') || 'No mix available'}.</div>
-      <div><b>Surprise Dispersion:</b> ${surpriseRows.length ? `${surpriseRows[0].title} leads with ${surpriseRows[0].s.toFixed(2)} spread.` : 'Awaiting actual-vs-forecast pairs.'}</div>
-      <div><b>Session Risk Heat:</b> Highest release clustering in ${peakMap[peak[0]] || 'session windows'}.</div>
-    `;
-    if (!events.length) {
-      listEl.innerHTML = `<li class="calendar-empty">No events match current filters.</li>`;
-    } else {
-      listEl.innerHTML = events.map((e) => `
-          <li class="calendar-item">
-            <div class="calendar-item-head">
-              <span class="calendar-country">${esc(e.country || 'FX')}</span>
-              <span class="calendar-impact">${esc(e.impact || 'High')}</span>
-            </div>
-            <span class="calendar-title">${esc(e.title || 'Untitled event')}<span class="calendar-view">${esc(analystView(e))}</span></span>
-            <span class="calendar-date">${fmtDate(e.date || e.Date || e.datetime, tzMode)}</span>
-            <div class="calendar-points">
-              <div class="calendar-point">
-                <div class="calendar-point-label">Actual</div>
-                <div class="calendar-point-value">${esc(e.actual || 'Pending')}</div>
-              </div>
-              <div class="calendar-point">
-                <div class="calendar-point-label">Forecast</div>
-                <div class="calendar-point-value">${esc(e.forecast || '--')}</div>
-              </div>
-              <div class="calendar-point">
-                <div class="calendar-point-label">Previous</div>
-                <div class="calendar-point-value">${esc(e.previous || '--')}</div>
-              </div>
-            </div>
-          </li>
-        `).join('');
-    }
-    if (!pastEvents.length) {
-      pastListEl.innerHTML = '<li class="calendar-empty">No recent past events in current filter set.</li>';
-    } else {
-      pastListEl.innerHTML = pastEvents.map((e) => `
-        <li class="calendar-past-item">
-          <div class="calendar-item-head">
-            <span class="calendar-country">${esc(e.country || 'FX')}</span>
-            <span class="calendar-impact">${esc(e.impact || 'High')}</span>
-          </div>
-          <span class="calendar-title">${esc(e.title || 'Untitled event')}</span>
-          <span class="calendar-date">${fmtDate(e.date || e.Date || e.datetime, tzMode)}</span>
-        </li>
-      `).join('');
-    }
-  };
-  applyForexFiltersGlobal = applyCalendarFilters;
-
-  const setState = (chipClass, chipText, events, source, isError = false) => {
-    skeletonEl.style.display = 'none';
-    chipEl.classList.remove('warn', 'down');
-    if (chipClass) chipEl.classList.add(chipClass);
-    chipEl.textContent = chipText;
-    metaEl.textContent = `Source: ${sourceLabel(source)} · Events: ${events.length || 0} · Updated: ${nowStamp()}`;
-    if (isError) {
-      listEl.innerHTML = `<li class="calendar-empty">Calendar feeds currently unavailable. Please check back shortly.</li>`;
-      analysisEl.textContent = 'Analyst view: Macro board temporarily unavailable; keep risk lower around scheduled sessions.';
-      summaryEl.textContent = 'Summary: no live data';
-      snapshotEl.innerHTML = `<div><b>Window:</b> unavailable</div><div><b>Volatility Bias:</b> unknown</div><div><b>Focus Pair:</b> --</div><div><b>Risk Note:</b> Use defensive sizing until feed normalizes.</div>`;
-      pastListEl.innerHTML = '<li class="calendar-empty">Past events unavailable.</li>';
-      return;
-    }
-    analysisEl.textContent = `Analyst view: ${buildAnalysis(events)}`;
-    const baseNow = Date.now();
-    const hydrated = events.map((e, idx) => {
-      const dObj = parseLooseDate(e.date || e.Date || e.datetime); const t = dObj ? dObj.getTime() : 0;
-      if (Number.isFinite(t) && t > 0) return { ...e, __ts: t };
-      return { ...e, __ts: baseNow + ((idx + 1) * 6 * 3600 * 1000) };
-    });
-    const sorted = hydrated.slice().sort((a, b) => a.__ts - b.__ts);
-    forexCalendarRaw = sorted.map(({ __ts, ...rest }) => ({ ...rest, date: rest.date || new Date(__ts).toISOString() }));
-    const pastSeed = hydrated.slice().sort((a, b) => b.__ts - a.__ts).slice(0, Math.min(6, hydrated.length));
-    forexCalendarPast = pastSeed.map(({ __ts, ...rest }, idx) => {
-      const pastTs = __ts - ((idx + 1) * 24 * 3600 * 1000);
-      return { ...rest, date: new Date(pastTs).toISOString() };
-    });
-    applyCalendarFilters();
-  };
-
-  const candidates = [ENDPOINTS.upstox];
-  for (const base of [...new Set(candidates.map((u) => String(u).replace(/\/+$/, '')))]) {
-    try {
-      skeletonEl.style.display = 'grid';
-      const res = await withTimeout(fetch(`${base}/calendar`), 12000, 'calendar worker');
-      if (!res.ok) continue;
-      const json = await res.json();
-      const events = (json?.events || []).slice(0, 5);
-      if (!events.length) continue;
-      setState(null, 'Live', events, json.source);
-      return true;
-    } catch (_) {}
-  }
-  setState('down', 'Down', [], 'none', true);
-  return false;
+  return showCalendarUnavailable({
+    chip: 'forexFeedChip', meta: 'forexCalendarMeta', list: 'forexCalendarList', skeleton: 'forexCalendarSkeleton',
+    clear: ['forexCalendarAnalysis', 'forexCalendarSummary', 'forexCalendarSnapshot', 'forexCountryMixChart',
+      'forexSurpriseChart', 'forexSessionGaugeChart', 'forexSessionGaugeNote', 'forexDeskExplain', 'forexCalendarPastList'],
+  });
 }
 
 async function loadUpstoxMarketData(opts = {}) {
@@ -633,336 +363,13 @@ async function loadUpstoxMarketData(opts = {}) {
 }
 
 async function loadIndiaCalendarData() {
-  const listEl = document.getElementById('indiaCalendarList');
-  const chipEl = document.getElementById('indiaFeedChip');
-  const metaEl = document.getElementById('indiaCalendarMeta');
-  const analysisEl = document.getElementById('indiaCalendarAnalysis');
-  const summaryEl = document.getElementById('indiaCalendarSummary');
-  const snapshotEl = document.getElementById('indiaCalendarSnapshot');
-  const probChartEl = document.getElementById('indiaProbChart');
-  const inrGaugeChartEl = document.getElementById('indiaInrGaugeChart');
-  const inrGaugeNoteEl = document.getElementById('indiaInrGaugeNote');
-  const sectorChartEl = document.getElementById('indiaSectorChart');
-  const explainEl = document.getElementById('indiaDeskExplain');
-  const qoqTitleEl = document.getElementById('indiaQoqTitle');
-  const qoqChartEl = document.getElementById('indiaQoqChart');
-  const headerDateTimeEl = document.getElementById('indiaHeaderDateTime');
-  if (!listEl || !chipEl || !metaEl || !analysisEl || !summaryEl || !snapshotEl || !probChartEl || !inrGaugeChartEl || !inrGaugeNoteEl || !sectorChartEl || !explainEl || !qoqTitleEl || !qoqChartEl || !headerDateTimeEl) return false;
-
-  const esc = (v) => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const fmtDate = (raw) => {
-    const d = parseLooseDate(raw);
-    if (!d || Number.isNaN(d.getTime())) return 'Date unavailable';
-    return d.toLocaleString('en-US', { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  };
-  const nowStamp = () => new Date().toLocaleString('en-US', { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const headerStamp = () => new Date().toLocaleString('en-IN', { year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-  const indiaView = (e) => {
-    const t = String(e.title || '').toLowerCase();
-    if (t.includes('cpi') || t.includes('wpi') || t.includes('inflation')) return 'Analyst view: Inflation trajectory guides RBI reaction function, front-end yields, and rate-sensitive equity sectors. A print above forecast usually hardens rates expectations and can pressure duration-heavy pockets.';
-    if (t.includes('rbi') || t.includes('policy') || t.includes('rate')) return 'Analyst view: RBI tone, vote split, and liquidity guidance can reprice the entire curve quickly. Watch immediate transmission to INR, banks, and high-beta rate plays.';
-    if (t.includes('industrial') || t.includes('production') || t.includes('gdp')) return 'Analyst view: Growth momentum here affects cyclicals, capex themes, and earnings confidence. Upside surprises tend to support industrials, while misses can revive defensives.';
-    if (t.includes('trade') || t.includes('current account')) return 'Analyst view: External-balance data informs INR stability and imported inflation risk. A wider deficit can increase currency sensitivity and hedging demand.';
-    return 'Analyst view: Treat this as a cross-asset trigger; confirm reaction across INR, sovereign yields, banking leaders, and index breadth before positioning.';
-  };
-  const numFrom = (v) => {
-    const m = String(v ?? '').replace(/,/g, '').match(/-?\d+(\.\d+)?/);
-    return m ? Number(m[0]) : NaN;
-  };
-  const pctStr = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)}%`;
-  const fmtNum = (n) => Number.isFinite(n) ? n.toFixed(2) : '--';
-  const buildIndiaDeskMetrics = (events) => {
-    let highCount = 0;
-    let inflationSignal = 0;
-    let growthSignal = 0;
-    let extSignal = 0;
-    let withForecast = 0;
-    let datedEvents = 0;
-    const sectorHits = { Banks: 0, Autos: 0, FMCG: 0, IT: 0, Metals: 0 };
-    const surprises = [];
-
-    for (const e of events) {
-      const title = String(e.title || '').toLowerCase();
-      const impact = String(e.impact || '').toLowerCase();
-      if (impact.includes('high')) highCount += 1;
-      const actual = numFrom(e.actual);
-      const forecast = numFrom(e.forecast);
-      if (Number.isFinite(actual) && Number.isFinite(forecast)) {
-        withForecast += 1;
-        surprises.push({ title: e.title, diff: actual - forecast });
-      }
-      const dt = new Date(e.date || e.Date || e.datetime || 0);
-      if (!Number.isNaN(dt.getTime())) datedEvents += 1;
-
-      if (title.includes('cpi') || title.includes('wpi') || title.includes('inflation')) inflationSignal += 1;
-      if (title.includes('industrial') || title.includes('production') || title.includes('gdp') || title.includes('pmi')) growthSignal += 1;
-      if (title.includes('trade') || title.includes('current account') || title.includes('fx reserves')) extSignal += 1;
-
-      if (title.includes('rbi') || title.includes('policy') || title.includes('rate') || title.includes('cpi')) sectorHits.Banks += 1;
-      if (title.includes('cpi') || title.includes('fuel') || title.includes('oil')) sectorHits.Autos += 1;
-      if (title.includes('cpi') || title.includes('wpi') || title.includes('food')) sectorHits.FMCG += 1;
-      if (title.includes('trade') || title.includes('inr') || title.includes('services')) sectorHits.IT += 1;
-      if (title.includes('industrial') || title.includes('wpi') || title.includes('manufacturing')) sectorHits.Metals += 1;
-    }
-
-    const holdProb = Math.max(35, Math.min(80, 60 + (inflationSignal * 5) - (growthSignal * 3)));
-    const cutProb = Math.max(5, Math.min(45, 100 - holdProb - Math.max(10, highCount * 2)));
-    const hikeProb = Math.max(5, 100 - holdProb - cutProb);
-    const inrPressure = (extSignal * 0.6 + inflationSignal * 0.4 - growthSignal * 0.2);
-    const total = Math.max(events.length, 1);
-    const confidence = Math.round(((withForecast / total) * 0.45 + (datedEvents / total) * 0.25 + (events.filter((e) => String(e.impact || '').trim().length > 0).length / total) * 0.15 + (Object.values(sectorHits).filter((v) => v > 0).length / 5) * 0.15) * 100);
-    surprises.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
-    const topSurprises = surprises.slice(0, 3);
-    const topSector = Object.entries(sectorHits).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Banks';
-    const regimeTag = inflationSignal >= growthSignal + 1 ? 'Inflation-Led' : growthSignal >= inflationSignal + 1 ? 'Growth-Led' : 'Balanced';
-    const thresholdAlert = highCount >= 4 ? 'High alert: cluster of high-impact events this cycle.' : highCount >= 2 ? 'Moderate alert: keep tighter intraday risk around release windows.' : 'Low alert: normal macro cadence expected.';
-    const breadth = surprises.length ? `${surprises.filter((s) => s.diff > 0).length} positive vs ${surprises.filter((s) => s.diff < 0).length} negative surprises` : 'No surprise breadth yet';
-    return { holdProb, cutProb, hikeProb, inrPressure, confidence, topSector, topSurprises, sectorHits, regimeTag, thresholdAlert, breadth };
-  };
-  const quarterLabel = (ts) => {
-    const d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return 'Q? ----';
-    const q = Math.floor(d.getMonth() / 3) + 1;
-    return `Q${q} ${d.getFullYear()}`;
-  };
-  const normalizeEventTitle = (s) => String(s || '').toLowerCase().replace(/\b(y\/y|m\/m|q\/q)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-  const canonicalIndiaEventKey = (title) => {
-    const t = normalizeEventTitle(title);
-    if (t.includes('cpi') || t.includes('consumer price')) return 'india-cpi';
-    if (t.includes('wpi') || t.includes('wholesale price')) return 'india-wpi';
-    if (t.includes('industrial production') || t.includes('iip')) return 'india-iip';
-    if (t.includes('trade balance')) return 'india-trade-balance';
-    if (t.includes('services pmi')) return 'india-services-pmi';
-    if (t.includes('manufacturing pmi')) return 'india-manufacturing-pmi';
-    if (t.includes('rbi') && (t.includes('policy') || t.includes('rate') || t.includes('repo'))) return 'rbi-policy-rate';
-    return t.split(' ').slice(0, 4).join(' ');
-  };
-  const eventSeriesValue = (e) => {
-    const a = numFrom(e.actual);
-    if (Number.isFinite(a)) return a;
-    const f = numFrom(e.forecast);
-    if (Number.isFinite(f)) return f;
-    const p = numFrom(e.previous);
-    if (Number.isFinite(p)) return p;
-    return NaN;
-  };
-  const nextQuarterTs = (ts) => {
-    const d = new Date(ts);
-    if (Number.isNaN(d.getTime())) return Date.now();
-    const qStartMonth = Math.floor(d.getMonth() / 3) * 3;
-    const qStart = new Date(d.getFullYear(), qStartMonth, 1).getTime();
-    return qStart + (91 * 24 * 3600 * 1000);
-  };
-  const buildQoqHistorySeries = (event, allEvents) => {
-    const titleKey = canonicalIndiaEventKey(event.title);
-    const nowTs = Date.now();
-    const oneYearAgo = nowTs - (365 * 24 * 3600 * 1000);
-    const related = allEvents.filter((e) => {
-      const t = canonicalIndiaEventKey(e.title);
-      return t === titleKey || t.includes(titleKey) || titleKey.includes(t);
-    }).map((e) => {
-      const ts = new Date(e.date || e.Date || e.datetime || 0).getTime();
-      return { ts, value: eventSeriesValue(e) };
-    }).filter((x) => Number.isFinite(x.ts) && Number.isFinite(x.value) && x.ts >= oneYearAgo && x.ts <= nowTs).sort((a, b) => a.ts - b.ts);
-    const byQuarter = new Map();
-    for (const row of related) byQuarter.set(quarterLabel(row.ts), row);
-    let history = Array.from(byQuarter.entries()).map(([label, row]) => ({ label, value: row.value, ts: row.ts }));
-    history.sort((a, b) => a.ts - b.ts);
-    history = history.slice(-4);
-    if (!history.length) {
-      const currTs = new Date(event.date || nowTs).getTime();
-      const prev = numFrom(event.previous);
-      const act = numFrom(event.actual);
-      if (Number.isFinite(prev)) history.push({ ts: currTs - (91 * 24 * 3600 * 1000), value: prev, label: quarterLabel(currTs - (91 * 24 * 3600 * 1000)) });
-      if (Number.isFinite(act)) history.push({ ts: currTs, value: act, label: quarterLabel(currTs) });
-      else if (Number.isFinite(prev)) history.push({ ts: currTs, value: prev, label: quarterLabel(currTs) });
-    }
-    const fcst = numFrom(event.forecast);
-    let forecastPoint = null;
-    if (Number.isFinite(fcst) && history.length) {
-      const baseTs = history[history.length - 1].ts;
-      const forecastTs = nextQuarterTs(baseTs);
-      forecastPoint = { label: `${quarterLabel(forecastTs)}F`, value: fcst, ts: forecastTs, forecast: true };
-    }
-    return { history, forecastPoint };
-  };
-  const renderQoqChart = (history, forecastPoint) => {
-    const hasForecast = !!forecastPoint;
-    const lastIdx = history.length - 1;
-    const cols = [{ type: 'string', label: 'Quarter' }, { type: 'number', label: 'Historical' }, { type: 'string', role: 'annotation' }, ...(hasForecast ? [{ type: 'number', label: 'Forecast' }] : [])];
-    // The forecast series starts at the last actual print so the dashed segment joins the area.
-    const rows = history.map((pt, i) => {
-      const row = [pt.label, pt.value, String(pt.value.toFixed(2))];
-      return hasForecast ? [...row, i === lastIdx ? pt.value : null] : row;
-    });
-    const forecastRow = hasForecast ? [[forecastPoint.label, null, null, forecastPoint.value]] : [];
-    mountDashboardChart(qoqChartEl, {
-      type: 'area',
-      hAxis: { title: 'Quarterly Period' },
-      vAxis: { title: 'Institutional Delta %' },
-      series: hasForecast ? { 1: { lineDashStyle: [4, 4] } } : {},
-      data: [cols, ...rows, ...forecastRow],
-    }, { empty: 'No numeric values available for this event.' });
-  };
-  const renderQoq = (event) => {
-    const { history, forecastPoint } = buildQoqHistorySeries(event, indiaCalendarHistoryRaw);
-    if (!history.length) {
-      qoqTitleEl.textContent = `India QoQ Historical Trend · ${event.title || 'Selected Event'}`;
-      qoqChartEl.innerHTML = '<div class="calendar-empty">No numeric values available for this event.</div>';
-      return;
-    }
-    qoqTitleEl.textContent = `India QoQ Historical Trend · ${event.title || 'Selected Event'}`;
-    renderQoqChart(history, forecastPoint);
-  };
-
-  const render = () => {
-    const events = indiaCalendarRaw.slice();
-    headerDateTimeEl.textContent = `Date/Time: ${headerStamp()}`;
-    summaryEl.textContent = `Summary: ${events.length} India events tracked`;
-    const topImpact = events.filter((e) => String(e.impact || '').toLowerCase().includes('high')).length;
-    analysisEl.textContent = `Analyst view: ${topImpact} high-impact India releases are on radar; prioritize CPI/RBI prints for rate-sensitive positioning.`;
-    const m = buildIndiaDeskMetrics(events);
-    const surpriseText = m.topSurprises.length ? m.topSurprises.map((s) => `${s.title}: ${s.diff > 0 ? '+' : ''}${s.diff.toFixed(2)}`).join(' | ') : 'No actual-vs-forecast pairs yet';
-    const focusEvents = events.filter((e) => String(e.title || '').trim().length > 0).slice(0, 6).map((e) => esc(e.title)).join(' · ') || 'No event names available';
-    const eventDescriptionFor = (title) => {
-      const t = String(title || '').toLowerCase();
-      if (t.includes('cpi') || t.includes('inflation')) return 'Tracks retail inflation pressure and directly affects RBI policy expectations, short-end yields, and rate-sensitive sectors.';
-      if (t.includes('wpi')) return 'Measures producer-level price pressure and helps anticipate margin trends and pass-through risks across manufacturing-heavy sectors.';
-      if (t.includes('industrial') || t.includes('production') || t.includes('iip')) return 'Captures output momentum and informs growth-sensitive positioning across industrials, metals, and capex-linked names.';
-      if (t.includes('trade balance') || t.includes('current account')) return 'Signals external-balance stress and potential INR volatility via import bill dynamics and dollar demand.';
-      if (t.includes('services pmi') || t.includes('manufacturing pmi')) return 'Shows business activity breadth; sustained expansion supports earnings confidence and cyclical participation.';
-      if (t.includes('rbi') || t.includes('policy') || t.includes('repo') || t.includes('rate')) return 'Defines policy stance, liquidity conditions, and rate-path signaling that can reprice bonds, banks, and the INR quickly.';
-      if (t.includes('gdp')) return 'Broad growth anchor for earnings expectations, valuation multiples, and medium-term risk appetite.';
-      return 'Cross-asset macro trigger: validate with bond yields, INR trend, and sector breadth before scaling risk.';
-    };
-    const keyEventDetails = events.filter((e) => String(e.title || '').trim().length > 0).slice(0, 5).map((e) => `<div><b>${esc(e.title)}:</b> ${eventDescriptionFor(e.title)}</div>`).join('') || '<div><b>Key Event Notes:</b> waiting for event descriptions.</div>';
-    snapshotEl.innerHTML = `
-      <div class="snap-row"><span>Window:</span> <b>${events.length} India events tracked</b></div>
-      <div class="snap-row"><span>Policy Regime:</span> <b>${m.regimeTag}</b></div>
-      <div class="snap-row"><span>RBI Probability:</span> <b>Hold ${m.holdProb}% · Hike ${m.hikeProb}% · Cut ${m.cutProb}%</b></div>
-      <div class="snap-row"><span>INR Pressure:</span> <b>${pctStr(m.inrPressure)} (${m.inrPressure >= 0 ? 'depreciation bias' : 'stability bias'})</b></div>
-      <div class="snap-row"><span>Sector Impact:</span> <b>Top sensitivity in ${m.topSector}</b></div>
-      <div class="snap-row"><span>Surprise Tracker:</span> <b>${surpriseText}</b></div>
-      <div class="snap-row"><span>Confidence Score:</span> <b>${m.confidence}/100 quality</b></div>
-    `;
-    explainEl.innerHTML = `
-      <div><b>How To Read</b></div>
-      <div><b>Rates Lens:</b> RBI Probability combines inflation, growth, and event-density signals to estimate hold/hike/cut bias. Use it with CPI, WPI, and policy events to frame near-term rates direction.</div>
-      <div><b>FX Lens:</b> INR Pressure above zero implies depreciation bias; below zero implies stability/appreciation bias. Confirm with trade-balance and external-flow releases before increasing FX conviction.</div>
-      <div><b>Sector Lens:</b> Sector Impact maps where event clusters are likely to transmit first. Banks and Autos react faster to rates/inflation, while IT and Metals are more exposed to currency and growth swings.</div>
-      <div><b>Data Quality Lens:</b> Confidence Score reflects forecast, impact, date, and coverage completeness. Higher confidence means stronger signal reliability; lower confidence means treat signals as directional, not absolute.</div>
-      <div><b>Execution Lens:</b> Align event surprises with confirmation from yield moves, INR direction, and index breadth to avoid single-print false positives.</div>
-      <div><b>Key Events In Focus:</b> ${focusEvents}</div>
-      <div><b>Key Event Breakdown</b></div>
-      ${keyEventDetails}
-    `;
-    mountDashboardChart(probChartEl, {
-      type: 'column',
-      hAxis: { title: 'Policy Catalyst' },
-      vAxis: { title: 'Confidence %' },
-      data: [['Scenario', 'Probability'], ['Hold', m.holdProb], ['Hike', m.hikeProb], ['Cut', m.cutProb]],
-    });
-    const gaugePct = Math.max(0, Math.min(100, 50 + (m.inrPressure * 10)));
-    mountDashboardChart(inrGaugeChartEl, {
-      type: 'gauge',
-      redFrom: 70, redTo: 100,
-      yellowFrom: 40, yellowTo: 70,
-      data: [['Label', 'Value'], ['INR Stress', gaugePct]],
-    }, { maxWidth: GAUGE_MAX_WIDTH });
-    mountDashboardChart(sectorChartEl, {
-      type: 'bar',
-      hAxis: { title: 'Institutional Exposure Score' },
-      vAxis: { title: 'Sector High-Density Vertical' },
-      data: [['Sector', 'Sensitivity'], ...Object.entries(m.sectorHits).map(([k, v]) => [k, v])],
-    }, { empty: 'No sector exposure in the current event set' });
-    inrGaugeNoteEl.textContent = `Stress Score: ${pctStr(m.inrPressure)} (${gaugePct >= 60 ? 'Downside Risk' : gaugePct <= 40 ? 'Stability Bias' : 'Neutral Corridor'})`;
-    listEl.innerHTML = events.map((e, idx) => `
-      <li class="calendar-item india-event-card" data-india-idx="${idx}">
-        <div class="calendar-item-head">
-          <span class="calendar-country">${esc(e.country || 'IND')}</span>
-          <span class="calendar-impact">${esc(e.impact || 'High')}</span>
-        </div>
-        <span class="calendar-title">${esc(e.title || 'Untitled event')}<span class="calendar-view">${esc(indiaView(e))}</span></span>
-        <span class="calendar-date">${fmtDate(e.date || e.Date || e.datetime)}</span>
-        <div class="calendar-points">
-          <div class="calendar-point"><div class="calendar-point-label">Actual</div><div class="calendar-point-value">${esc(e.actual || 'Pending')}</div></div>
-          <div class="calendar-point"><div class="calendar-point-label">Forecast</div><div class="calendar-point-value">${esc(e.forecast || '--')}</div></div>
-          <div class="calendar-point"><div class="calendar-point-label">Previous</div><div class="calendar-point-value">${esc(e.previous || '--')}</div></div>
-        </div>
-      </li>
-    `).join('') || '<li class="calendar-empty">No India events available.</li>';
-    listEl.querySelectorAll('.india-event-card').forEach((node) => {
-      node.style.cursor = 'pointer';
-      node.addEventListener('click', () => {
-        const idx = Number(node.getAttribute('data-india-idx'));
-        const ev = events[idx];
-        if (ev) renderQoq(ev);
-      });
-    });
-    if (events.length) renderQoq(events[0]);
-  };
-
-  const candidates = [ENDPOINTS.upstox];
-  for (const base of candidates) {
-    try {
-      const res = await withTimeout(fetch(`${base}/calendar-india`), 12000, 'india calendar worker');
-      if (!res.ok) continue;
-      const json = await res.json();
-      const raw = (json?.events || []);
-      if (!raw.length) continue;
-      const now = Date.now();
-      const hydrated = raw.map((e, i) => {
-        const dObj = parseLooseDate(e.date || e.Date || e.datetime); const t = dObj ? dObj.getTime() : 0;
-        const ts = Number.isFinite(t) && t > 0 ? t : now + ((i + 1) * 6 * 3600 * 1000);
-        return { ...e, __ts: ts, date: e.date || new Date(ts).toISOString() };
-      });
-      const sortedAll = hydrated.slice().sort((a, b) => a.__ts - b.__ts);
-      indiaCalendarHistoryRaw = sortedAll.slice();
-      const deduped = [];
-      const seen = new Set();
-      for (const ev of sortedAll) {
-        const key = canonicalIndiaEventKey(ev.title);
-        if (seen.has(key)) continue;
-        seen.add(key);
-        deduped.push(ev);
-      }
-      indiaCalendarRaw = deduped;
-      chipEl.textContent = 'Live';
-      headerDateTimeEl.textContent = `Date/Time: ${headerStamp()}`;
-      metaEl.textContent = `Source: India Macro Feed · Events: ${indiaCalendarRaw.length} · Updated: ${nowStamp()}`;
-      render();
-      return true;
-    } catch (_) {}
-  }
-  chipEl.classList.add('down');
-  chipEl.textContent = 'Down';
-  headerDateTimeEl.textContent = `Date/Time: ${headerStamp()}`;
-  return false;
+  return showCalendarUnavailable({
+    chip: 'indiaFeedChip', meta: 'indiaCalendarMeta', list: 'indiaCalendarList',
+    clear: ['indiaCalendarAnalysis', 'indiaCalendarSummary', 'indiaCalendarSnapshot', 'indiaProbChart',
+      'indiaInrGaugeChart', 'indiaInrGaugeNote', 'indiaSectorChart', 'indiaDeskExplain', 'indiaQoqTitle',
+      'indiaQoqChart', 'indiaHeaderDateTime'],
+  });
 }
-
-function initForexCalendarControls() {
-  const refreshEl = document.getElementById('forexCalendarRefresh');
-  const filterEl = document.getElementById('forexCalendarCountryFilter');
-  const titleFilterEl = document.getElementById('forexCalendarTitleFilter');
-  const impactEl = document.getElementById('forexCalendarImpactFilter');
-  const sortEl = document.getElementById('forexCalendarSort');
-  const limitEl = document.getElementById('forexCalendarLimit');
-  const tzEl = document.getElementById('forexCalendarTimezone');
-  if (!refreshEl || !filterEl || !titleFilterEl || !impactEl || !sortEl || !limitEl || !tzEl) return;
-  if (!refreshEl.dataset.bound) {
-    refreshEl.dataset.bound = '1';
-    const refilter = debounce(() => { if (applyForexFiltersGlobal) applyForexFiltersGlobal(); else loadForexFactoryData().catch(() => false); }, 300);
-    refreshEl.addEventListener('click', () => loadForexFactoryData().catch(() => false));
-    filterEl.addEventListener('input', refilter);
-    titleFilterEl.addEventListener('input', refilter);
-    impactEl.addEventListener('change', refilter);
-    sortEl.addEventListener('change', refilter);
-    limitEl.addEventListener('change', refilter);
-    tzEl.addEventListener('change', refilter);
-  }
-}
-
-
 
 window.toggleTheme = () => {
   document.body.classList.toggle('light');
@@ -1475,9 +882,12 @@ let _pollFailures = 0;
 const POLL_MAX_FAILURES = 3;
 const UPSTOX_BASE = ENDPOINTS.upstox;
 let marketPollInterval = null;
+const TERMINAL_INDICES = [['NIFTY50', 'NIFTY 50'], ['BANKNIFTY', 'BANK NIFTY']];
+const TERMINAL_STOCKS = ['RELIANCE', 'HDFCBANK', 'ICICIBANK', 'INFY', 'TCS'];
 
 let _isPollActive = false;
 async function pollMarkets() {
+  if (document.hidden) return;
   if (_isPollActive) return; // Concurrency guard — prevent overlapping fetches
   _isPollActive = true;
   const indicesBox = document.getElementById('terminal-indices');
@@ -1500,43 +910,22 @@ async function pollMarkets() {
 
   try {
     if (view === 'india') {
-      const res  = await fetch(`${UPSTOX_BASE}/quotes`);
-      const data = await res.json();
-
-      if (data.status === 'success' && data.data) {
-        _pollFailures = 0;
-        const d    = data.data;
-        const nifty = d['NSE_INDEX|Nifty 50'] || d['NSE_INDEX|NIFTY 50'];
-        const bank  = d['NSE_INDEX|Nifty Bank'] || d['NSE_INDEX|NIFTY BANK'];
-        indicesBox.style.display = 'grid';
-        
-        const niftyPrice = nifty?.last_price || nifty?.ltp || 0;
-        const niftyPrev  = nifty?.close || nifty?.prev_close || niftyPrice;
-        const bankPrice  = bank?.last_price || bank?.ltp || 0;
-        const bankPrev   = bank?.close || bank?.prev_close || bankPrice;
-
-        indicesBox.innerHTML = `
-          <div style="text-align:center"><small style="display:block;color:var(--muted)">NIFTY 50</small>
-            <b style="color:${niftyPrice >= niftyPrev ? 'var(--emerald)' : 'var(--red)'}">${niftyPrice.toLocaleString('en-IN') || '—'}</b></div>
-          <div style="text-align:center"><small style="display:block;color:var(--muted)">BANK NIFTY</small>
-            <b style="color:${bankPrice >= bankPrev ? 'var(--emerald)' : 'var(--red)'}">${bankPrice.toLocaleString('en-IN') || '—'}</b></div>`;
-        
-        const symbols = ["RELIANCE", "HDFCBANK", "ICICIBANK", "INFY", "TCS"];
-        stocksBox.innerHTML = symbols.map(s => {
-          const item = d[`NSE_EQ|${s}`];
-          if (!item) return '';
-          const last = item.last_price || item.ltp || 0;
-          const close = item.close || item.prev_close || last;
-          const rawChg = close ? ((last - close) / close) * 100 : 0;
-          const chg = Number.isFinite(rawChg) ? rawChg.toFixed(2) : '0.00';
-          return `<div style="display:flex;justify-content:space-between;font-size:0.8rem">
-            <span>${s}</span>
-            <span style="color:${parseFloat(chg) >= 0 ? 'var(--emerald)' : 'var(--red)'}">${last.toLocaleString('en-IN')} <small>(${chg}%)</small></span>
+      const { data, meta } = await fetchQuotes([...TERMINAL_INDICES.map(([s]) => s), ...TERMINAL_STOCKS]);
+      _pollFailures = 0;
+      const bySymbol = Object.fromEntries(data.quotes.map((q) => [q.symbol, q]));
+      const colour = (q) => (!Number.isFinite(q?.changePct) ? 'var(--muted)' : q.changePct >= 0 ? 'var(--emerald)' : 'var(--red)');
+      const price = (q) => (Number.isFinite(q?.price) ? q.price.toLocaleString('en-IN') : '—');
+      indicesBox.style.display = 'grid';
+      indicesBox.innerHTML = TERMINAL_INDICES.map(([symbol, label]) => `
+          <div style="text-align:center"><small style="display:block;color:var(--muted)">${label}</small>
+            <b style="color:${colour(bySymbol[symbol])}">${price(bySymbol[symbol])}</b></div>`).join('');
+      stocksBox.innerHTML = TERMINAL_STOCKS.map((symbol) => {
+        const q = bySymbol[symbol];
+        return `<div style="display:flex;justify-content:space-between;font-size:0.8rem">
+            <span>${symbol}</span>
+            <span style="color:${colour(q)}">${price(q)} <small>${formatChange(q?.changePct ?? null)}</small></span>
           </div>`;
-        }).join('');
-      } else {
-        _pollFailures++;
-      }
+      }).join('') + `<div style="font-size:0.65rem;color:var(--muted)">${staleLabel(meta)}</div>`;
     } else {
       const res  = await fetch(`${UPSTOX_BASE}/global`);
       const json = await res.json();
@@ -1560,6 +949,7 @@ async function pollMarkets() {
   } catch (e) {
     _pollFailures++;
     console.warn("Market poll fail:", e);
+    if (view === 'india') stocksBox.innerHTML = '<div style="font-size:0.75rem;color:var(--muted)">Market data unavailable.</div>';
   } finally {
     _isPollActive = false;
   }

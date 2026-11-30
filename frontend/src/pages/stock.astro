@@ -1,0 +1,268 @@
+---
+/**
+ * Stock chart page — /stock.html?symbol=&range=. Read-only price and candles for one NSE share or
+ * index, from the site's /api/market routes, drawn with Vela.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../data/siteConfig';
+import { RANGES } from '../lib/stock.js';
+---
+
+<BaseLayout title={`Stock chart — ${siteConfig.name}`} description="Price and candle chart for NSE shares and indices.">
+  <section class="py-8" aria-labelledby="stock-symbol">
+    <div class="section-head">
+      <div>
+        <h1 id="stock-symbol" class="font-serif text-3xl text-ink" data-symbol>—</h1>
+        <p class="text-sm text-ink-3" data-name></p>
+      </div>
+      <p class="font-mono num text-right">
+        <span class="block text-2xl text-ink" data-price>—</span>
+        <span class="text-sm" data-change>—</span>
+      </p>
+    </div>
+
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <form class="relative w-full sm:w-80" role="search" data-search>
+        <label class="sr-only" for="stock-search">Search a symbol or company</label>
+        <input id="stock-search" type="search" autocomplete="off" maxlength="40" placeholder="Search a symbol or company"
+          class="w-full border border-rule bg-paper px-3 py-2 text-sm text-ink" />
+        <ul class="absolute z-20 mt-1 w-full border border-rule bg-paper text-sm" data-results hidden></ul>
+      </form>
+      <div class="flex border border-rule font-mono text-xs" role="group" aria-label="Chart range">
+        {RANGES.map((range) => (
+          <button type="button" data-range={range} aria-pressed="false"
+            class="px-3 py-2 text-ink-3 aria-pressed:bg-ink aria-pressed:text-paper">{range}</button>
+        ))}
+      </div>
+    </div>
+
+    <p class="mt-4 border border-rule py-24 text-center text-sm text-ink-3" role="status" data-message>Loading…</p>
+    <div class="mt-4 h-[360px] sm:h-[460px]" data-chart hidden></div>
+
+    <dl class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-rule pt-3 text-sm">
+      {[['open', 'Day open'], ['high', 'Day high'], ['low', 'Day low'], ['volume', 'Volume']].map(([key, label]) => (
+        <div><dt class="text-ink-3">{label}</dt><dd class="font-mono num text-ink" data-stat={key}>—</dd></div>
+      ))}
+    </dl>
+    <p class="mt-3 text-xs text-ink-3">Source: Upstox. For information only. <span data-price-asof></span> <span data-asof></span></p>
+  </section>
+</BaseLayout>
+
+<style is:global>
+  [data-chart] span:has(> .vela-ind-close) { display: none !important; }
+</style>
+
+<script>
+  import {
+    parseQuery, toQuery, chartTheme, chartOptions, CHART_SETTINGS, toBars, sameCandles, followView, priceNote, createLatest, fetchHistory, searchSymbols, stateMessage,
+  } from '../lib/stock.js';
+  import { fetchQuotes, formatChange, staleLabel } from '../../../js/market-api.js';
+
+  const REFRESH_MS = 60_000;
+  const SEARCH_DELAY_MS = 200;
+
+  const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector(selector) as unknown as T;
+  const chartEl = $('[data-chart]');
+  const messageEl = $('[data-message]');
+  const input = $<HTMLInputElement>('#stock-search');
+  const resultsEl = $('[data-results]');
+  const rangeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-range]')];
+
+  const latestHistory = createLatest();
+  const latestQuote = createLatest();
+  const latestSearch = createLatest();
+  const number = (value: number | null) =>
+    Number.isFinite(value) ? (value as number).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
+  const text = (selector: string, value: string) => { $(selector).textContent = value; };
+
+  let query = parseQuery(location.search);
+  let chart: any = null;
+  let drawn = ''; // the "symbol|range" on screen
+  let shown: any[] | null = null; // its candles
+  let quoted = ''; // the symbol whose price is on screen
+  let velaModule: Promise<any> | null = null;
+
+  const loadVela = () => {
+    velaModule ??= import('@luxalgo/vela').catch((error) => { velaModule = null; throw error; });
+    return velaModule;
+  };
+
+  function theme() {
+    const style = getComputedStyle(document.documentElement);
+    const token = (name: string) => style.getPropertyValue(`--${name}`);
+    return chartTheme({
+      paper: token('paper'), ink: token('ink'), rule: token('rule'), accent: token('accent'),
+      up: token('up'), down: token('down'), font: getComputedStyle(document.body).fontFamily,
+    });
+  }
+
+  function clearChart() {
+    chart?.destroy();
+    chart = null;
+    drawn = '';
+    shown = null;
+    chartEl.replaceChildren();
+  }
+
+  function showMessage(message: string) {
+    clearChart();
+    chartEl.hidden = true;
+    messageEl.textContent = message;
+    messageEl.hidden = false;
+  }
+
+  function draw(Vela: any, candles: unknown[], range: string) {
+    clearChart();
+    messageEl.hidden = true;
+    chartEl.hidden = false;
+    chart = new Vela(chartEl, chartOptions(candles, range, theme()));
+    chart.renderer.set(CHART_SETTINGS);
+  }
+
+  /** Puts newer candles into the chart on screen without rebuilding it, so the zoom survives. */
+  async function update(candles: any[], range: string) {
+    if (sameCandles(shown, candles)) return;
+    const oldLast = toBars(shown!, range).at(-1)!.time;
+    const data = toBars(candles, range);
+    shown = candles;
+    const last = data.at(-1)!.time;
+    const room = last - (data.at(-2)?.time ?? last);
+    await chart.setMarket({ data, visibleRange: followView(chart.getVisibleRange(), oldLast, last, room) });
+  }
+
+  async function loadHistory() {
+    const { symbol, range } = query;
+    const wanted = `${symbol}|${range}`;
+    if (!symbol) { showMessage(stateMessage({ status: 400 })!); return; }
+    if (drawn !== wanted) showMessage('Loading…');
+    try {
+      const [body, vela] = await latestHistory(Promise.all([fetchHistory(symbol, range), loadVela()]));
+      const message = stateMessage({ candles: body.data.candles });
+      text('[data-name]', body.data.name);
+      if (message) { showMessage(message); return; }
+      if (drawn === wanted) await update(body.data.candles, range);
+      else draw(vela.Vela, body.data.candles, range);
+      drawn = wanted;
+      shown = body.data.candles;
+      text('[data-asof]', `Chart: ${staleLabel(body.meta)}`);
+    } catch (error: any) {
+      console.warn('[stock] history:', error.message);
+      // A failed refresh keeps the chart that is already showing this symbol and range.
+      if (drawn === wanted) text('[data-asof]', 'Stale · the last refresh failed');
+      else showMessage(stateMessage({ status: error.status })!);
+    }
+  }
+
+  function showQuote(quote: any) {
+    text('[data-price]', number(quote?.price ?? null));
+    const change = $('[data-change]');
+    change.textContent = formatChange(quote?.changePct ?? null);
+    change.classList.toggle('text-up', quote?.changePct >= 0);
+    change.classList.toggle('text-down', quote?.changePct < 0);
+    ['open', 'high', 'low', 'volume'].forEach((key) => text(`[data-stat="${key}"]`, number(quote?.[key] ?? null)));
+    if (quote) text('[data-name]', quote.name);
+  }
+
+  async function loadQuote() {
+    const { symbol } = query;
+    if (quoted !== symbol) { showQuote(null); quoted = ''; text('[data-price-asof]', ''); }
+    if (!symbol) return;
+    try {
+      const { data, meta } = await latestQuote(fetchQuotes([symbol]));
+      showQuote(data.quotes[0] ?? null);
+      text('[data-price-asof]', priceNote({ meta }));
+      quoted = symbol;
+    } catch (error: any) {
+      console.warn('[stock] quote:', error.message);
+      // The price already on screen stays, marked as old.
+      if (quoted === symbol) text('[data-price-asof]', priceNote({ failed: true }));
+    }
+  }
+
+  function render() {
+    text('[data-symbol]', query.symbol ?? '—');
+    if (quoted !== query.symbol) text('[data-name]', '');
+    text('[data-asof]', '');
+    rangeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.range === query.range)));
+    loadQuote();
+    loadHistory();
+  }
+
+  function go(next: { symbol: string | null; range: string }) {
+    query = next;
+    if (next.symbol) history.pushState(null, '', toQuery(next as { symbol: string; range: string }));
+    render();
+  }
+
+  function closeResults() {
+    resultsEl.replaceChildren();
+    resultsEl.hidden = true;
+  }
+
+  function choose(symbol: string) {
+    input.value = '';
+    closeResults();
+    go({ symbol, range: query.range });
+  }
+
+  function showResults(results: { symbol: string; name: string }[]) {
+    const items = results.map(({ symbol, name }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'block w-full px-3 py-2 text-left hover:bg-sunk';
+      button.textContent = `${symbol} · ${name}`;
+      button.addEventListener('click', () => choose(symbol));
+      const item = document.createElement('li');
+      item.append(button);
+      return item;
+    });
+    if (!items.length) {
+      const none = document.createElement('li');
+      none.className = 'px-3 py-2 text-ink-3';
+      none.textContent = 'No match';
+      items.push(none);
+    }
+    resultsEl.replaceChildren(...items);
+    resultsEl.hidden = false;
+  }
+
+  async function search(value: string) {
+    try {
+      // An empty box still counts as the newest request, so late replies stay hidden.
+      const results = await latestSearch(value ? searchSymbols(value) : Promise.resolve(null));
+      if (results) showResults(results);
+      else closeResults();
+    } catch (error: any) {
+      console.warn('[stock] search:', error.message);
+      closeResults();
+    }
+  }
+
+  let searchTimer = 0;
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => search(input.value.trim()), SEARCH_DELAY_MS);
+  });
+  $('[data-search]').addEventListener('submit', (event) => {
+    event.preventDefault();
+    resultsEl.querySelector('button')?.click();
+  });
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeResults(); });
+  document.addEventListener('click', (event) => {
+    if (!$('[data-search]').contains(event.target as Node)) closeResults();
+  });
+  rangeButtons.forEach((button) =>
+    button.addEventListener('click', () => go({ symbol: query.symbol, range: button.dataset.range! })));
+  window.addEventListener('popstate', () => { query = parseQuery(location.search); render(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => chart?.setTheme(theme()));
+
+  function refresh() {
+    if (document.hidden || !query.symbol) return;
+    loadQuote();
+    if (query.range === '1D') loadHistory();
+  }
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', refresh);
+
+  render();
+</script>

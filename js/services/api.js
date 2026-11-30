@@ -224,9 +224,7 @@ const publicApi = {
   subscribe: (email) => post("/api/subscribe", { 
     email, 
     source: window.location.hostname 
-  }),
-  calendar: () => fetchJson(`${ENDPOINTS.upstox}/calendar`),
-  indiaCalendar: () => fetchJson(`${ENDPOINTS.upstox}/calendar-india`)
+  })
 };
 
 // ── Consolidated API Object ──────────────────────────────────────────────────
