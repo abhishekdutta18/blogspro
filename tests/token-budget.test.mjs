@@ -90,8 +90,12 @@ test('a failed call still charges its prompt, since the provider may have read i
 });
 
 test('an unwritable ledger does not stop the run; usage is still tracked in memory', async () => {
+  // A path below a regular file fails at once (ENOTDIR) on every OS. A path under /proc is no good: on Linux,
+  // a recursive mkdir there never returns, which hung CI.
+  const blocker = tmpFile();
+  fs.writeFileSync(blocker, '');
   const budget = createBudgetedAskAI({
-    askAI: async () => 'ok', freq: 'daily', file: '/proc/definitely/not/writable/ledger.json',
+    askAI: async () => 'ok', freq: 'daily', file: path.join(blocker, 'sub', 'ledger.json'),
     runCap: 10_000, dayCap: 50_000, replyReserve: 10, now: () => NOW,
   });
   await budget.askAI('hello');
