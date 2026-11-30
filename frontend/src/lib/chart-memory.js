@@ -33,6 +33,51 @@ export function createStorage(backing, warn = console.warn) {
   };
 }
 
+const THEME_SUFFIX = ':theme';
+const THEME_COLOURS = ['background', 'textColor', 'gridColor', 'upColor', 'downColor'];
+
+/**
+ * @param {string} text saved or live chart settings as JSON
+ * @returns {string} the same, with each colour of theme `from` replaced by the one in theme `to`;
+ *   any other colour was picked by the reader and stays
+ */
+export function recolor(text, from, to) {
+  const swaps = new Map(THEME_COLOURS.map((name) => [`"${from[name]}"`.toLowerCase(), `"${to[name]}"`]));
+  return text.replace(/"#[0-9a-f]{3,8}"/gi, (colour) => swaps.get(colour.toLowerCase()) ?? colour);
+}
+
+function parseTheme(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null; // the saved state is then read as it is
+  }
+}
+
+/**
+ * Storage for Vela's saved workspace. Vela keeps theme colours as if the reader had chosen them,
+ * so each save records the theme in use, and a read under another theme recolours the state.
+ * @param {ReturnType<typeof createStorage>} storage
+ * @param {() => object} theme the theme now in use
+ */
+export function themedStorage(storage, theme) {
+  return {
+    get(key) {
+      const text = storage.get(key);
+      const saved = text === null ? null : parseTheme(storage.get(key + THEME_SUFFIX));
+      return saved ? recolor(text, saved, theme()) : text;
+    },
+    set(key, value) {
+      storage.set(key, value);
+      storage.set(key + THEME_SUFFIX, JSON.stringify(theme()));
+    },
+    remove(key) {
+      storage.remove(key);
+      storage.remove(key + THEME_SUFFIX);
+    },
+  };
+}
+
 function parseDrawings(text) {
   try {
     const doc = JSON.parse(text);

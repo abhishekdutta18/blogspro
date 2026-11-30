@@ -169,6 +169,57 @@ test('a failed poll keeps polling', async () => {
   assert.deepEqual(seen, [T2]);
 });
 
+// The chart is empty then, so sending only the newest bar would draw a single candle.
+test('the first good poll after a failed first load sends every bar, later ones do not', async () => {
+  const { provider, replies, tick } = setup();
+  replies.history = 429;
+  await assert.rejects(provider.getBars('RELIANCE', '5', {}));
+  const seen = [];
+  provider.subscribe('RELIANCE', '5', bar => seen.push(bar.time));
+  await tick();
+  replies.history = [candle(T1), candle(T2)];
+  await tick();
+  await tick();
+  assert.deepEqual(seen, [T1, T2, T2]);
+});
+
+test('a failed reload after a good one also leaves a chart that needs every bar', async () => {
+  const { provider, replies, tick } = setup();
+  await provider.getBars('RELIANCE', '5', {});
+  replies.history = 429;
+  await assert.rejects(provider.getBars('RELIANCE', '5', {}));
+  const seen = [];
+  provider.subscribe('RELIANCE', '5', bar => seen.push(bar.time));
+  replies.history = [candle(T1), candle(T2)];
+  await tick();
+  assert.deepEqual(seen, [T1, T2]);
+});
+
+test('on a shared poll only the chart whose load failed is sent every bar', async () => {
+  const { provider, replies, tick } = setup();
+  const seen = [[], []];
+  await provider.getBars('RELIANCE', '5', {});
+  provider.subscribe('RELIANCE', '5', bar => seen[0].push(bar.time));
+  replies.history = 429;
+  await assert.rejects(provider.getBars('RELIANCE', '5', {}));
+  provider.subscribe('RELIANCE', '5', bar => seen[1].push(bar.time));
+  replies.history = [candle(T1), candle(T2)];
+  await tick();
+  assert.deepEqual(seen, [[T2], [T1, T2]]);
+});
+
+test('a good load after a failed one clears the need for every bar', async () => {
+  const { provider, replies, tick } = setup();
+  replies.history = 429;
+  await assert.rejects(provider.getBars('RELIANCE', '5', {}));
+  replies.history = [candle(T1), candle(T2)];
+  await provider.getBars('RELIANCE', '5', {});
+  const seen = [];
+  provider.subscribe('RELIANCE', '5', bar => seen.push(bar.time));
+  await tick();
+  assert.deepEqual(seen, [T2]);
+});
+
 test('unsubscribing the last listener cancels the timer', async () => {
   const { provider, timers } = setup();
   const first = provider.subscribe('RELIANCE', '5', () => {});

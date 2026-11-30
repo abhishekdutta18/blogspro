@@ -67,8 +67,9 @@ const NAMESPACE = 'nse';
 const SHELL_TIMEFRAMES = Object.freeze(['5', '30', 'D', 'W']);
 const RANGE_OF_TIMEFRAME = Object.freeze({ 5: '1D', 30: '1M', D: '1Y', W: '5Y' });
 /**
- * Options for Vela's workspace shell. The alerts bell and bottom bar are left out: nothing raises an
- * alert here, and the bar's range chips ask for timeframes the site does not serve.
+ * Options for Vela's workspace shell. The alerts bell is left out because nothing raises an alert
+ * here. The bottom bar stays on because Vela's phone toolbar comes with it; the page hides the
+ * desktop one, whose range chips ask for timeframes the site does not serve.
  */
 export function workspaceOptions({ query, provider, storage, theme }) {
   return {
@@ -77,7 +78,8 @@ export function workspaceOptions({ query, provider, storage, theme }) {
     providers: { [NAMESPACE]: () => provider },
     timeframes: [...SHELL_TIMEFRAMES],
     layout: '1',
-    bottombar: false,
+    live: true, // Vela asks a provider for updates only then; ours polls every 60 s
+    bottombar: true,
     sidebar: true,
     topbar: {
       left: ['symbol', 'compare', 'timeframes', 'style', 'layout', 'indicators', 'undo-redo'],

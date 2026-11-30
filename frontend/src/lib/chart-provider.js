@@ -30,6 +30,7 @@ export function createProvider({
 }) {
   const polls = new Map(); // "ticker|timeframe" -> its listeners, timer and last delivered time
   const newest = new Map(); // "ticker|timeframe" -> newest bar time a load has returned
+  const unloaded = new Set(); // keys whose latest load failed, leaving that chart empty
   let list = null;
 
   async function load(symbol, timeframe) {
@@ -75,7 +76,10 @@ export function createProvider({
     if (polls.get(key) !== poll || !bars.length) return;
     const fresh = poll.last === null ? bars.slice(-1) : bars.filter((bar) => bar.time >= poll.last);
     poll.last = bars.at(-1).time;
-    fresh.forEach((bar) => poll.listeners.forEach((listener) => listener(bar)));
+    poll.listeners.forEach((listener) => {
+      // An empty chart needs the whole series, or it would draw only the newest candle.
+      (poll.empty.delete(listener) ? bars : fresh).forEach(listener);
+    });
   }
 
   return {
@@ -88,8 +92,13 @@ export function createProvider({
     },
 
     async getBars(ticker, timeframe, { from = -Infinity, to = Infinity, limit } = {}) {
-      const bars = await load(ticker, timeframe);
-      if (bars.length) newest.set(`${ticker}|${timeframe}`, bars.at(-1).time);
+      const key = `${ticker}|${timeframe}`;
+      const bars = await load(ticker, timeframe).catch((error) => {
+        unloaded.add(key);
+        throw error;
+      });
+      unloaded.delete(key);
+      if (bars.length) newest.set(key, bars.at(-1).time);
       const window = bars.filter((bar) => bar.time >= from && bar.time <= to);
       return limit ? window.slice(-limit) : window;
     },
@@ -98,15 +107,19 @@ export function createProvider({
       const key = `${ticker}|${timeframe}`;
       let poll = polls.get(key);
       if (!poll) {
-        poll = { symbol: ticker, timeframe, listeners: new Set(), last: newest.get(key) ?? null, busy: false };
+        poll = {
+          symbol: ticker, timeframe, listeners: new Set(), empty: new Set(), last: newest.get(key) ?? null, busy: false,
+        };
         poll.cancel = schedule(() => tick(key), POLL_MS);
         polls.set(key, poll);
       }
       // A wrapper, so the same callback subscribed twice is two listeners.
       const listener = (bar) => onBar(bar);
       poll.listeners.add(listener);
+      if (unloaded.has(key)) poll.empty.add(listener);
       return () => {
         poll.listeners.delete(listener);
+        poll.empty.delete(listener);
         if (poll.listeners.size || polls.get(key) !== poll) return;
         poll.cancel();
         polls.delete(key);

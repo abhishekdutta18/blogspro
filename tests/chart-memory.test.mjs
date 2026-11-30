@@ -1,7 +1,9 @@
 /** What the chart page remembers in the browser (frontend/src/lib/chart-memory.js). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plainSymbol, createStorage, createDrawingStore, followDrawings } from '../frontend/src/lib/chart-memory.js';
+import {
+  plainSymbol, createStorage, createDrawingStore, followDrawings, recolor, themedStorage
+} from '../frontend/src/lib/chart-memory.js';
 
 const line = id => ({ id, type: 'trendline' });
 const doc = (...ids) => ({ version: 1, drawings: ids.map(line) });
@@ -194,4 +196,43 @@ test('after detach nothing is saved', () => {
   detach();
   chart.change('drawing:removed', []);
   assert.deepEqual(ids('RELIANCE'), ['a']);
+});
+
+const light = { background: '#f7f4ee', textColor: '#1b1a17', gridColor: '#ddd7cb', upColor: '#1d6b45', downColor: '#b42318' };
+const dark = { background: '#151412', textColor: '#ece8df', gridColor: '#34312c', upColor: '#5cc493', downColor: '#f08a78' };
+const chartColours = theme => JSON.stringify({ grid: theme.gridColor, up: theme.upColor, text: theme.textColor, mine: '#ff00ff' });
+
+function memoryBacking() {
+  const entries = new Map();
+  return {
+    get: key => entries.get(key) ?? null,
+    set: (key, value) => { entries.set(key, value); },
+    remove: key => { entries.delete(key); }
+  };
+}
+
+test('recolouring swaps the site theme colours and keeps the reader’s own', () => {
+  assert.equal(recolor(chartColours(light), light, dark), chartColours(dark));
+});
+
+test('state saved in one colour scheme is read in the other', () => {
+  const backing = memoryBacking();
+  let theme = light;
+  const storage = themedStorage(backing, () => theme);
+  storage.set('chart', chartColours(light));
+  assert.equal(storage.get('chart'), chartColours(light));
+  theme = dark;
+  assert.equal(storage.get('chart'), chartColours(dark));
+  storage.remove('chart');
+  assert.equal(storage.get('chart'), null);
+  assert.equal(backing.get('chart:theme'), null);
+});
+
+test('state with no theme record, or a damaged one, is read as saved', () => {
+  const backing = memoryBacking();
+  const storage = themedStorage(backing, () => dark);
+  backing.set('chart', chartColours(light));
+  assert.equal(storage.get('chart'), chartColours(light));
+  backing.set('chart:theme', 'not json');
+  assert.equal(storage.get('chart'), chartColours(light));
 });

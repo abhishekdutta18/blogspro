@@ -41,13 +41,31 @@ import { RANGES } from '../lib/stock.js';
   </section>
 </BaseLayout>
 
+<style is:global>
+  /* Vela styles itself in CSS layers, which the site's unlayered reset would override. */
+  [data-chart] *,
+  [data-chart] *::before,
+  [data-chart] *::after {
+    all: revert-layer;
+  }
+
+  /* Vela's range chips ask for candle sizes the site does not serve. */
+  [data-chart] .vela-widget-bottombar,
+  [data-chart] .vela-tfd-heading:has(+ .vela-tfd-ranges),
+  [data-chart] .vela-tfd-ranges {
+    display: none;
+  }
+</style>
+
 <script>
   import {
     parseQuery, toQuery, chartTheme, workspaceOptions, rangeFor, rangePreset, TIMEFRAMES, CHART_SETTINGS,
     priceNote, createLatest, stateMessage,
   } from '../lib/stock.js';
   import { createProvider } from '../lib/chart-provider.js';
-  import { plainSymbol, createStorage, createDrawingStore, followDrawings } from '../lib/chart-memory.js';
+  import {
+    plainSymbol, createStorage, createDrawingStore, followDrawings, recolor, themedStorage,
+  } from '../lib/chart-memory.js';
   import { fetchQuotes, formatChange, staleLabel } from '../../../js/market-api.js';
 
   const REFRESH_MS = 60_000;
@@ -75,6 +93,7 @@ import { RANGES } from '../lib/stock.js';
   let velaModules: Promise<any[]> | null = null;
   let pending: { cell: string; range: string } | null = null; // a range waiting for its candles
   let quoted = ''; // the symbol whose price is on screen
+  let shown: ReturnType<typeof theme>; // the theme the open charts are drawn in
   let asked = ''; // the symbol whose price was last requested by a heading change
 
   const loadVela = () => {
@@ -217,11 +236,26 @@ import { RANGES } from '../lib/stock.js';
   function openShell(Workspace: any) {
     messageEl.hidden = true;
     chartEl.hidden = false;
-    workspace = new Workspace(chartEl, workspaceOptions({ query, provider, storage, theme: theme() }));
+    shown = theme();
+    workspace = new Workspace(chartEl, workspaceOptions({
+      query, provider, theme: shown, storage: themedStorage(storage, theme),
+    }));
     workspace.cells().forEach(follow);
     workspace.on('cell:created', ({ id }: { id: string }) => follow(workspace.cell(id)));
     workspace.on('cell:destroyed', ({ id }: { id: string }) => unfollow(id));
     workspace.on('cell:active', syncActive);
+  }
+
+  /** Redraws the open charts in the site's colours after a light or dark switch. */
+  function applyColourScheme() {
+    if (!workspace) return;
+    const next = theme();
+    for (const { chart } of workspace.cells()) {
+      const config = chart.renderer.getConfig();
+      if (config) chart.renderer.applyConfig(JSON.parse(recolor(JSON.stringify(config), shown, next)));
+    }
+    workspace.setTheme(next);
+    shown = next;
   }
 
   /** Shows the URL's symbol and range, which win over whatever the saved workspace holds. */
@@ -260,7 +294,7 @@ import { RANGES } from '../lib/stock.js';
     renderHeading();
   }));
   window.addEventListener('popstate', () => { query = parseQuery(location.search); openQuery(); });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => workspace?.setTheme(theme()));
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyColourScheme);
 
   function refresh() {
     if (!document.hidden && query.symbol) loadQuote();

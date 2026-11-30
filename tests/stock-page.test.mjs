@@ -143,7 +143,7 @@ test('shell options', () => {
   const { storage, theme, built } = options();
   assert.equal(built.layout, '1');
   assert.deepEqual(built.timeframes, ['5', '30', 'D', 'W']);
-  assert.equal(built.bottombar, false);
+  assert.equal(built.bottombar, true); // Vela needs it for the phone bar
   assert.equal(built.sidebar, true);
   assert.equal(built.persist, 'blogspro-chart');
   assert.equal(built.storage, storage);
@@ -151,6 +151,11 @@ test('shell options', () => {
   assert.equal(built.timezone, 'Asia/Kolkata');
   assert.deepEqual(built.drawings, { clearOnSymbolChange: true });
   assert.equal('engines' in built, false);
+});
+
+// Vela subscribes to a provider only when live, so without this the 60 s refresh never runs.
+test('the shell asks Vela for updates, so the provider is polled', () => {
+  assert.equal(options().built.live, true);
 });
 
 test('the shell has no alerts bell', () => {
@@ -177,4 +182,29 @@ test('the page runs the workspace shell and leaves legend buttons visible', () =
   assert.match(page, /import\('@luxalgo\/vela\/workspace'\)/);
   assert.doesNotMatch(page, /vela-ind-close/);
   assert.doesNotMatch(page, /data-search/);
+});
+
+// The saved workspace holds chart colours, possibly from the other colour scheme.
+test('the page recolours saved and open charts when the colour scheme differs', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /storage: themedStorage\(storage, theme\)/);
+  assert.match(page, /applyConfig\([\s\S]*recolor\([\s\S]*setTheme\(next\)/);
+});
+
+// Vela styles itself in CSS layers, which the site's unlayered reset would otherwise override.
+test('the chart keeps Vela’s own styles inside the site reset', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /\[data-chart\] \*,\s*\[data-chart\] \*::before,\s*\[data-chart\] \*::after \{\s*all: revert-layer;/);
+});
+
+// Its range chips ask for candle sizes the site does not serve.
+test('the desktop bottom bar is hidden and the phone bar is not', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /\[data-chart\] \.vela-widget-bottombar,[^{}]*\{\s*display: none;/);
+  assert.doesNotMatch(page, /vela-mobilebar/);
+});
+
+test('the phone timeframe sheet leaves out date range chips', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /\.vela-tfd-heading:has\(\+ \.vela-tfd-ranges\),\s*\[data-chart\] \.vela-tfd-ranges \{\s*display: none;/);
 });
