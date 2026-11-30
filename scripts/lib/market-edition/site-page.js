@@ -82,7 +82,7 @@ h1{font-size:3rem}.standfirst{font-size:1.4rem}.piece{padding:3.5rem 0}.foot-gri
 @media (max-width:40rem){.calls thead{display:none}.calls tr{display:grid;grid-template-columns:1fr auto;gap:.25rem .75rem;padding:.75rem 0;border-bottom:1px solid var(--rule)}
 .calls th,.calls td{padding:0;border:0}.calls td:last-child{grid-column:1/-1;color:var(--ink-2)}}
 @media (max-width:30rem){.mast-links{gap:.875rem}.quotes{font-size:.82rem}.quotes th,.quotes td{padding:.35rem .25rem}}
-@media print{.sections,.mast-links,.share,.skip,.foot-grid ul{display:none}.piece{padding-top:1rem}.prose-article{max-width:none}
+@media print{.sections,.mast-links,.share,.skip,.pdf-link,.foot-grid ul{display:none}.piece{padding-top:1rem}.prose-article{max-width:none}
 section,figure,table,.stories li{break-inside:avoid}}`;
 
 const navItems = (extra = []) => [...SITE.nav, ...extra]
@@ -115,7 +115,7 @@ function siteFooter(year) {
 }
 
 /** Full HTML page for an edition-pipeline piece, in the site's design. Same inputs as renderEditionPage. */
-export function renderSitePage({ edition, title, summary, timeLabel, body, canonicalUrl, now = new Date() }) {
+export function renderSitePage({ edition, title, summary, timeLabel, body, canonicalUrl, now = new Date(), pdfHref }) {
   const pageTitle = `${title} — ${SITE.name}`;
   const canonical = canonicalUrl
     ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">\n<meta property="og:url" content="${escapeHtml(canonicalUrl)}">`
@@ -150,7 +150,7 @@ ${masthead()}
 <a class="kicker" href="/#research">${escapeHtml(edition.label)}</a>
 <h1>${escapeHtml(title)}</h1>
 ${summary ? `<p class="standfirst">${escapeHtml(summary)}</p>` : ''}
-<div class="byline"><p><strong>${BYLINE}</strong><span class="when"> · ${escapeHtml(timeLabel)}</span></p>${shareLinks(title, canonicalUrl)}</div>
+<div class="byline"><p><strong>${BYLINE}</strong><span class="when"> · ${escapeHtml(timeLabel)}</span></p>${pdfHref ? `<a class="pdf-link" href="${escapeHtml(pdfHref)}" download>Download PDF</a>` : ''}${shareLinks(title, canonicalUrl)}</div>
 </header>
 <article class="prose-article">
 ${body}

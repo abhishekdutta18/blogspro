@@ -71,3 +71,11 @@ test('only the weekly review asks for the site layout', () => {
   assert.equal(getEdition('daily').layout, undefined);
   assert.ok(EDITIONS.every((e) => e.layout === undefined));
 });
+
+test('links the PDF copy only when one was written, outside the article and hidden in print', () => {
+  assert.ok(!renderSitePage(BASE).includes('class="pdf-link"'));
+  const page = renderSitePage({ ...BASE, pdfHref: 'swarm-weekly-1 "x".pdf' });
+  assert.match(page, /<a class="pdf-link" href="swarm-weekly-1 &quot;x&quot;\.pdf" download>Download PDF<\/a>/);
+  assert.ok(!articleOf(page).includes('pdf-link'));
+  assert.match(page, /@media print\{[^}]*\.pdf-link[^}]*\{display:none\}/);
+});
