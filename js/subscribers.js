@@ -4,6 +4,8 @@
 import { api } from './services/api.js?v=vps1';
 import { showToast } from './config.js';
 import { state } from './state.js';
+import { subscriberRowsHtml, subscribersCsv } from './subscribers-view.js';
+import { bindRowActions } from './row-actions.js';
 
 export async function loadSubscribers() {
   const tbody = document.getElementById('subsTableBody');
@@ -28,17 +30,12 @@ function renderSubs(subs) {
   const tbody = document.getElementById('subsTableBody');
   if (!tbody) return;
   if (!subs.length) { tbody.innerHTML=`<tr><td colspan="4"><div class="table-empty">No subscribers yet.</div></td></tr>`; return; }
-  const escHtml = (s) => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  tbody.innerHTML = subs.map((s,i) => {
-    const date = s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—';
-    return `<tr><td style="color:var(--muted);font-size:0.82rem">${i+1}</td><td><strong>${escHtml(s.email)||'—'}</strong></td>
-      <td style="color:var(--muted);font-size:0.83rem;white-space:nowrap">${date}</td>
-      <td><button class="action-btn delete" onclick="deleteSub('${s.id}')">Remove</button></td></tr>`;
-  }).join('');
+  tbody.innerHTML = subscriberRowsHtml(subs);
+  bindRowActions(tbody, { remove: deleteSub });
 }
 
 window.filterSubs  = (q) => renderSubs(state.allSubs.filter(s=>s.email?.toLowerCase().includes(q.toLowerCase())));
-window.deleteSub   = async (id) => {
+async function deleteSub(id) {
   if (!confirm('Remove this subscriber?')) return;
   try {
     await api.data.delete('subscribers', id);
@@ -48,7 +45,7 @@ window.deleteSub   = async (id) => {
     if (label) label.textContent = `${state.allSubs.length} subscriber${state.allSubs.length!==1?'s':''}`;
     showToast('Subscriber removed.','success');
   } catch(e) { showToast('Failed: '+e.message,'error'); }
-};
+}
 window.loadSubscriberAnalytics = async () => {
   try {
     const all = await api.data.getAll('subscribers');
@@ -66,7 +63,7 @@ window.loadSubscriberAnalytics = async () => {
 
 window.exportSubscribers = () => {
   if (!state.allSubs?.length) { showToast('No subscribers to export.','error'); return; }
-  const csv  = 'Email,Date\n' + state.allSubs.map(s=>`${s.email},${s.createdAt ? new Date(s.createdAt).toLocaleDateString('en-IN') : ''}`).join('\n');
+  const csv  = subscribersCsv(state.allSubs);
   const blob = new Blob([csv],{type:'text/csv'});
   const a    = Object.assign(document.createElement('a'),{href:URL.createObjectURL(blob),download:'subscribers.csv'});
   a.click(); URL.revokeObjectURL(a.href);
