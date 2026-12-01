@@ -424,9 +424,13 @@ test('renderEditionBody escapes model and feed text', () => {
   assert.match(dated, /as of Sat 21 Nov, 02:30 IST/);
 });
 
-function fakeFetch({ failAll = false } = {}) {
+function fakeFetch({ failAll = false, nseFiles = {} } = {}) {
   return async (url) => {
     if (failAll) return { ok: false, status: 503 };
+    if (url.includes('nsearchives.nseindia.com')) {
+      const body = Object.entries(nseFiles).find(([name]) => url.endsWith(name))?.[1];
+      return body === undefined ? { ok: false, status: 404 } : { ok: true, status: 200, text: async () => body };
+    }
     if (url.includes('finance.yahoo.com')) {
       const result = { meta: { regularMarketPrice: 101, chartPreviousClose: 100, currency: 'INR' }, timestamp: [1, 2], indicators: { quote: [{ close: [100, 101] }] } };
       return { ok: true, json: async () => ({ chart: { result: [result] } }) };
@@ -468,6 +472,33 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);
+});
+
+test('NSE internals reach the writer as MARKET DATA and the page as a table, labelled with their session', async () => {
+  const cm = [
+    'SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER',
+    'AAA, EQ, 20-Nov-2026, 100.00, 100, 105, 99, 104, 104.00, 100.00, 1000, 1.00, 10, 600, 60.00',
+    'BBB, EQ, 20-Nov-2026, 50.00, 50, 51, 48, 49, 49.00, 50.00, 1000, 0.50, 10, 400, 40.00',
+  ].join('\n');
+  const prompts = [];
+  const askAI = async (prompt, { role }) => {
+    prompts.push(prompt);
+    return role === 'research' ? '{"stance":"neutral","conviction":2,"points":["flat"]}' : fakeWriter(prompt);
+  };
+  // 23 Nov 2026 is a Monday: at 16:01 IST its files are not out, so the edition uses Friday 20 Nov.
+  const result = await generateMarketEdition({
+    askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch({ nseFiles: { 'sec_bhavdata_full_20112026.csv': cm } }),
+  });
+  assert.ok(prompts.every((p) => p.includes('NSE market internals (end of day, session Fri 20 Nov 2026)')));
+  assert.ok(prompts.some((p) => p.includes('Advances 1, declines 1, unchanged 0')));
+  assert.equal(result.snapshot.internals.session, '2026-11-20');
+  const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
+  assert.match(page, /<caption>NSE internals <span class="asof">session Fri 20 Nov 2026<\/span><\/caption>/);
+  assert.match(page, /<th scope="row">Advances \/ declines<\/th><td>1 \/ 1 \(ratio 1\.00\)<\/td>/);
+
+  const without = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
+  assert.equal(without.snapshot.internals, null);
+  assert.doesNotMatch(without.renderPage('https://blogspro.in/x.html'), /NSE internals/);
 });
 
 test('generateMarketEdition keeps the overview when the news and view sections fail', async () => {

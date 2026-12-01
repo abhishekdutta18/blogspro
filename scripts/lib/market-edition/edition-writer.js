@@ -76,7 +76,9 @@ export function overviewPrompt(context) {
   ], {
     title: 'specific headline for this edition, under 90 characters',
     summary: '2-3 sentences: the most important takeaway',
-    india: slots(OVERVIEW_SLOTS.india, MIN_WORDS.overview, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move'),
+    india: slots(OVERVIEW_SLOTS.india, MIN_WORDS.overview, 'Indian indices, breadth across the NSE sectors, volatility, what drove the move; use the NSE internals ' +
+      '(advances and declines, delivery, FII and DII index-futures positioning, put-call ratio) when MARKET DATA has them, ' +
+      'naming their session'),
     global: slots(OVERVIEW_SLOTS.global, MIN_WORDS.overview, 'US, Europe and Asia, and what they mean for India'),
     macro: slots(OVERVIEW_SLOTS.macro, MIN_WORDS.overview, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets'),
   });
