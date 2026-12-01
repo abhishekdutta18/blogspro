@@ -8,7 +8,7 @@ import { renderAuditList, bindAuditActions } from '../js/hil-view.js';
 import { renderCalendar } from '../js/calendar-view.js';
 import { renderNewsfeedEntry, renderDispatchStatus } from '../js/dispatch-view.js';
 import { renderCluster } from '../js/cluster-view.js';
-import { renderAnalysisList } from '../js/analysis-view.js';
+import { renderAnalysisList, renderPostOptions } from '../js/analysis-view.js';
 
 const HOSTILE = `"'><b data-x="1">`;
 const ESCAPED = '&quot;&#39;&gt;&lt;b data-x=&quot;1&quot;&gt;';
@@ -166,4 +166,18 @@ test('SEO analysis list shows strengths before improvements and tolerates missin
   assert.ok(html.indexOf('Clear title') < html.indexOf('Add links'));
   assert.ok(html.indexOf('✅') < html.indexOf('⚠️'));
   assert.equal(renderAnalysisList({}), '');
+});
+
+test('post dropdown escapes post ids and titles', () => {
+  const html = renderPostOptions([{ id: HOSTILE, title: HOSTILE, published: true }]);
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.ok(html.includes(`<option value="${ESCAPED}">${ESCAPED}</option>`));
+});
+
+test('post dropdown lists only published posts, after the placeholder', () => {
+  const html = renderPostOptions([{ id: 'a', published: true }, { id: 'b', title: 'Draft', published: false }]);
+
+  assert.equal(html, '<option value="">— Select a post —</option><option value="a">(Untitled)</option>');
+  assert.equal(renderPostOptions(undefined), '<option value="">— Select a post —</option>');
 });

@@ -7,7 +7,7 @@ import { showToast, sanitize, setBtnLoading, parseAIJson } from "./config.js";
 import { state } from "./state.js";
 import { renderCalendar } from "./calendar-view.js";
 import { renderCluster } from "./cluster-view.js";
-import { renderAnalysisList } from "./analysis-view.js";
+import { renderAnalysisList, renderPostOptions } from "./analysis-view.js";
 
 
 // ═══════════════════════════════════════
@@ -253,11 +253,7 @@ Return ONLY JSON:
 export function populateAnalyzeSelect() {
   const sel = document.getElementById('analyzePostSelect');
   if (!sel) return;
-  sel.innerHTML = '<option value="">— Select a post —</option>' +
-    (state.allPosts || [])
-      .filter(p => p.published)
-      .map(p => `<option value="${p.id}">${p.title || '(Untitled)'}</option>`)
-      .join('');
+  sel.innerHTML = renderPostOptions(state.allPosts);
 }
 
 
