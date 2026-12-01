@@ -157,8 +157,8 @@ h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
 .quotes,.calls,.charts svg,figure,.stories li,.board li{break-inside:avoid}p{orphans:3;widows:3}
 a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
-/** Full HTML page for an edition. */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref }) {
+/** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -171,7 +171,7 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}</style>
+<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>
@@ -189,3 +189,6 @@ ${body}
 </body>
 </html>`;
 }
+
+// Building blocks shared with the daily desk layout (daily-desk-template.js).
+export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails };
