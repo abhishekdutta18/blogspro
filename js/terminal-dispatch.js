@@ -4,6 +4,7 @@
 import { api } from './services/api.js?v=vps1';
 import { showToast, slugify } from './config.js'; // config.js is likely in public/js/ too
 import { mountDashboardChart } from './dashboard-charts.js';
+import { renderAuditList, bindAuditActions } from './hil-view.js';
 
 let dispatchTimerInterval = null;
 let dispatchStartTime = null;
@@ -336,27 +337,16 @@ export function initHILStation() {
             }
 
             station.style.display = 'block';
-            list.innerHTML = audits.map(data => `
-                <div class="saas-panel" style="background:rgba(0,0,0,0.2); border:1px solid rgba(168,85,247,0.3); margin-bottom:1rem">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem">
-                        <div>
-                            <div style="font-size:0.85rem; font-weight:700; color:var(--purple2)">${(data.frequency || 'INSTITUTIONAL').toUpperCase()} TOME</div>
-                            <div style="font-size:0.65rem; color:var(--muted)">Job ID: <code>${data.id}</code> • ${data.wordCount || 0} words</div>
-                        </div>
-                        <div style="display:flex; gap:0.5rem">
-                            <button class="v2-btn-top" onclick="previewHILManuscript('${data.id}')">👁 Review</button>
-                            <button class="v2-btn-pub" onclick="approveHILManuscript('${data.id}')" style="background:var(--emerald); border-color:var(--emerald); color:white">✅ Approve</button>
-                        </div>
-                    </div>
-                    <div id="hil-preview-${data.id}" style="display:none; max-height:400px; overflow-y:auto; background:var(--navy); padding:1rem; border-radius:4px; font-size:0.8rem; line-height:1.6; border:1px solid var(--border);">
-                        ${data.content || 'No content found.'}
-                    </div>
-                </div>
-            `).join('');
+            list.innerHTML = renderAuditList(audits);
         } catch (err) {
             console.error("HIL Station Error:", err);
         }
     };
+
+    bindAuditActions(list, {
+        preview: (id) => window.previewHILManuscript(id),
+        approve: (id) => window.approveHILManuscript(id)
+    });
 
     refreshHIL();
     setInterval(refreshHIL, 30000);
