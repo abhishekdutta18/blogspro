@@ -29,10 +29,50 @@ test('repairTruncatedJson returns null when nothing complete survives', () => {
   assert.equal(repairTruncatedJson('no json here'), null);
 });
 
+// Regression: the 25 Nov 2026 22:00 IST overview (swarm-hourly-1795624279623, attempt 2) was complete but ended
+// `…sectors."}]` — the object closed before its last array. The repair saw the whole text as "closed" and threw
+// away every earlier cut point, so the edition published with no commentary.
+test('repairTruncatedJson keeps a reply whose closing brackets are in the wrong order', () => {
+  const para = (n) => `Paragraph ${n} on the session, with figures like 25,819.25 (+1.85%).`;
+  const reply = `{"title":"Nifty Hits Record High as Global AI Selloff Deepens","summary":"Divergence.","india":["${para(1)}","${para(2)}"],"global":["${para(3)}"],"macro":["${para(4)}","${para(5)}"}]`;
+  assert.throws(() => JSON.parse(reply));
+  assert.deepEqual(repairTruncatedJson(reply), {
+    title: 'Nifty Hits Record High as Global AI Selloff Deepens',
+    summary: 'Divergence.',
+    india: [para(1), para(2)],
+    global: [para(3)],
+    macro: [para(4), para(5)],
+  });
+  assert.equal(extractJson(reply, { repair: true }).macro.length, 2);
+});
+
+test('repairTruncatedJson still tries earlier cuts when a document closes but does not parse', () => {
+  // Balanced brackets, but an invalid escape inside the last string: the whole text cannot parse.
+  assert.deepEqual(repairTruncatedJson('{"a":["ok"],"b":"bad \\x escape"}'), { a: ['ok'] });
+});
+
 test('extractJson repairs only when asked, so a first broken reply still earns a retry', () => {
   assert.deepEqual(extractJson('```json\n{"a":[1,2]}\n```'), { a: [1, 2] });
   assert.equal(extractJson('Here you go: {"a":[1,2],"b":"cut'), null);
   assert.deepEqual(extractJson('Here you go: {"a":[1,2],"b":"cut', { repair: true }), { a: [1, 2] });
+});
+
+test('extractJson accepts trailing commas on the first attempt, without touching commas inside strings', () => {
+  assert.deepEqual(extractJson('{"a":[1,2,],"b":{"c":1,},}'), { a: [1, 2], b: { c: 1 } });
+  assert.deepEqual(extractJson('{"a":"x, ]","b":"y,}" ,}'), { a: 'x, ]', b: 'y,}' });
+  assert.deepEqual(extractJson('{"a":"quote \\", ]",\n  }'), { a: 'quote ", ]' });
+  assert.equal(extractJson('{"a":[1,,2]}'), null, 'a doubled comma is still malformed');
+});
+
+test('parseView keeps the weekly run\'s complete view reply that had trailing commas', () => {
+  // Shape of the 24 Nov weekly failure: every list ended in `",\n  ]`, so both attempts were thrown away.
+  const reply = '{\n  "thesis": [\n    "Volatility rose while the Nifty barely moved.",\n  ],\n' +
+    '  "sectors": [\n    {"name": "Nifty Metal", "call": "underweight", "reason": "Fell 5% on the week.",},\n  ],\n' +
+    '  "risks": ["A rate cut would change the view.",],\n  "watch": ["USD/INR near 92.90.",\n  ]\n}';
+  const view = parseView(reply, ['Nifty Metal']);
+  assert.deepEqual(view.thesis, ['Volatility rose while the Nifty barely moved.']);
+  assert.deepEqual(view.sectors, [{ name: 'Nifty Metal', call: 'underweight', reason: 'Fell 5% on the week.' }]);
+  assert.deepEqual(view.watch, ['USD/INR near 92.90.']);
 });
 
 test('parseView recovers the thesis from the live daily run\'s truncated view reply', () => {

@@ -7,7 +7,7 @@ import { getBriefingTemplate } from "./lib/briefing-template.js";
 import { getTerminalV2Template } from "./lib/terminal-v2-template.js";
 import { getRecentSnapshots, 
   getHistoricalData, 
-  syncToFirestore,
+  saveRecord,
   pushTelemetryLog,
   saveToCloudBucket,
   checkPeriodStatus,
@@ -15,14 +15,13 @@ import { getRecentSnapshots,
   getInstitutionalSettings,
   pushMultipleToGitHub
 } from "./lib/storage-bridge.js";
-import { uploadToStorage } from './lib/firebase-service.js';
 import { runSwarmAudit } from './lib/mirofish-qa-service.js';
 import { dispatchTelegramAlert } from './lib/social-utils.js';
 import { initNodeSentry, logSwarmBreadcrumb, captureSwarmError, flushSentry } from "./lib/sentry-bridge.js";
 import { NewsOrchestrator } from "./lib/news-orchestrator.js";
 import { askAI } from "./lib/ai-service.js";
 import { generateMarketEdition } from "./lib/market-edition/index.js";
-import { saveEditionSnapshot } from "./lib/market-edition/snapshot.js";
+import { saveEditionSnapshot, saveFailedEditionSnapshot } from "./lib/market-edition/snapshot.js";
 import { recentEditionsText } from "./lib/market-edition/week-digest.js";
 import { renderPdf } from "./lib/market-edition/edition-pdf.js";
 import { createBudgetedAskAI, ledgerFile, resolveCaps } from "./lib/token-budget.js";
@@ -93,9 +92,9 @@ async function registerPostOnHomepage(fileName, result, frequency, env) {
     fs.writeFileSync(indexPath, JSON.stringify(index, null, 2));
     console.log(`✅ [Dashboard] Static Index Updated: ${indexPath}`);
 
-    // 2. Sync to Firestore 'posts' (For main homepage grid & admin dashboard)
+    // 2. Record in 'posts' (homepage grid and admin dashboard)
     const docId = `swarm-${frequency}-${Date.now()}`;
-    await syncToFirestore('posts', {
+    const registered = await saveRecord('posts', {
       id: docId,
       title,
       excerpt,
@@ -111,7 +110,9 @@ async function registerPostOnHomepage(fileName, result, frequency, env) {
       isAI: true,
       views: 0
     }, env);
-    console.log(`📡 [Dashboard] Post Registered in Firestore: posts/${docId}`);
+    // saveRecord returns false when the store is not configured or the write failed.
+    if (registered) console.log(`📡 [Dashboard] Post Registered: posts/${docId}`);
+    else console.warn(`⚠️ [Dashboard] Post NOT registered in the feed (posts/${docId}); see the store warning above.`);
 
   } catch (err) {
     console.warn(`⚠️ [Dashboard] Homepage registration failed:`, err.message);
@@ -369,7 +370,7 @@ async function runInstitutionalSwarm() {
                 timestamp: Date.now()
             }, env);
 
-            await syncToFirestore("swarm_fragments", { 
+            await saveRecord("swarm_fragments", { 
                 jobId: id, 
                 verticalId: targetVerticalId, 
                 path: cloudPath,
@@ -414,14 +415,25 @@ async function runInstitutionalSwarm() {
         await pushTelemetryLog("TOME_ASSEMBLY", { jobId: id, frequency, periodId, status: "complete", message: "Institutional Masterpiece Assembled." }, env);
     } else if (frequency === 'hourly' || useReportEngine) {
         // --- 🗞️ MARKET EDITION: 08:00 / 16:00 / 22:00 IST briefings, plus the daily strategy and weekly review ---
-        result = await generateMarketEdition({
-            askAI: budget.askAI,
-            env,
-            editionId: frequency === 'hourly' ? editionId : frequency,
-            extraContext: frequency === 'weekly' ? weeklyContext() : '',
-        });
-        const spent = budget.usage();
-        console.log(`🪙 [Budget] ${frequency}: ~${spent.run} tokens this run in ${spent.calls} calls (${spent.refused} refused); ~${spent.day} in the last 24 h across runs`);
+        const logSpend = () => {
+            const spent = budget.usage();
+            console.log(`🪙 [Budget] ${frequency}: ~${spent.run} tokens this run in ${spent.calls} calls (${spent.refused} refused); ~${spent.day} in the last 24 h across runs`);
+        };
+        try {
+            result = await generateMarketEdition({
+                askAI: budget.askAI,
+                env,
+                editionId: frequency === 'hourly' ? editionId : frequency,
+                extraContext: frequency === 'weekly' ? weeklyContext() : '',
+            });
+        } catch (editionError) {
+            // No data-only pages: keep the raw replies for diagnosis, then fail the run (Sentry + exit 1 below).
+            logSpend();
+            const failedSnapshot = saveFailedEditionSnapshot(editionError, frequency);
+            if (failedSnapshot) console.error(`🗂️ [Edition] Not published; snapshot of the failed run: ${failedSnapshot}`);
+            throw editionError;
+        }
+        logSpend();
     } else {
         // --- 🧬 STANDARD/SERIAL MODE (Legacy) ---
         console.log(`🏃 [Standard-Mode] Running Sequential Institutional Swarm...`);
@@ -669,8 +681,10 @@ Provide the final refined output in JSON format:
         if (!isLive) {
           console.warn(`⚠️ [Dispatch] URL not yet live after timeout, dispatching Telegram anyway: ${telegramSummary.url}`);
         }
-        await dispatchTelegramAlert(telegramSummary, env);
-        console.log(`💎 [Dispatch] Telegram Strategic Alert Sent.`);
+        // dispatchTelegramAlert reports failure (missing credentials, API error) by returning false, not throwing.
+        const telegramSent = await dispatchTelegramAlert(telegramSummary, env);
+        if (telegramSent) console.log(`💎 [Dispatch] Telegram Strategic Alert Sent.`);
+        else console.warn(`⚠️ [Dispatch] Telegram alert NOT sent (missing credentials or API error; see above).`);
 
         // 2. Newsletter Dispatch (Consolidated Bridge).
         // Market editions are not emailed: three a day would flood subscribers, and an edition body's charts
