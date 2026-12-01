@@ -7,6 +7,7 @@
 import { PERIODS, formatLastTrade, latestQuoteTime } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
+import { internalsRows, internalsSessionLabel } from './nse-internals.js';
 
 const NUMBER = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -43,6 +44,18 @@ function marketTables(groups, period) {
       <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
       <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
     </table>`).join('');
+}
+
+/** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
+function internalsTable(internals) {
+  const rows = internalsRows(internals);
+  if (rows.length === 0) return '';
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  return `
+    <table class="quotes internals">
+      <caption>NSE internals <span class="asof">${escapeHtml(internalsSessionLabel(internals))}</span></caption>
+      <tbody>${body}</tbody>
+    </table>`;
 }
 
 function section(title, inner) {
@@ -114,12 +127,12 @@ function viewSection(view, board) {
 }
 
 /** The article body (everything below the header); also stored as the edition's content. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session }) {
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null }) {
   const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
   const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
   return [
     missing,
-    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}`),
+    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}${internalsTable(internals)}`),
     section('What happened', whatHappened(text)),
     section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
     viewSection(text?.view || null, board),

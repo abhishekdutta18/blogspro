@@ -10,6 +10,7 @@
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, snapshotToText } from './market-data.js';
 import { fetchHeadlines } from './news-feed.js';
+import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
@@ -76,15 +77,22 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
 
-  const [markets, histories, headlines] = await Promise.all([
+  // NSE internals are optional: a failure leaves them out of the data, it never stops the edition.
+  const [markets, histories, headlines, internals] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period }), fetchHistories({ fetchImpl }), fetchHeadlines({ fetchImpl }),
+    fetchNseInternals({ fetchImpl, now }).catch((error) => {
+      console.warn(`⚠️ [Edition] NSE internals unavailable: ${error.message}`);
+      return null;
+    }),
   ]);
+  if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
   console.log(`📈 [Edition] ${quotesOk} quotes, ${headlines.length} headlines`);
   if (quotesOk === 0 && headlines.length === 0) throw new Error('EDITION_NO_DATA: every quote and news feed failed');
 
   // extraContext (the weekly review's digest of the week's editions) rides with the data every prompt sees.
-  const marketText = [snapshotToText(markets, now.getTime(), edition.period), extraContext].filter(Boolean).join('\n\n');
+  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), extraContext]
+    .filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
   // writeEdition reports section failures in its result; this catch is for anything unexpected (a prompt bug).
   let written = { text: null, replies: [] };
@@ -96,7 +104,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
     written = { text: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
   }
   const { text } = written;
-  const snapshot = { edition: edition.id, timeLabel, text, board, markets, headlines, histories, replies: written.replies };
+  const snapshot = { edition: edition.id, timeLabel, text, board, markets, internals, headlines, histories, replies: written.replies };
   if (!text) {
     throw new EditionIncompleteError(
       `EDITION_NO_COMMENTARY: ${edition.label} overview failed, not publishing a data-only page (${describeAttempts(written.replies)})`,
@@ -106,7 +114,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
 
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
-  const body = renderEditionBody({ markets, headlines, text, board, histories, period: edition.period });
+  const body = renderEditionBody({ markets, headlines, text, board, histories, period: edition.period, internals });
   const wordCount = countWords(editionText(text));
   if (text && wordCount < MIN_EXPECTED_WORDS) {
     console.warn(`⚠️ [Edition] Only ${wordCount} words (expected ~3,500): news ${text.news ? 'ok' : 'missing'}, view ${text.view ? 'ok' : 'missing'}`);
