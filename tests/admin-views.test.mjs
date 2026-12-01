@@ -1,11 +1,14 @@
 /**
- * Admin HIL station and content calendar: stored and AI-generated values are shown as text,
+ * Admin HIL station, dispatch log, content calendar, clusters and SEO analysis: stored and AI-generated values are shown as text,
  * manuscript HTML goes through sanitize, and record ids are never compiled as inline script.
  */
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { renderAuditList, bindAuditActions } from '../js/hil-view.js';
 import { renderCalendar } from '../js/calendar-view.js';
+import { renderNewsfeedEntry, renderDispatchStatus } from '../js/dispatch-view.js';
+import { renderCluster } from '../js/cluster-view.js';
+import { renderAnalysisList } from '../js/analysis-view.js';
 
 const HOSTILE = `"'><b data-x="1">`;
 const ESCAPED = '&quot;&#39;&gt;&lt;b data-x=&quot;1&quot;&gt;';
@@ -115,4 +118,52 @@ test('calendar renders four weeks with fallbacks and keeps card clicks', () => {
   assert.ok(html.includes('>—</div>'), 'a missing title shows a dash');
   assert.ok(html.includes('data-title="Rates &amp; Liquidity"'));
   assert.equal(html.split('onclick="quickNewPost(this)"').length - 1, 2);
+});
+
+test('newsfeed entry escapes stage and message', () => {
+  const html = renderNewsfeedEntry('[10:00:00]', HOSTILE, HOSTILE);
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.ok(html.includes(`<span class="newsfeed-stage">${ESCAPED}</span>`));
+  assert.ok(html.includes(`<span class="newsfeed-msg">${ESCAPED}</span>`));
+  assert.ok(html.includes('<span class="newsfeed-ts">[10:00:00]</span>'));
+});
+
+test('dispatch status line escapes stage and message', () => {
+  const html = renderDispatchStatus(HOSTILE, HOSTILE);
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.equal(html, `🛰 <span style="color:var(--gold)">${ESCAPED}</span>: ${ESCAPED}`);
+});
+
+test('cluster escapes pillar, description, titles and angles', () => {
+  const html = renderCluster({ pillar: HOSTILE, pillar_desc: HOSTILE, clusters: [{ title: HOSTILE, angle: HOSTILE }] }, 'rates');
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.ok(html.includes(`data-title="${ESCAPED}"`));
+  assert.equal(html.split(ESCAPED).length - 1, 5, 'pillar, description, angle, and title twice');
+});
+
+test('cluster falls back to the escaped topic and keeps card clicks', () => {
+  const html = renderCluster({ clusters: [{ title: 'UPI' }, { title: 'NBFC' }] }, HOSTILE);
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.ok(html.includes(ESCAPED));
+  assert.equal(html.split('onclick="quickNewPost(this)"').length - 1, 2);
+  assert.doesNotThrow(() => renderCluster({}, 'rates'));
+});
+
+test('SEO analysis list escapes strengths and improvements', () => {
+  const html = renderAnalysisList({ strengths: [HOSTILE], improvements: [HOSTILE] });
+
+  assert.ok(!html.includes('<b data-x'));
+  assert.equal(html.split(`<div class="result-item-title">${ESCAPED}</div>`).length - 1, 2);
+});
+
+test('SEO analysis list shows strengths before improvements and tolerates missing lists', () => {
+  const html = renderAnalysisList({ strengths: ['Clear title'], improvements: ['Add links'] });
+
+  assert.ok(html.indexOf('Clear title') < html.indexOf('Add links'));
+  assert.ok(html.indexOf('✅') < html.indexOf('⚠️'));
+  assert.equal(renderAnalysisList({}), '');
 });

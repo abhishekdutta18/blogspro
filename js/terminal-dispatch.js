@@ -5,6 +5,7 @@ import { api } from './services/api.js?v=vps1';
 import { showToast, slugify } from './config.js'; // config.js is likely in public/js/ too
 import { mountDashboardChart } from './dashboard-charts.js';
 import { renderAuditList, bindAuditActions } from './hil-view.js';
+import { renderNewsfeedEntry, renderDispatchStatus } from './dispatch-view.js';
 
 let dispatchTimerInterval = null;
 let dispatchStartTime = null;
@@ -193,11 +194,7 @@ export function appendToNewsfeed(stage, message) {
 
   const entry = document.createElement('div');
   entry.className = 'newsfeed-entry';
-  entry.innerHTML = `
-    <span class="newsfeed-ts">${ts}</span>
-    <span class="newsfeed-stage">${stage}</span>
-    <span class="newsfeed-msg">${message}</span>
-  `;
+  entry.innerHTML = renderNewsfeedEntry(ts, stage, message);
   
   newsfeed.appendChild(entry);
   newsfeed.scrollTop = newsfeed.scrollHeight;
@@ -267,7 +264,7 @@ async function pollDispatchStatus() {
       if (data) {
         const latestJob = Object.values(data).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
         if (latestJob) {
-          if (statusEl) statusEl.innerHTML = `🛰 <span style="color:var(--gold)">${latestJob.stage}</span>: ${latestJob.message}`;
+          if (statusEl) statusEl.innerHTML = renderDispatchStatus(latestJob.stage, latestJob.message);
           appendToNewsfeed(latestJob.stage, latestJob.message);
           const stages = { 'START': 5, 'INIT': 10, 'RESEARCH': 40, 'DRAFTING': 80, 'COMPLETE': 100, 'SUCCESS': 100 };
           const progress = stages[latestJob.stage] || 10;

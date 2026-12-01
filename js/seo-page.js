@@ -6,6 +6,8 @@ import { callAI } from "./ai-core.js";
 import { showToast, sanitize, setBtnLoading, parseAIJson } from "./config.js";
 import { state } from "./state.js";
 import { renderCalendar } from "./calendar-view.js";
+import { renderCluster } from "./cluster-view.js";
+import { renderAnalysisList } from "./analysis-view.js";
 
 
 // ═══════════════════════════════════════
@@ -282,9 +284,7 @@ window.analyzePostSEO = async () => {
     const sub = document.getElementById('seoScoreSub');
     if (sub) sub.textContent = `Word count: ~${post.content?.split(/\s+/).length||0} · Score based on structure, keywords, and content quality`;
     const improvements = document.getElementById('seoImprovements');
-    if (improvements) improvements.innerHTML =
-      (parsed.strengths||[]).map(s=>`<div class="result-item"><div class="result-item-icon">✅</div><div class="result-item-body"><div class="result-item-title">${s}</div></div></div>`).join('')+
-      (parsed.improvements||[]).map(s=>`<div class="result-item"><div class="result-item-icon">⚠️</div><div class="result-item-body"><div class="result-item-title">${s}</div></div></div>`).join('');
+    if (improvements) improvements.innerHTML = renderAnalysisList(parsed);
     document.getElementById('seoAnalysisResult').style.display = 'block';
   } else { showToast(result.error||'Analysis failed.','error'); }
 };
@@ -303,15 +303,7 @@ window.generateTopicClusters = async () => {
   const el = document.getElementById('clusterResult');
   if (el && parsed) {
     el.style.display = 'block';
-    el.innerHTML = `
-      <div style="background:rgba(201,168,76,0.08);border:1px solid rgba(201,168,76,0.2);border-radius:3px;padding:0.8rem;margin-bottom:0.8rem">
-        <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;color:var(--gold);margin-bottom:0.3rem">PILLAR</div>
-        <div style="font-size:0.9rem;font-weight:600;color:var(--cream)">${parsed.pillar||topic}</div>
-        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.2rem">${parsed.pillar_desc||''}</div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
-        ${(parsed.clusters||[]).map(c=>{const _e=(s)=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');return`<div class="result-item" style="cursor:pointer" onclick="quickNewPost(this)" data-title="${_e(c.title)}"><div class="result-item-body"><div class="result-item-title">${_e(c.title)}</div><div class="result-item-sub">${_e(c.angle||'')}</div></div></div>`;}).join('')}
-      </div>`;
+    el.innerHTML = renderCluster(parsed, topic);
     showToast('Content cluster ready!','success');
   } else { showToast(result.error||'Failed.','error'); }
 };
