@@ -1,7 +1,8 @@
 ---
 /**
- * BriefingFeed — the latest market briefings (three editions a day), read in the browser from /briefings/hourly/index.json.
- * The pipeline rewrites that index on every run, so new briefings appear without rebuilding the site.
+ * BriefingFeed — the latest market briefings (three editions a day plus the 05:30 IST daily strategy report), read in
+ * the browser from /briefings/hourly/index.json and /briefings/daily/index.json. The pipeline rewrites those indexes on
+ * every run, so new briefings appear without rebuilding the site.
  * Text from the index is model output: it is set with textContent only (see lib/briefings.js).
  */
 interface Props {
@@ -27,9 +28,22 @@ const { id, heading, limit = 6, showAllLink = false } = Astro.props;
 </section>
 
 <script>
-  import { parseBriefingIndex } from '../lib/briefings.js';
+  import { BRIEFING_FREQUENCIES, mergeBriefingIndexes } from '../lib/briefings.js';
 
-  const INDEX_URL = '/briefings/hourly/index.json';
+  async function fetchIndex(frequency) {
+    const res = await fetch(`/briefings/${frequency}/index.json`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  /** { hourly: index|null, daily: index|null }; null when every index failed to load. */
+  async function loadIndexes() {
+    const results = await Promise.allSettled(BRIEFING_FREQUENCIES.map(fetchIndex));
+    const failed = results.filter((r) => r.status === 'rejected');
+    failed.forEach((r) => console.warn('[briefings] could not load a briefing index:', r.reason));
+    if (failed.length === results.length) return null;
+    return Object.fromEntries(BRIEFING_FREQUENCIES.map((f, i) => [f, results[i].status === 'fulfilled' ? results[i].value : null]));
+  }
 
   function renderItem(item) {
     const li = document.createElement('li');
@@ -74,19 +88,14 @@ const { id, heading, limit = 6, showAllLink = false } = Astro.props;
   async function loadFeeds() {
     const lists = document.querySelectorAll('[data-briefing-feed]');
     if (lists.length === 0) return;
-    let index;
-    try {
-      const res = await fetch(INDEX_URL, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      index = await res.json();
-    } catch (error) {
-      console.warn('[briefings] could not load the briefing index:', error);
+    const indexes = await loadIndexes();
+    if (!indexes) {
       lists.forEach((list) => showStatus(list, 'Briefings are unavailable right now. Please try again shortly.'));
       return;
     }
     lists.forEach((list) => {
       const limit = Number(list.dataset.limit) || 6;
-      const items = parseBriefingIndex(index, { frequency: 'hourly', limit });
+      const items = mergeBriefingIndexes(indexes, { limit });
       if (items.length === 0) return showStatus(list, 'No briefings have been published yet.');
       list.replaceChildren(...items.map(renderItem));
     });
