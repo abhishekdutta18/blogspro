@@ -9,7 +9,7 @@ import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, s
 import { parseRss, selectHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { buildConsensus, parsePersonaReply } from '../scripts/lib/market-edition/view-board.js';
 import { newsPrompt, overviewPrompt, parseNews, parseOverview, parseView, viewPrompt } from '../scripts/lib/market-edition/edition-writer.js';
-import { cleanText, truncateAtSentence } from '../scripts/lib/market-edition/json-reply.js';
+import { cleanText, splitParagraph, truncateAtSentence } from '../scripts/lib/market-edition/json-reply.js';
 import { divergingBarChart, lineChart, niceTicks } from '../scripts/lib/market-edition/charts.js';
 import { renderEditionBody } from '../scripts/lib/market-edition/edition-template.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
@@ -17,6 +17,8 @@ import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 const ist = (hh, mm = 0) => new Date(Date.UTC(2026, 10, 23, hh, mm) - 330 * 60 * 1000);
 /** A lead sentence padded to `words` words, so a fixture paragraph meets the writer's word floors. */
 const prose = (lead, words = 130) => [lead, ...Array.from({ length: Math.max(0, words - lead.split(' ').length) }, () => 'detail')].join(' ');
+/** `count` fixture paragraphs that meet their floors, the first led by `lead`. */
+const paras = (count, lead, words = 130) => Array.from({ length: count }, (_, i) => prose(i === 0 ? lead : `More ${i}.`, words));
 const WRITER_CONTEXT = Object.freeze({
   edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [{ title: 'H', source: 'S', url: 'u' }], board: null,
 });
@@ -299,8 +301,8 @@ test('parseView reads a thesis under numbered keys, as a plain string, or inside
 // The 30 Nov 05:30 IST daily overview came back at 729 words against ~1,100 asked: valid JSON, so it was published.
 test('a section far under its word floors is asked for again, and the longer reply is kept', async () => {
   const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
-  const thin = JSON.stringify({ title: 'Thin', summary: 's', india: [prose('Thin.', 40)], global: [prose('G.', 40)], macro: [prose('M.', 40)] });
-  const full = JSON.stringify({ title: 'Full', summary: 's', india: [prose('Full.', 120)], global: [prose('G.', 120)], macro: [prose('M.', 120)] });
+  const thin = JSON.stringify({ title: 'Thin', summary: 's', india: paras(4, 'Thin.', 40), global: paras(3, 'G.', 40), macro: paras(3, 'M.', 40) });
+  const full = JSON.stringify({ title: 'Full', summary: 's', india: paras(4, 'Full.', 120), global: paras(3, 'G.', 120), macro: paras(3, 'M.', 120) });
   const run = async (overviewReplies) => {
     const prompts = [];
     const askAI = async (prompt) => {
@@ -313,7 +315,7 @@ test('a section far under its word floors is asked for again, and the longer rep
   };
   const retried = await run([thin, full]);
   assert.equal(retried.prompts.length, 2);
-  assert.match(retried.prompts[1], /previous reply was too short: its paragraphs came to \d+ words against a minimum of 330/i);
+  assert.match(retried.prompts[1], /previous reply was too short: its paragraphs came to \d+ words against a minimum of 1100/i);
   assert.equal(retried.text.title, 'Full');
   const keptFirst = await run([thin, 'not json']);
   assert.equal(keptFirst.text.title, 'Thin', 'a failed retry never loses a usable first reply');
@@ -321,6 +323,51 @@ test('a section far under its word floors is asked for again, and the longer rep
   assert.equal(shorterRetry.text.title, 'Thin', 'the longer of the two replies wins');
   const enough = await run([full]);
   assert.equal(enough.prompts.length, 1, 'a section near its floors is not asked for again');
+});
+
+// The 30 Nov 22:00 IST edition: Sarvam wrote one 217-317 word paragraph per list, and cleanText cut each at 1,500
+// characters, keeping 195 of India's 317 words. A long paragraph is now split at sentence ends instead.
+test('an over-long paragraph is split at sentence ends, losing no words, never at a decimal point', () => {
+  const sentence = (i) => `The Nifty 50 closed at 26150.55 points in session ${i}, and breadth across the NSE sectors was firm.`;
+  const long = Array.from({ length: 24 }, (_, i) => sentence(i + 1)).join(' ');
+  assert.ok(long.length > 1500);
+  const parts = splitParagraph(long, 1500);
+  assert.ok(parts.length >= 2, `split into ${parts.length}`);
+  for (const part of parts) {
+    assert.ok(part.length <= 1500, `part of ${part.length} chars`);
+    assert.match(part, /^The Nifty 50 closed at 26150\.55 points/);
+    assert.match(part, /firm\.$/);
+  }
+  assert.equal(parts.join(' '), long, 'no words lost');
+  assert.deepEqual(splitParagraph('Short. Text.', 1500), ['Short. Text.']);
+});
+
+test('parseOverview and parseView split one long paragraph per list instead of cutting it', () => {
+  const para = (lead, sentences) => Array.from({ length: sentences }, (_, i) => `${lead} point ${i + 1} is backed by the data in this session.`).join(' ');
+  const overview = parseOverview(JSON.stringify({
+    title: 'T', summary: 's', india: [para('India', 30)], global: [para('Global', 25)], macro: [para('Macro', 20)],
+  }));
+  const words = (list) => list.join(' ').split(/\s+/).length;
+  assert.ok(overview.india.length >= 2);
+  assert.equal(words(overview.india), 30 * 11, 'every India word kept');
+  assert.equal(words(overview.macro), 20 * 11);
+  const view = parseView(JSON.stringify({ thesis: [para('Thesis', 35)], risks: [para('Risk', 15)] }), []);
+  assert.ok(view.thesis.length >= 2);
+  assert.equal(words(view.thesis), 35 * 11);
+});
+
+test('word floors count the paragraphs asked for, so merging paragraphs cannot lower them', async () => {
+  const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
+  const merged = JSON.stringify({ title: 'Merged', summary: 's', india: [prose('One.', 200)], global: [prose('G.', 180)], macro: [prose('M.', 160)] });
+  const prompts = [];
+  const askAI = async (prompt) => {
+    if (!prompt.includes('market description')) return fakeWriter(prompt);
+    prompts.push(prompt);
+    return merged;
+  };
+  await writeEdition({ askAI, env: {}, sectorNames: ['Auto'], ...WRITER_CONTEXT });
+  assert.equal(prompts.length, 2, '540 words against 10 paragraphs of 110 is far short, however many paragraphs came back');
+  assert.match(prompts[1], /minimum of 1100/);
 });
 
 test('long text is cut at a sentence, never mid-word with a stray ellipsis', () => {
@@ -392,10 +439,10 @@ function fakeFetch({ failAll = false } = {}) {
 // Answers each section prompt with its own JSON shape, keyed on a phrase only that prompt contains.
 function fakeWriter(prompt) {
   if (prompt.includes('Write the market description')) {
-    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: [prose('Nifty rose 1.00%.')], global: [prose('US firm.')], macro: [prose('Rupee firmer.')] });
+    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: paras(4, 'Nifty rose 1.00%.'), global: paras(3, 'US firm.'), macro: paras(3, 'Rupee firmer.') });
   }
   if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: prose('Oil relief.', 160) }] });
-  return JSON.stringify({ thesis: [prose('Stay invested.')], sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: [prose('A VIX spike.', 95)], watch: ['US CPI'] });
+  return JSON.stringify({ thesis: paras(4, 'Stay invested.'), sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: paras(3, 'A VIX spike.', 95), watch: ['US CPI'] });
 }
 
 test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer sections', async () => {

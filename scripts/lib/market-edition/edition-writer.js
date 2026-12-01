@@ -32,6 +32,8 @@ const SHARED_RULES = [
  */
 /** Paragraphs the overview prompt asks for per section; also used to split a reply that put them all under india. */
 const OVERVIEW_SLOTS = Object.freeze({ india: 4, global: 3, macro: 3 });
+/** Paragraphs the view prompt asks for. */
+const VIEW_SLOTS = Object.freeze({ thesis: 4, risks: 3 });
 /**
  * Word floors per paragraph. Ranges ("100-140 words") came back at or under the low end from gpt-oss at low
  * reasoning (59-81 words per overview paragraph), so prompts state a minimum instead.
@@ -96,9 +98,9 @@ export function viewPrompt(context) {
     'Write the house view, at least 1,000 words in total. Keep the house stance given by the board.',
     `Sector calls must use sector names from the "NSE sectors" data and one of ${JSON.stringify(SECTOR_CALLS)}.`,
   ], {
-    thesis: slots(4, MIN_WORDS.thesis, 'the house stance and the evidence for it'),
+    thesis: slots(VIEW_SLOTS.thesis, MIN_WORDS.thesis, 'the house stance and the evidence for it'),
     sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: `at least ${MIN_WORDS.sector} words` }],
-    risks: slots(3, MIN_WORDS.risk, 'one thing that would prove the view wrong: the trigger, the level or data print that would confirm it, ' +
+    risks: slots(VIEW_SLOTS.risks, MIN_WORDS.risk, 'one thing that would prove the view wrong: the trigger, the level or data print that would confirm it, ' +
       'which sectors and assets it would hit, and how the house stance would change'),
     watch: Array.from({ length: 5 }, (_, i) => `thing to watch ${i + 1} of 5: one specific sentence`),
   });
@@ -173,7 +175,7 @@ export function regroupSections(json) {
 }
 
 /** A section's cleaned paragraphs, logging any cut by its cap so a long or misfiled reply is visible. */
-const cleanAll = (items) => cleanList(items, { limit: Number.MAX_SAFE_INTEGER });
+const cleanAll = (items) => cleanList(items, { limit: Number.MAX_SAFE_INTEGER, split: true });
 
 /**
  * Sections with a flattened reply undone: when every paragraph sits under india (more than its cap) and global
@@ -242,7 +244,7 @@ function unwrapView(json) {
 /** Normalised view; sector calls limited to known sectors and calls. Null when there is no thesis. */
 export function parseView(reply, sectorNames, { lenient = false } = {}) {
   const json = unwrapView(extractJson(reply, { repair: lenient }));
-  const thesis = cleanList(keyedItems(json, 'thesis'), { limit: 5 });
+  const thesis = cleanList(keyedItems(json, 'thesis'), { limit: 5, split: true });
   if (thesis.length === 0) return null;
   const known = new Map(sectorNames.map((n) => [n.toLowerCase(), n]));
   const seen = new Set();
@@ -256,7 +258,7 @@ export function parseView(reply, sectorNames, { lenient = false } = {}) {
   return {
     thesis,
     sectors,
-    risks: cleanList(keyedItems(json, 'risks'), { limit: 4 }),
+    risks: cleanList(keyedItems(json, 'risks'), { limit: 4, split: true }),
     watch: cleanList(keyedItems(json, 'watch'), { limit: 6, max: 400 }),
   };
 }
@@ -274,16 +276,23 @@ const SHORT_SECTION_RATIO = 0.75;
 const wordCount = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 const sumWords = (texts) => texts.reduce((total, text) => total + wordCount(text), 0);
 
-/** Words written in a parsed section's paragraphs, and the sum of their floors. */
+/**
+ * Words written in a parsed section's paragraphs, and the sum of their floors. Floors count at least the paragraphs
+ * the prompt asks for: on 30 Nov 22:00 IST Sarvam merged each list into one paragraph, which would otherwise have
+ * lowered its own floor to a single paragraph's.
+ */
+const atLeast = Math.max;
+const OVERVIEW_PARAGRAPHS = OVERVIEW_SLOTS.india + OVERVIEW_SLOTS.global + OVERVIEW_SLOTS.macro;
 const SECTION_LENGTH = Object.freeze({
   overview: (s) => {
     const paragraphs = [...s.india, ...s.global, ...s.macro];
-    return { written: sumWords(paragraphs), floor: paragraphs.length * MIN_WORDS.overview };
+    return { written: sumWords(paragraphs), floor: atLeast(paragraphs.length, OVERVIEW_PARAGRAPHS) * MIN_WORDS.overview };
   },
+  // Stories are counted as returned: a quiet feed can offer fewer than the prompt's 6-8, and stories are not merged.
   news: (stories) => ({ written: sumWords(stories.map((s) => s.analysis)), floor: stories.length * MIN_WORDS.story }),
   view: (v) => ({
     written: sumWords([...v.thesis, ...v.risks]),
-    floor: v.thesis.length * MIN_WORDS.thesis + v.risks.length * MIN_WORDS.risk,
+    floor: atLeast(v.thesis.length, VIEW_SLOTS.thesis) * MIN_WORDS.thesis + atLeast(v.risks.length, VIEW_SLOTS.risks) * MIN_WORDS.risk,
   }),
 });
 

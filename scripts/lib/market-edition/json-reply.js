@@ -150,6 +150,35 @@ export function truncateAtSentence(text, max) {
   return `${cut.slice(0, lastSpace > 0 ? lastSpace : max).replace(/[\s,;:–-]+$/, '')}…`;
 }
 
+// A sentence ends at . ? or ! followed by whitespace, as in truncateAtSentence, so "26150.55" is never a break.
+const SENTENCE_BREAK = /(?<=[.!?])\s+/;
+
+/**
+ * `text` as one or more paragraphs of at most `max` characters, split only at sentence ends and balanced in length,
+ * so a model that writes one long paragraph where several were asked for loses no words. A single sentence longer
+ * than `max` is still cut by truncateAtSentence.
+ * @param {string} text
+ * @param {number} max
+ * @returns {string[]}
+ */
+export function splitParagraph(text, max) {
+  if (text.length <= max) return [text];
+  const target = text.length / Math.ceil(text.length / max);
+  const parts = [];
+  let current = '';
+  for (const sentence of text.split(SENTENCE_BREAK)) {
+    const joined = current ? `${current} ${sentence}` : sentence;
+    if (current && (joined.length > max || current.length >= target)) {
+      parts.push(current);
+      current = sentence;
+    } else {
+      current = joined;
+    }
+  }
+  if (current) parts.push(current);
+  return parts.map((part) => truncateAtSentence(part, max));
+}
+
 /** A whitespace-collapsed, markdown-free string of at most `max` characters ('' for non-strings). */
 export function cleanText(value, max = 1500) {
   if (typeof value !== 'string') return '';
@@ -161,8 +190,12 @@ export function cleanText(value, max = 1500) {
 // A list item needs at least one letter or digit; "]", "],", '"}' and the like are JSON debris, not text.
 const HAS_WORD = /[\p{L}\p{N}]/u;
 
-/** Up to `limit` cleaned strings from an array, skipping empty items and punctuation-only debris. */
-export function cleanList(value, { limit = 5, max = 1500 } = {}) {
+/**
+ * Up to `limit` cleaned strings from an array, skipping empty items and punctuation-only debris. With `split`, an
+ * item over `max` characters becomes several paragraphs (split at sentence ends) instead of being cut.
+ */
+export function cleanList(value, { limit = 5, max = 1500, split = false } = {}) {
   if (!Array.isArray(value)) return [];
-  return value.map((v) => cleanText(v, max)).filter((t) => HAS_WORD.test(t)).slice(0, limit);
+  const clean = (v) => (split ? splitParagraph(cleanText(v, Number.MAX_SAFE_INTEGER), max) : [cleanText(v, max)]);
+  return value.flatMap(clean).filter((t) => HAS_WORD.test(t)).slice(0, limit);
 }
