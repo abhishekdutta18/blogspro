@@ -19,6 +19,9 @@ const AVERAGE_SESSIONS = 20;
 const MIN_POINTS = 2;
 const IDEA_LIMIT = 4;
 const CALENDAR_LIMIT = 8;
+const STATED_TIME = /^(\d{1,2}):(\d{2})\s*IST$/i;
+/** Stock openings models put before the condition ("The thesis invalidates if …"); the page supplies its own label. */
+const INVALIDATION_LEAD = /^(?:(?:the|this)\s+(?:thesis|idea|trade|call|view|position)\s+)?(?:(?:is|would\s+be|will\s+be)\s+)?(?:(?:invalidated|invalidates|wrong|fails)\s+)?(?:if|when)\s+/i;
 
 /**
  * One row per history with enough data: last close, one-month high and low, the average of the last
@@ -58,27 +61,41 @@ export function deskPrompt(context) {
     'Write the trading desk plan for the Indian session ahead, about 600 words in total.',
     `Give ${IDEA_LIMIT - 1}-${IDEA_LIMIT} trade ideas an investor could act on today: what to do, why, and the condition that ` +
       'would invalidate it. Name indices, sectors or assets, not individual price targets; any level you cite must appear in MARKET DATA.',
-    'For the calendar list only events named in HEADLINES or MARKET DATA. Give the IST time only when it is stated there; ' +
-      'otherwise write "Today". Leave the calendar empty rather than guess an event.',
+    'For the calendar list only events named in HEADLINES or MARKET DATA. Give the IST time only when it is stated there. ' +
+      'Write "Today" only when the source says the event is today; otherwise write "Upcoming". Leave the calendar empty rather than guess an event.',
   ], {
     call: 'the house call for today in one or two sentences, under 40 words',
-    ideas: [{ title: 'the idea in under 70 characters', thesis: '60-90 words: why', invalidation: 'one sentence: what would prove it wrong' }],
-    calendar: [{ when: 'HH:MM IST or Today', event: 'the event, under 80 characters', why: 'one sentence: why it matters for markets' }],
+    ideas: [{ title: 'the idea in under 70 characters', thesis: '60-90 words: why', invalidation: 'the condition alone that would prove it wrong, e.g. "Nifty Bank closes below its 20-session average"' }],
+    calendar: [{ when: 'HH:MM IST, Today or Upcoming', event: 'the event, under 80 characters', why: 'one sentence: why it matters for markets' }],
   });
+}
+
+/** The invalidation condition without a stock opening; the original text when stripping would leave nothing. */
+function invalidationCondition(value) {
+  const text = cleanText(value, 300);
+  return text.replace(INVALIDATION_LEAD, '') || text;
+}
+
+/** A stated IST time, "Today" or "Upcoming"; anything else (weekday, date, guess) becomes "Upcoming". */
+function calendarWhen(value) {
+  const text = cleanText(value, 24);
+  const time = text.match(STATED_TIME);
+  if (time) return `${time[1]}:${time[2]} IST`;
+  return /^today$/i.test(text) ? 'Today' : 'Upcoming';
 }
 
 function cleanIdea(idea) {
   const out = {
     title: cleanText(idea?.title, 120),
     thesis: cleanText(idea?.thesis, 900),
-    invalidation: cleanText(idea?.invalidation, 300),
+    invalidation: invalidationCondition(idea?.invalidation),
   };
   return out.title && out.thesis && out.invalidation ? out : null;
 }
 
 function cleanEvent(row) {
-  const out = { when: cleanText(row?.when, 24), event: cleanText(row?.event, 140), why: cleanText(row?.why, 300) };
-  return out.when && out.event ? out : null;
+  const out = { when: calendarWhen(row?.when), event: cleanText(row?.event, 140), why: cleanText(row?.why, 300) };
+  return out.event ? out : null;
 }
 
 /** The call, ideas and calendar from a desk reply; null when no complete idea survives. */

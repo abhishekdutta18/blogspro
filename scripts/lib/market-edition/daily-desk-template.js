@@ -72,9 +72,9 @@ function calendarSection(desk, view) {
   if (desk?.calendar?.length) {
     const rows = desk.calendar.map((e) => `<tr><th scope="row">${escapeHtml(e.when)}</th><td><strong>${escapeHtml(e.event)}</strong>` +
       `${e.why ? `<br><span class="why">${escapeHtml(e.why)}</span>` : ''}</td></tr>`).join('');
-    return section("Today's calendar", `<table class="calendar"><tbody>${rows}</tbody></table>`);
+    return section('Calendar', `<table class="calendar"><tbody>${rows}</tbody></table>`);
   }
-  return section("Today's calendar", bullets(view?.watch));
+  return section('What to watch', bullets(view?.watch));
 }
 
 function recapSection(markets, text, period) {
