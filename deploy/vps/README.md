@@ -11,6 +11,12 @@ which hid generation failures and ran from a crontab with no overlap protection.
 | `blogspro-pulse@weekly.timer` | Sunday 01:00 | weekly review (edition pipeline) | 5 h |
 | `blogspro-pulse@pages.timer` | 08:15 | none (page build + sync only) | n/a |
 
+The daily report skips NSE trading holidays: `blogspro-pulse@daily.service.d/nse-holidays.conf` runs
+`scripts/nse-trading-day.mjs` as an `ExecCondition` (a holiday skips the run, it does not fail it). The holiday list
+in `scripts/lib/market-edition/market-holidays.js` comes from NSE's yearly circular and needs adding every December;
+a year without a list runs on every weekday. Install with
+`sudo cp -r blogspro-pulse@daily.service.d /etc/systemd/system/ && sudo systemctl daemon-reload`.
+
 Page builds read Firestore, whose free quota resets at midnight Pacific (07:00/08:00 UTC); every build
 between 00Z and 07Z fails, so `pages` rebuilds the night's pages once the quota is back.
 
