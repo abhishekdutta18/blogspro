@@ -24,6 +24,9 @@ const SECTOR_LIMIT = 8;
 const IDEA_LIMIT = 4;
 const CALENDAR_LIMIT = 6;
 const STORY_LIMIT = 6;
+const IST_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const NSE_OPEN_MINUTE = 9 * 60 + 15;
+const NSE_CLOSE_MINUTE = 15 * 60 + 30;
 const STATED_TIME = /^(\d{1,2}):(\d{2})\s*IST$/i;
 /** Stock openings models put before the condition ("The thesis invalidates if …"); the page supplies its own label. */
 const INVALIDATION_LEAD = /^(?:(?:the|this|our)\s+(?:[a-z-]+\s+){0,2}?(?:thesis|idea|trade|call|view|position|setup|hedge|bet)\s+)?(?:(?:is|would\s+be|will\s+be)\s+)?(?:(?:invalidated|invalidates|wrong|fails)\s+)?(?:if|when)\s+/i;
@@ -57,12 +60,46 @@ export function keyLevels(histories, quotes = new Map()) {
     });
 }
 
-/** The brief's prompt: one call for the whole report. */
-export function deskPrompt(context) {
-  return sectionPrompt(context, [
+/**
+ * When the brief is written, which sets its framing. It runs at 08:30 and 12:00 IST: before the NSE opens it is a
+ * pre-open brief; while the NSE is open on a weekday (09:15-15:30 IST) Indian quotes are live, so it is a midday brief.
+ * Exchange holidays are not known here; on one the quotes are marked closed and the pre-open framing still reads true.
+ */
+export const DESK_MOMENTS = Object.freeze({
+  preopen: Object.freeze({
+    id: 'preopen',
+    brief: 'pre-open brief for the Indian session ahead',
+    recap: 'what drove the last Indian session, the last US and Asian closes, and rupee/yields/oil',
+    heading: 'Markets overnight',
+    note: '',
+  }),
+  midday: Object.freeze({
+    id: 'midday',
+    brief: 'midday brief for the rest of the Indian session',
+    focus: 'Daily strategy note, written at midday IST while the Indian market is open. Indian quotes marked "live" are moves ' +
+      'since the previous close and not final. Say what has moved since the open and whether the morning picture is holding, ' +
+      'then set out positioning for the afternoon and the events still ahead.',
+    recap: 'what is driving the Indian session so far (live), the last US close and Asia today, and rupee/yields/oil',
+    heading: 'Markets so far today',
+    note: ' Indian quotes are live at publication.',
+  }),
+});
+
+/** The brief's moment for a run at `now`. */
+export function deskMoment(now = new Date()) {
+  const parts = Object.fromEntries(IST_CLOCK.formatToParts(now).map((p) => [p.type, p.value]));
+  const minute = (Number(parts.hour) % 24) * 60 + Number(parts.minute);
+  const weekday = !['Sat', 'Sun'].includes(parts.weekday);
+  return weekday && minute >= NSE_OPEN_MINUTE && minute < NSE_CLOSE_MINUTE ? DESK_MOMENTS.midday : DESK_MOMENTS.preopen;
+}
+
+/** The brief's prompt: one call for the whole report, framed for its moment (pre-open unless given). */
+export function deskPrompt({ moment = DESK_MOMENTS.preopen, ...context }) {
+  const framed = moment.focus ? { ...context, edition: { ...context.edition, focus: moment.focus } } : context;
+  return sectionPrompt(framed, [
     `ANALYST BOARD:\n${boardToText(context.board)}`,
     `HEADLINES (numbered):\n${headlinesToText(context.headlines || [], { withSummary: true }) || 'None available.'}`,
-    'Write the pre-open brief for the Indian session ahead, about 900 words in total. Keep the house stance given by the board.',
+    `Write the ${moment.brief}, about 900 words in total. Keep the house stance given by the board.`,
     'Say each point once. The recap states what moved; the ideas state what to do and why; the story notes add only what ' +
       'the recap and ideas do not. Never restate the same move, level or theme in two places.',
     'The page shows every price and move in tiles and charts, so the recap explains what drove them rather than listing figures, ' +
@@ -76,7 +113,7 @@ export function deskPrompt(context) {
   ], {
     title: 'specific headline for this report, under 90 characters',
     call: 'the house call for today in one or two sentences, under 40 words',
-    recap: ['3 sentences of under 30 words each: what drove the last Indian session, the last US and Asian closes, and rupee/yields/oil'],
+    recap: [`3 sentences of under 30 words each: ${moment.recap}`],
     sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: 'under 20 words, without repeating the sector name or its move' }],
     ideas: [{ title: 'the idea in under 70 characters', thesis: '40-60 words: why', invalidation: 'the condition alone that would prove it wrong, e.g. "Nifty Bank closes below its 20-session average"' }],
     calendar: [{ when: 'HH:MM IST, Today or Upcoming', event: 'the event, under 80 characters', why: 'one sentence: why it matters for markets' }],

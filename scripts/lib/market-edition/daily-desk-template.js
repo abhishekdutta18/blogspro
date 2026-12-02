@@ -8,7 +8,7 @@
 
 import { PERIODS, quotesBySymbol } from './market-data.js';
 import { boardDetails, escapeHtml, section } from './edition-template.js';
-import { keyLevels } from './daily-desk.js';
+import { DESK_MOMENTS, keyLevels } from './daily-desk.js';
 
 const NUM = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const CALL_ORDER = Object.freeze({ overweight: 0, neutral: 1, underweight: 2 });
@@ -70,13 +70,13 @@ function tile(q, tinted) {
     `<span class="tile-price">${NUM.format(q.price)}</span>${move}</div>`;
 }
 
-function marketsSection(markets, desk, period) {
+function marketsSection(markets, desk, period, moment) {
   const quotes = quotesBySymbol(markets);
   const tiles = TILES.filter(([symbol]) => quotes.has(symbol)).map(([symbol, tinted]) => tile(quotes.get(symbol), tinted)).join('');
   const recap = desk?.recap?.length ? `<ul class="recap">${desk.recap.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul>` : '';
   if (!tiles && !recap) return '';
-  const grid = tiles ? `<div class="tiles" aria-label="Market moves, ${escapeHtml(period.caption)}">${tiles}</div><p class="fine">Moves: ${escapeHtml(period.caption)}.</p>` : '';
-  return section('Markets overnight', `${recap}${grid}`);
+  const grid = tiles ? `<div class="tiles" aria-label="Market moves, ${escapeHtml(period.caption)}">${tiles}</div><p class="fine">Moves: ${escapeHtml(period.caption)}.${moment.note}</p>` : '';
+  return section(moment.heading, `${recap}${grid}`);
 }
 
 // ── Key levels: one-month range bars with a sparkline ────────────────────────────────────
@@ -160,11 +160,11 @@ function headlinesSection(desk, headlines) {
 }
 
 /** The daily report body (everything below the header); also stored as the report's content. */
-export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session }) {
+export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session, moment = DESK_MOMENTS.preopen }) {
   return [
     desk ? '' : '<p class="note">Commentary is unavailable for this report; prices and headlines are live.</p>',
     callHero(desk, board),
-    marketsSection(markets, desk, period),
+    marketsSection(markets, desk, period, moment),
     levelsSection(histories, markets),
     sectorSection(markets, desk),
     ideasSection(desk),

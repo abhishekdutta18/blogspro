@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DESK_HISTORY_INSTRUMENTS, deskPrompt, deskWords, keyLevels, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
+import { DESK_HISTORY_INSTRUMENTS, DESK_MOMENTS, deskMoment, deskPrompt, deskWords, keyLevels, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from '../scripts/lib/market-edition/daily-desk-template.js';
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
@@ -304,4 +304,48 @@ test('deskPrompt keeps figures in the tiles: the recap explains, sector reasons 
 
 test('the dashboard hides the page lede, which would repeat the call', () => {
   assert.match(DESK_STYLES, /\.lede\{display:none\}/);
+});
+
+// IST is UTC+05:30: 08:30 IST = 03:00 UTC, 12:00 IST = 06:30 UTC. 2 Dec 2026 is a Wednesday; 5 Dec a Saturday.
+const ist = (day, h, m) => new Date(Date.UTC(2026, 11, day, h, m) - 330 * 60_000);
+
+test('deskMoment: pre-open before 09:15 IST, midday while the NSE is open on a weekday, pre-open again after the close', () => {
+  assert.equal(deskMoment(ist(2, 8, 30)).id, 'preopen');
+  assert.equal(deskMoment(ist(2, 9, 14)).id, 'preopen');
+  assert.equal(deskMoment(ist(2, 9, 15)).id, 'midday');
+  assert.equal(deskMoment(ist(2, 12, 0)).id, 'midday');
+  assert.equal(deskMoment(ist(2, 15, 30)).id, 'preopen');
+  assert.equal(deskMoment(ist(5, 12, 0)).id, 'preopen', 'no session on a Saturday');
+});
+
+test('the midday brief is framed for a live market: prompt, focus, recap and section heading', () => {
+  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: '2 Dec 2026, 12:00 IST', marketText: 'x', headlines: [], board: BOARD, moment: DESK_MOMENTS.midday });
+  assert.match(text, /Write the midday brief for the rest of the Indian session/);
+  assert.match(text, /written at midday IST while the Indian market is open/);
+  assert.doesNotMatch(text, /written before the Indian open/);
+  assert.match(text, /driving the Indian session so far \(live\)/);
+  const html = renderDeskBody({ markets: MARKETS, headlines: [], board: BOARD, histories: [], desk: DESK, moment: DESK_MOMENTS.midday });
+  assert.equal(sectionOrder(html)[0], 'Markets so far today');
+  assert.match(html, /Indian quotes are live at publication\./);
+  const preopen = deskPrompt({ edition: getEdition('daily'), dateLabel: 'x', marketText: 'x', headlines: [], board: BOARD });
+  assert.match(preopen, /written before the Indian open/);
+});
+
+test('a 12:00 IST daily run publishes the midday framing end to end', async () => {
+  const prompts = [];
+  const fetchImpl = async (url) => {
+    if (url.includes('finance.yahoo.com')) {
+      const result = { meta: { regularMarketPrice: 101, chartPreviousClose: 100, currency: 'INR' }, timestamp: [1, 2, 3], indicators: { quote: [{ close: [99, 100, 101] }] } };
+      return { ok: true, json: async () => ({ chart: { result: [result] } }) };
+    }
+    return { ok: true, text: async () => `<item><title>Markets rally as oil eases and rupee firms</title><link>https://n.example/1</link><pubDate>${new Date().toUTCString()}</pubDate></item>` };
+  };
+  const askAI = async (prompt, { role }) => {
+    if (role === 'research') return '{"stance":"neutral","conviction":2,"points":["x"]}';
+    prompts.push(prompt);
+    return JSON.stringify(DESK);
+  };
+  const result = await generateMarketEdition({ askAI, env: {}, editionId: 'daily', now: ist(2, 12, 0), fetchImpl });
+  assert.match(prompts[0], /midday brief/);
+  assert.match(result.renderPage('https://blogspro.in/x.html'), /<h2>Markets so far today<\/h2>/);
 });
