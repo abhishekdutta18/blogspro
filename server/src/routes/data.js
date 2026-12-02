@@ -7,13 +7,20 @@ import { canRead, canWrite, isValidCollection, PUBLIC_COLLECTIONS } from '../per
 import { toPublicUser, ROLES, REQUESTABLE_ROLES, isValidEmail } from '../users.js';
 import { profileFields } from './auth.js';
 
+/** The longest id is a subscriber's, which is their email address. */
+const MAX_ID = 254;
+/** Never needed in a real signup address; apostrophes are, so they stay. */
+const UNSAFE_IN_EMAIL = /["`\\]/;
+const UNSAFE_IN_SOURCE = /[<>"'`\\]/g;
+const MAX_SOURCE = 100;
+
 const isPublished = doc => doc.published === true;
 const listOptions = url => ({ orderBy: url.searchParams.get('orderBy'), limit: url.searchParams.get('limit') });
 
 function parsePath(pathname, prefix) {
   const [collection, id, extra] = pathname.slice(prefix.length).split('/').filter(Boolean).map(decodeURIComponent);
   if (!isValidCollection(collection) || extra !== undefined) throw new HttpError(404, 'Not found');
-  if (id !== undefined && (id.length > 200 || id.includes('\0'))) throw new HttpError(400, 'Invalid id.');
+  if (id !== undefined && (id.length > MAX_ID || id.includes('\0'))) throw new HttpError(400, 'Invalid id.');
   return { collection, id };
 }
 
@@ -106,10 +113,11 @@ async function subscribe(ctx) {
   if (!ctx.limits.subscribe.allow(clientIp(ctx.req))) throw new HttpError(429, 'Too many requests. Try again later.');
   const body = await readJson(ctx.req);
   const email = String(body.email ?? '').trim().toLowerCase();
-  if (!isValidEmail(email)) throw new HttpError(400, 'Enter a valid email address.');
+  if (!isValidEmail(email) || UNSAFE_IN_EMAIL.test(email)) throw new HttpError(400, 'Enter a valid email address.');
   const alreadySubscribed = Boolean(ctx.documents.get('subscribers', email));
   if (!alreadySubscribed) {
-    ctx.documents.create('subscribers', { email, source: String(body.source || 'website').slice(0, 100), status: 'active' }, email);
+    const source = String(body.source || '').replace(UNSAFE_IN_SOURCE, '').slice(0, MAX_SOURCE) || 'website';
+    ctx.documents.create('subscribers', { email, source, status: 'active' }, email);
   }
   sendJson(ctx.res, 200, { ok: true, alreadySubscribed });
 }
