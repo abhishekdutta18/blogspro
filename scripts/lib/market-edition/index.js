@@ -123,7 +123,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
   const moment = deskMoment(now);
   const written = await writeText(edition, {
-    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment,
+    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment, now,
   });
   const { text, desk } = written;
   const snapshot = { edition: edition.id, timeLabel, text, board, markets, headlines, histories, desk, replies: written.replies };
