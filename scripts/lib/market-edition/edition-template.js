@@ -4,7 +4,7 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { PERIODS, formatLastTrade, latestQuoteTime } from './market-data.js';
+import { PERIODS, formatLastTrade, latestQuoteTime, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
 
@@ -68,7 +68,11 @@ function dayMoves(markets, ids) {
 function marketCharts(markets, histories, period) {
   const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
-  const lines = histories.map((h) => lineChart({ title: h.name, points: h.points })).filter(Boolean).join('');
+  // Each line ends on the quote in the table below it: the one-month series can stop a session early.
+  const quotes = quotesBySymbol(markets);
+  const lines = histories
+    .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
+    .filter(Boolean).join('');
   const bars = [indices, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }

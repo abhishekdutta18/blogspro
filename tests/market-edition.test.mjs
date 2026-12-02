@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEdition } from '../scripts/lib/market-edition/editions.js';
-import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText } from '../scripts/lib/market-edition/market-data.js';
+import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
 import { parseRss, selectHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { buildConsensus, parsePersonaReply } from '../scripts/lib/market-edition/view-board.js';
 import { newsPrompt, overviewPrompt, parseNews, parseOverview, parseView, viewPrompt } from '../scripts/lib/market-edition/edition-writer.js';
@@ -241,6 +241,31 @@ test('renderEditionBody escapes model and feed text', () => {
     headlines: [], text: null, board: null,
   });
   assert.match(dated, /as of Sat 21 Nov, 02:30 IST/);
+});
+
+// 2 Dec 2026 08:00 IST edition: Yahoo's one-month Nifty series stopped at the 30 Nov candle (26,150.55) while the
+// quote table beside the chart showed the 1 Dec close (25,893.25), so the chart ran a session behind its own page.
+test('renderEditionBody line charts end on the live quote when the one-month series stops a session early', () => {
+  const candle = (day, close) => ({ t: Date.UTC(2026, 10, day, 3, 45), close });
+  const nifty = { symbol: '^NSEI', name: 'Nifty 50', points: [candle(3, 23440.8), candle(27, 25607.2), candle(30, 26150.55)] };
+  const quote = { symbol: '^NSEI', name: 'Nifty 50', ok: true, price: 25893.25, change: -257.3, changePct: -0.98, asOf: Date.UTC(2026, 11, 1, 10, 0) };
+  const html = renderEditionBody({ markets: [{ id: 'india', title: 'India', quotes: [quote] }], headlines: [], text: null, board: null, histories: [nifty] });
+  assert.match(html, /aria-label="Nifty 50, one month: 23,440\.8 to 25,893\.25 \(\+10\.46%\)"/);
+  assert.match(html, /<title>1 Dec: 25,893\.25<\/title><\/circle><\/svg>/);
+  assert.match(html, /<title>30 Nov: 26,150\.55<\/title>/, 'the 30 Nov close stays on the line');
+});
+
+test('withLatestClose appends a later session, replaces the same session and ignores an older or failed quote', () => {
+  const HOUR = 3_600_000;
+  const points = [{ t: 0, close: 100 }, { t: 24 * HOUR, close: 102 }];
+  const quote = (asOf, price = 105) => ({ ok: true, price, asOf });
+  assert.deepEqual(withLatestClose(points, quote(48 * HOUR)), [...points, { t: 48 * HOUR, close: 105 }]);
+  assert.deepEqual(withLatestClose(points, quote(30 * HOUR)), [points[0], { t: 30 * HOUR, close: 105 }]);
+  assert.equal(withLatestClose(points, quote(12 * HOUR)), points);
+  assert.equal(withLatestClose(points, { ok: false, price: 105, asOf: 48 * HOUR }), points);
+  assert.equal(withLatestClose(points, undefined), points);
+  assert.deepEqual(withLatestClose([], quote(48 * HOUR)), []);
+  assert.equal(withLatestClose(undefined, quote(48 * HOUR)), undefined, 'a missing series is left for the chart to skip');
 });
 
 function fakeFetch({ failAll = false } = {}) {
