@@ -7,9 +7,12 @@ import assert from 'node:assert/strict';
 import { DESK_HISTORY_INSTRUMENTS, DESK_MOMENTS, deskMoment, deskPrompt, deskWords, keyLevels, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from '../scripts/lib/market-edition/daily-desk-template.js';
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
+import { upcomingEvents } from '../scripts/lib/market-edition/event-calendar.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 
 const DAY = 86_400_000;
+const DEC_2 = new Date('2026-12-02T08:30:00+05:30');
+const RBI_EVENT = upcomingEvents(DEC_2).find((e) => e.id === 'rbi-2026-12-04');
 const series = (closes) => closes.map((close, i) => ({ t: (i + 1) * DAY, close }));
 
 const quote = (name, changePct, extra = {}) => ({ ok: true, name, symbol: extra.symbol || name, price: 100, change: changePct, changePct, ...extra });
@@ -64,7 +67,7 @@ test('deskPrompt asks for the whole brief in one call, each point once, within t
   assert.match(text, /about 900 words/);
   assert.match(text, /Say each point once/);
   assert.match(text, /Never invent figures/);
-  assert.match(text, /only events named in HEADLINES or MARKET DATA/);
+  assert.match(text, /CALENDAR \(fixed/);
   assert.match(text, /House stance: constructive/);
   for (const key of ['"title"', '"call"', '"recap"', '"sectors"', '"ideas"', '"calendar"', '"stories"']) assert.ok(text.includes(key), key);
   assert.match(text, /\[1\] Oil eases as supply worries fade/);
@@ -81,16 +84,16 @@ test('parseDesk keeps a complete brief, capped and cleaned, with stories mapped 
       { title: 'No thesis', invalidation: 'x' },
       ...Array.from({ length: 6 }, (_, i) => ({ title: `Idea ${i}`, thesis: 'Why.', invalidation: 'When.' })),
     ],
-    calendar: [{ when: '10:00 IST', event: 'RBI policy', why: 'Rates.' }, { when: 'Today', event: '' }, 'junk'],
+    calendar: [{ id: 'rbi-2026-12-04', why: 'Rates.' }, { id: 'made-up', why: 'x' }, 'junk'],
     stories: [{ id: 2, why: 'Rates.' }, { id: 2, why: 'dup' }, { id: 9, why: 'no such headline' }],
   });
-  const desk = parseDesk(reply, { headlines: HEADLINES, sectorNames: ['Auto', 'Metal'] });
+  const desk = parseDesk(reply, { headlines: HEADLINES, sectorNames: ['Auto', 'Metal'], events: [RBI_EVENT], now: DEC_2 });
   assert.equal(desk.title, 'Firm open');
   assert.equal(desk.ideas[0].title, 'Long banks');
   assert.equal(desk.ideas.length, 4);
   assert.deepEqual(desk.recap, ['Nifty rose.', 'US firm.']);
   assert.deepEqual(desk.sectors, [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }]);
-  assert.deepEqual(desk.calendar, [{ when: '10:00 IST', event: 'RBI policy', why: 'Rates.' }]);
+  assert.deepEqual(desk.calendar, [{ when: 'Fri 4 Dec, 10:00 IST', event: 'RBI monetary policy decision', why: 'Rates.' }]);
   assert.deepEqual(desk.stories.map((s) => [s.title, s.why]), [['RBI holds rates, keeps stance', 'Rates.']]);
 });
 
@@ -226,21 +229,26 @@ test('the daily report is not published when the brief fails twice', async () =>
   );
 });
 
-test('deskPrompt allows "Today" only when the source says so, else "Upcoming"', () => {
-  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: '2 Dec 2026, 05:30 IST', marketText: 'x', headlines: [], board: BOARD });
-  assert.match(text, /"Today" only when the source says the event is today/);
-  assert.match(text, /otherwise write "Upcoming"/);
-  assert.doesNotMatch(text, /otherwise write "Today"/);
+test('deskPrompt lists the fixed calendar by id and forbids adding or dating events', () => {
+  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: '2 Dec 2026, 08:30 IST', marketText: 'x', headlines: [], board: BOARD, events: upcomingEvents(DEC_2), now: DEC_2 });
+  assert.match(text, /\[rbi-2026-12-04\] Fri 4 Dec, 10:00 IST: RBI monetary policy decision/);
+  assert.match(text, /\[bls-jobs-2026-12-04\] Fri 4 Dec, 19:00 IST: US jobs report/);
+  assert.match(text, /Do not add events or dates/);
+  const empty = deskPrompt({ edition: getEdition('daily'), dateLabel: 'x', marketText: 'x', headlines: [], board: BOARD, events: [] });
+  assert.match(empty, /CALENDAR \(fixed[^)]*\):\nNone in the next 7 days/);
 });
 
-test('parseDesk keeps stated IST times, Today and Upcoming, and turns anything else into Upcoming', () => {
-  const row = (when) => ({ when, event: 'US jobs data', why: 'Yields.' });
-  const reply = JSON.stringify({
-    title: 'T',
-    ideas: [{ title: 'Idea', thesis: 'Why.', invalidation: 'When.' }],
-    calendar: [row('10:00 IST'), row('today'), row('UPCOMING'), row('Friday'), row('4 Dec 2026'), row('9:15 ist')],
-  });
-  assert.deepEqual(parseDesk(reply).calendar.map((e) => e.when), ['10:00 IST', 'Today', 'Upcoming', 'Upcoming', 'Upcoming', '9:15 IST']);
+test('parseDesk renders every fixed event, attaching the model\'s reason only to a known id', () => {
+  const events = upcomingEvents(DEC_2);
+  const reply = JSON.stringify({ title: 'T', ideas: [{ title: 'Idea', thesis: 'Why.', invalidation: 'When.' }],
+    calendar: [{ id: 'bls-jobs-2026-12-04', why: 'Payrolls move yields.' }, { id: 'rbi-2026-12-05', why: 'wrong date' }, { when: 'Today', event: 'Invented', why: 'x' }] });
+  const desk = parseDesk(reply, { events, now: DEC_2 });
+  assert.deepEqual(desk.calendar.map((e) => [e.when, e.event, e.why]), [
+    ['Fri 4 Dec, 10:00 IST', 'RBI monetary policy decision', ''],
+    ['Fri 4 Dec, 19:00 IST', 'US jobs report (nonfarm payrolls)', 'Payrolls move yields.'],
+    ['Tue 8 Dec, 15:30 IST', 'Nifty weekly F&O expiry', ''],
+  ]);
+  assert.deepEqual(parseDesk(reply).calendar, []);
 });
 
 test('parseDesk strips stock openings from invalidation conditions', () => {

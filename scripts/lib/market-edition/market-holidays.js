@@ -8,6 +8,9 @@
  * for "Trading holidays for the calendar year"). A year with no list fails open: the report runs.
  */
 
+/** Where the current list was copied from; replace with the new circular when adding a year. */
+export const NSE_HOLIDAYS_SOURCE = 'https://nsearchives.nseindia.com/content/circulars/FAOP71777.pdf';
+
 export const NSE_HOLIDAYS = Object.freeze({
   2026: Object.freeze([
     { date: '2026-01-26', name: 'Republic Day' },

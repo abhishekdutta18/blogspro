@@ -1,13 +1,15 @@
 /**
- * Daily desk — the 05:30 IST daily strategy report as a compact pre-open brief (~900 words).
+ * Daily desk — the daily strategy report (08:30 pre-open, 12:00 midday IST) as a compact brief (~900 words).
  * The whole brief is written in ONE call, so the model sees every section at once and can say each point
  * once (the old four-call report re-argued the same themes in four to six places and ran to ~4,800 words).
  * Every figure on the page — tiles, levels, sector moves — is computed from quote and history data here or in
- * daily-desk-template.js; the model only writes the call, recap, sector reasons, ideas, calendar and story notes.
+ * daily-desk-template.js; the model only writes the call, recap, sector reasons, ideas, calendar reasons and story notes. The calendar's events
+ * and dates come from event-calendar.js (official schedules), never from the model.
  */
 
 import { cleanList, cleanText, extractJson } from './json-reply.js';
 import { boardToText, callSection, headlinesToText, sectionPrompt, SECTOR_CALLS } from './edition-writer.js';
+import { eventWhen, upcomingEvents } from './event-calendar.js';
 
 /** Histories the desk needs for its levels panel. */
 export const DESK_HISTORY_INSTRUMENTS = Object.freeze([
@@ -21,12 +23,11 @@ const MIN_POINTS = 2;
 const RECAP_LIMIT = 4;
 const SECTOR_LIMIT = 8;
 const IDEA_LIMIT = 4;
-const CALENDAR_LIMIT = 6;
+const CALENDAR_LIMIT = 8;
 const STORY_LIMIT = 6;
 const IST_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
 const NSE_OPEN_MINUTE = 9 * 60 + 15;
 const NSE_CLOSE_MINUTE = 15 * 60 + 30;
-const STATED_TIME = /^(\d{1,2}):(\d{2})\s*IST$/i;
 /** Stock openings models put before the condition ("The thesis invalidates if …"); the page supplies its own label. */
 // A quote this much newer than the last daily candle belongs to a later session (a session lasts under 7 hours).
 const NEW_SESSION_MS = 18 * 3_600_000;
@@ -107,11 +108,12 @@ export function deskMoment(now = new Date()) {
 }
 
 /** The brief's prompt: one call for the whole report, framed for its moment (pre-open unless given). */
-export function deskPrompt({ moment = DESK_MOMENTS.preopen, ...context }) {
+export function deskPrompt({ moment = DESK_MOMENTS.preopen, events = [], now = new Date(), ...context }) {
   const framed = moment.focus ? { ...context, edition: { ...context.edition, focus: moment.focus } } : context;
   return sectionPrompt(framed, [
     `ANALYST BOARD:\n${boardToText(context.board)}`,
     `HEADLINES (numbered):\n${headlinesToText(context.headlines || [], { withSummary: true }) || 'None available.'}`,
+    `CALENDAR (fixed, from official schedules):\n${calendarToText(events, now)}`,
     `Write the ${moment.brief}, about 900 words in total. Keep the house stance given by the board.`,
     'Say each point once. The recap states what moved; the ideas state what to do and why; the story notes add only what ' +
       'the recap and ideas do not. Never restate the same move, level or theme in two places.',
@@ -120,8 +122,8 @@ export function deskPrompt({ moment = DESK_MOMENTS.preopen, ...context }) {
     `Give 3-${IDEA_LIMIT} trade ideas an investor could act on today. Name indices, sectors or assets, not individual price ` +
       'targets; any level you cite must appear in MARKET DATA.',
     `Give 4-6 sector calls. Sector names must come from the "NSE sectors" data; calls must be one of ${JSON.stringify(SECTOR_CALLS)}.`,
-    'For the calendar list only events named in HEADLINES or MARKET DATA. Give the IST time only when it is stated there. ' +
-      'Write "Today" only when the source says the event is today; otherwise write "Upcoming". Leave the calendar empty rather than guess an event.',
+    'The calendar is fixed: for the CALENDAR events that matter most, give the event id and one sentence on why it matters ' +
+      'for markets. Do not add events or dates; an id that is not in CALENDAR is dropped.',
     `Pick the ${STORY_LIMIT - 1}-${STORY_LIMIT} most market-relevant headlines and say in one sentence why each matters.`,
   ], {
     title: 'specific headline for this report, under 90 characters',
@@ -129,7 +131,7 @@ export function deskPrompt({ moment = DESK_MOMENTS.preopen, ...context }) {
     recap: [`3 sentences of under 30 words each: ${moment.recap}`],
     sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: 'under 20 words, without repeating the sector name or its move' }],
     ideas: [{ title: 'the idea in under 70 characters', thesis: '40-60 words: why', invalidation: 'the condition alone that would prove it wrong, e.g. "Nifty Bank closes below its 20-session average"' }],
-    calendar: [{ when: 'HH:MM IST, Today or Upcoming', event: 'the event, under 80 characters', why: 'one sentence: why it matters for markets' }],
+    calendar: [{ id: 'CALENDAR event id', why: 'one sentence: why it matters for markets' }],
     stories: [{ id: 'headline number', why: 'one sentence of under 30 words: why it matters for markets' }],
   });
 }
@@ -140,12 +142,9 @@ function invalidationCondition(value) {
   return text.replace(INVALIDATION_LEAD, '') || text;
 }
 
-/** A stated IST time, "Today" or "Upcoming"; anything else (weekday, date, guess) becomes "Upcoming". */
-function calendarWhen(value) {
-  const text = cleanText(value, 24);
-  const time = text.match(STATED_TIME);
-  if (time) return `${time[1]}:${time[2]} IST`;
-  return /^today$/i.test(text) ? 'Today' : 'Upcoming';
+/** The fixed calendar as prompt lines: "[id] when: event". */
+function calendarToText(events, now) {
+  return events.length ? events.map((e) => `[${e.id}] ${eventWhen(e, now)}: ${e.event}`).join('\n') : 'None in the next 7 days.';
 }
 
 function cleanIdea(idea) {
@@ -157,9 +156,10 @@ function cleanIdea(idea) {
   return out.title && out.thesis && out.invalidation ? out : null;
 }
 
-function cleanEvent(row) {
-  const out = { when: calendarWhen(row?.when), event: cleanText(row?.event, 140), why: cleanText(row?.why, 300) };
-  return out.event ? out : null;
+/** Every fixed event, in time order, with the model's reason attached by id (unknown ids and invented events dropped). */
+function calendarRows(list, events, now) {
+  const why = new Map((Array.isArray(list) ? list : []).map((row) => [cleanText(row?.id, 60), cleanText(row?.why, 300)]));
+  return events.slice(0, CALENDAR_LIMIT).map((e) => ({ when: eventWhen(e, now), event: e.event, why: why.get(e.id) || '' }));
 }
 
 /** Sector calls limited to known sectors and calls, one per sector; any sector name when no list is given. */
@@ -186,7 +186,7 @@ function cleanStories(list, headlines) {
 }
 
 /** The brief from a desk reply; null when it has no title or no complete idea. */
-export function parseDesk(reply, { headlines = [], sectorNames = [], lenient = false } = {}) {
+export function parseDesk(reply, { headlines = [], sectorNames = [], events = [], now = new Date(), lenient = false } = {}) {
   const json = extractJson(reply, { repair: lenient });
   const title = cleanText(json?.title, 120);
   const ideas = (Array.isArray(json?.ideas) ? json.ideas : []).map(cleanIdea).filter(Boolean).slice(0, IDEA_LIMIT);
@@ -197,7 +197,7 @@ export function parseDesk(reply, { headlines = [], sectorNames = [], lenient = f
     recap: cleanList(json.recap, { limit: RECAP_LIMIT, max: 400 }),
     sectors: cleanSectors(json.sectors, sectorNames),
     ideas,
-    calendar: (Array.isArray(json.calendar) ? json.calendar : []).map(cleanEvent).filter(Boolean).slice(0, CALENDAR_LIMIT),
+    calendar: calendarRows(json.calendar, events, now),
     stories: cleanStories(json.stories, headlines),
   };
 }
@@ -209,14 +209,15 @@ export function deskWords(desk) {
     desk.title, desk.call, desk.recap,
     desk.sectors.map((s) => s.reason),
     desk.ideas.map((i) => [i.title, i.thesis, i.invalidation]),
-    desk.calendar.map((e) => [e.event, e.why]),
+    desk.calendar.map((e) => e.why),
     desk.stories.map((s) => s.why),
   ];
 }
 
 /** The brief (one call, retried once). `desk` is null when both attempts failed. */
-export async function writeDesk({ askAI, env, sectorNames = [], ...context }) {
-  const parse = (reply, opts) => parseDesk(reply, { ...opts, headlines: context.headlines || [], sectorNames });
-  const { parsed, attempts } = await callSection('Desk', { askAI, env }, deskPrompt(context), parse);
+export async function writeDesk({ askAI, env, sectorNames = [], now = new Date(), ...context }) {
+  const events = upcomingEvents(now);
+  const parse = (reply, opts) => parseDesk(reply, { ...opts, headlines: context.headlines || [], sectorNames, events, now });
+  const { parsed, attempts } = await callSection('Desk', { askAI, env }, deskPrompt({ ...context, events, now }), parse);
   return { desk: parsed, replies: attempts };
 }
