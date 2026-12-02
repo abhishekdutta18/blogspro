@@ -103,7 +103,7 @@ function sectionOrder(html) {
 test('renderDeskBody leads with the call and levels and ends with the overnight recap', () => {
   const histories = [{ symbol: '^NSEI', name: 'Nifty 50', points: series([100, 101, 102]) }];
   const html = renderDeskBody({ markets: MARKETS, headlines: [], text: TEXT, board: BOARD, histories, desk: DESK });
-  assert.deepEqual(sectionOrder(html), ['The call', 'Key levels', 'Positioning', 'Trade ideas', "Today's calendar", 'Risks to the call', 'Overnight recap', 'News that matters']);
+  assert.deepEqual(sectionOrder(html), ['The call', 'Key levels', 'Positioning', 'Trade ideas', 'Calendar', 'Risks to the call', 'Overnight recap', 'News that matters']);
   assert.match(html, /<span class="badge">constructive<\/span>/);
   assert.match(html, /<p class="call-text">Stay long India into the RBI; add banks on dips\.<\/p>/);
   // The desk call heads the page, so every thesis paragraph stays under Positioning.
@@ -120,7 +120,8 @@ test('renderDeskBody falls back to the first thesis paragraph and the watch list
   assert.match(html, /<h3 class="sub">Why<\/h3><p>Breadth is broad\.<\/p>/, 'the paragraph used as the call is not repeated');
   assert.ok(!sectionOrder(html).includes('Trade ideas'));
   assert.ok(!sectionOrder(html).includes('Key levels'), 'no history, no levels table');
-  assert.ok(sectionOrder(html).includes("Today's calendar"));
+  assert.ok(sectionOrder(html).includes('What to watch'), 'the fallback is the watch list, not a calendar');
+  assert.ok(!sectionOrder(html).includes('Calendar'));
   assert.match(html, /US CPI at 19:00 IST/);
 });
 
@@ -170,4 +171,46 @@ test('the daily report is built with the desk layout and one extra desk call', a
   assert.match(page, /Long private banks/);
   assert.match(page, /\.desk-call\{/, 'desk styles ride along with the page');
   assert.ok(result.snapshot.desk, 'the desk section is kept in the snapshot');
+});
+
+test('deskPrompt allows "Today" only when the source says so, else "Upcoming"', () => {
+  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: '2 Dec 2026, 05:30 IST', marketText: 'x', headlines: [], board: BOARD });
+  assert.match(text, /"Today" only when the source says the event is today/);
+  assert.match(text, /otherwise write "Upcoming"/);
+  assert.doesNotMatch(text, /otherwise write "Today"/);
+});
+
+test('parseDesk keeps stated IST times, Today and Upcoming, and turns anything else into Upcoming', () => {
+  const row = (when) => ({ when, event: 'US jobs data', why: 'Yields.' });
+  const reply = JSON.stringify({
+    ideas: [{ title: 'Idea', thesis: 'Why.', invalidation: 'When.' }],
+    calendar: [row('10:00 IST'), row('today'), row('UPCOMING'), row('Friday'), row('4 Dec 2026'), row('9:15 ist')],
+  });
+  assert.deepEqual(parseDesk(reply).calendar.map((e) => e.when), ['10:00 IST', 'Today', 'Upcoming', 'Upcoming', 'Upcoming', '9:15 IST']);
+});
+
+test('parseDesk strips stock openings from invalidation conditions', () => {
+  const idea = (invalidation) => ({ title: 'Idea', thesis: 'Why.', invalidation });
+  const reply = JSON.stringify({ ideas: [
+    idea('The thesis invalidates if the advance/decline ratio improves above 2.0.'),
+    idea('Invalidated if Nifty Bank closes below its 20-session average.'),
+    idea('This trade is invalidated when the rupee strengthens sharply.'),
+    idea('The idea would be wrong if India VIX spikes.'),
+  ] });
+  assert.deepEqual(parseDesk(reply).ideas.map((i) => i.invalidation), [
+    'the advance/decline ratio improves above 2.0.',
+    'Nifty Bank closes below its 20-session average.',
+    'the rupee strengthens sharply.',
+    'India VIX spikes.',
+  ]);
+  const more = JSON.stringify({ ideas: [idea('If metals rebound for a week.'), idea('Nifty 50 closes above its one-month high.')] });
+  assert.deepEqual(parseDesk(more).ideas.map((i) => i.invalidation), [
+    'metals rebound for a week.',
+    'Nifty 50 closes above its one-month high.',
+  ]);
+});
+
+test('deskPrompt asks for the invalidation condition alone', () => {
+  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: 'x', marketText: 'x', headlines: [], board: BOARD });
+  assert.match(text, /the condition alone/);
 });
