@@ -15,7 +15,7 @@ import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
 import { renderSitePage } from './site-page.js';
-import { DESK_HISTORY_INSTRUMENTS, deskWords, writeDesk } from './daily-desk.js';
+import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
@@ -120,8 +120,10 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   // extraContext (the weekly review's digest of the week's editions) rides with the data every prompt sees.
   const marketText = [snapshotToText(markets, now.getTime(), edition.period), extraContext].filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
+  // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
+  const moment = deskMoment(now);
   const written = await writeText(edition, {
-    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets),
+    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment,
   });
   const { text, desk } = written;
   const snapshot = { edition: edition.id, timeLabel, text, board, markets, headlines, histories, desk, replies: written.replies };
@@ -136,7 +138,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
   const body = isDesk(edition)
-    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period })
+    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period, moment })
     : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period });
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
