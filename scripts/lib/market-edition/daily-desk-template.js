@@ -6,7 +6,7 @@
  * Colour is never the only cue: moves carry a sign and an arrow, sector calls carry a word.
  */
 
-import { PERIODS } from './market-data.js';
+import { PERIODS, quotesBySymbol } from './market-data.js';
 import { boardDetails, escapeHtml, section } from './edition-template.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
 import { DESK_MOMENTS, keyLevels } from './daily-desk.js';
@@ -34,9 +34,6 @@ const dir = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat');
 const arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '■');
 const clampPct = (v) => Math.min(100, Math.max(0, v));
 
-function quotesBySymbol(markets) {
-  return new Map((markets || []).flatMap((g) => g.quotes).filter((q) => q.ok).map((q) => [q.symbol, q]));
-}
 
 function tint(pct) {
   return Math.round(MIN_TINT + Math.min(Math.abs(pct) / FULL_TINT_PCT, 1) * (MAX_TINT - MIN_TINT));
