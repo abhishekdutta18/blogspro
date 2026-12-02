@@ -163,9 +163,31 @@ export function parseHistory(json) {
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
 }
 
-/** One-month history per HISTORY_INSTRUMENTS entry; a failed fetch yields an empty series. */
-export async function fetchHistories({ fetchImpl = fetch } = {}) {
-  return Promise.all(HISTORY_INSTRUMENTS.map(async (instrument) => {
+// A quote this much newer than the last daily candle belongs to a later session (a session lasts under 7 hours).
+const NEW_SESSION_MS = 18 * 3_600_000;
+
+/**
+ * History points ending on the live quote. Yahoo's one-month series can stop a session before the quote (on
+ * 2 Dec the daily's levels and the 08:00 IST Nifty chart said 26,150.55 while the quote said 25,893.25), so a
+ * quote from a later session is appended and one from the same session replaces that session's close. An older
+ * or failed quote, or a missing series, changes nothing. Shared by the daily's levels and the editions' line charts.
+ */
+export function withLatestClose(points, quote) {
+  if (!Array.isArray(points)) return points;
+  const last = points[points.length - 1];
+  if (!last || !quote?.ok || !Number.isFinite(quote.price) || !Number.isFinite(quote.asOf) || quote.asOf <= last.t) return points;
+  const latest = { t: quote.asOf, close: quote.price };
+  return quote.asOf - last.t >= NEW_SESSION_MS ? [...points, latest] : [...points.slice(0, -1), latest];
+}
+
+/** Symbol → quote for every quote that loaded, across all groups. */
+export function quotesBySymbol(markets) {
+  return new Map((markets || []).flatMap((g) => g.quotes || []).filter((q) => q?.ok).map((q) => [q.symbol, q]));
+}
+
+/** One-month history per instrument (HISTORY_INSTRUMENTS by default); a failed fetch yields an empty series. */
+export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS } = {}) {
+  return Promise.all(instruments.map(async (instrument) => {
     const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=1mo`;
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });

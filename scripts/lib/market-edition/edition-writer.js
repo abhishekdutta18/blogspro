@@ -271,10 +271,13 @@ const MAX_ATTEMPTS = 2;
  * skips nodes that cannot return this much (Groq's free Qwen: 1,000 output tokens a minute) and the pacer
  * reserves it, so a long reply is not mistaken for a short one.
  */
-export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200 });
+// desk: the daily report's whole brief in one call (daily-desk.js), about 900 words of JSON.
+export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200, desk: 2000 });
 
 /** Below this share of its paragraphs' word floors, a section's first reply is asked for again. */
 const SHORT_SECTION_RATIO = 0.75;
+const DESK_MIN_IDEAS = 3;
+const DESK_MIN_IDEA_WORDS = 40;
 const wordCount = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 const sumWords = (texts) => texts.reduce((total, text) => total + wordCount(text), 0);
 
@@ -292,6 +295,8 @@ const SECTION_LENGTH = Object.freeze({
   },
   // Stories are counted as returned: a quiet feed can offer fewer than the prompt's 6-8, and stories are not merged.
   news: (stories) => ({ written: sumWords(stories.map((s) => s.analysis)), floor: stories.length * MIN_WORDS.story }),
+  // The brief's ideas carry most of its prose; the prompt asks for 40-60 words each and at least three ideas.
+  desk: (d) => ({ written: sumWords(d.ideas.map((i) => i.thesis)), floor: atLeast(d.ideas.length, DESK_MIN_IDEAS) * DESK_MIN_IDEA_WORDS }),
   view: (v) => ({
     written: sumWords([...v.thesis, ...v.risks]),
     floor: atLeast(v.thesis.length, VIEW_SLOTS.thesis) * MIN_WORDS.thesis + atLeast(v.risks.length, VIEW_SLOTS.risks) * MIN_WORDS.risk,
@@ -371,3 +376,6 @@ export async function writeEdition({ askAI, env, sectorNames = [], ...context })
     replies: [...overview.attempts, ...news.attempts, ...view.attempts],
   };
 }
+
+// Shared with the daily desk section (daily-desk.js), which uses the same rules, prompt shape and retry.
+export { prompt as sectionPrompt, callSection, boardToText };
