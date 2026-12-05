@@ -1,0 +1,14 @@
+# Read-only Upstox market data proxy (api/upstox-worker.js).
+# Used by .github/workflows/deploy-upstox.yml. A separate file so that a change
+# here deploys only this Worker; wrangler.toml changes redeploy several others.
+name = "blogspro-upstox"
+main = "api/upstox-worker.js"
+compatibility_date = "2026-04-01"
+account_id = "b3f4edff1fdc616f329e7d7cb6698307"
+workers_dev = true
+
+# Preview URLs run older builds with the same account token. Keep them off.
+preview_urls = false
+
+[vars]
+GOOGLE_CLOUD_PROJECT = "blogspro-ai"
