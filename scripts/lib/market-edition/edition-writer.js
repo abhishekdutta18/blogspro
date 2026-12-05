@@ -232,4 +232,4 @@ export async function writeEdition({ askAI, env, sectorNames = [], ...context })
 }
 
 // Shared with the daily desk section (daily-desk.js), which uses the same rules, prompt shape and retry.
-export { prompt as sectionPrompt, callSection };
+export { prompt as sectionPrompt, callSection, boardToText };
