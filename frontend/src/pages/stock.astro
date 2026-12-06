@@ -2,7 +2,7 @@
 /**
  * Stock chart page — /stock.html?symbol=&range=. Read-only candles for NSE shares and indices in
  * Vela's workspace shell, fed by the site's /api/market routes. The heading, price and URL follow
- * the active chart.
+ * the active chart. Charts are for the signed-in admin; the price and day figures are public.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { siteConfig } from '../data/siteConfig';
@@ -22,7 +22,7 @@ import { RANGES } from '../lib/stock.js';
       </p>
     </div>
 
-    <div class="flex w-fit border border-rule font-mono text-xs" role="group" aria-label="Chart range">
+    <div class="flex w-fit border border-rule font-mono text-xs" role="group" aria-label="Chart range" data-ranges>
       {RANGES.map((range) => (
         <button type="button" data-range={range} aria-pressed="false"
           class="px-3 py-2 text-ink-3 aria-pressed:bg-ink aria-pressed:text-paper">{range}</button>
@@ -60,7 +60,7 @@ import { RANGES } from '../lib/stock.js';
 <script>
   import {
     parseQuery, toQuery, chartTheme, workspaceOptions, rangeFor, rangePreset, TIMEFRAMES, CHART_SETTINGS,
-    priceNote, createLatest, stateMessage,
+    priceNote, createLatest, stateMessage, chartRefusal, refusalNotice,
   } from '../lib/stock.js';
   import { createProvider } from '../lib/chart-provider.js';
   import {
@@ -95,6 +95,7 @@ import { RANGES } from '../lib/stock.js';
   let quoted = ''; // the symbol whose price is on screen
   let shown: ReturnType<typeof theme>; // the theme the open charts are drawn in
   let asked = ''; // the symbol whose price was last requested by a heading change
+  let refused = false; // this reader may not see charts
 
   const loadVela = () => {
     velaModules ??= Promise.all([import('@luxalgo/vela'), import('@luxalgo/vela/workspace')])
@@ -117,7 +118,10 @@ import { RANGES } from '../lib/stock.js';
     text('[data-asof]', chartNotes.get(key) ?? '');
   }
 
-  function onStatus({ symbol, timeframe, meta, failed }: any) {
+  function onStatus({ symbol, timeframe, meta, failed, status }: any) {
+    const notice = failed ? refusalNotice(status) : null;
+    // Later, so Vela is not destroyed in the middle of its own load.
+    if (notice) { setTimeout(() => refuse(notice)); return; }
     chartNotes.set(`${symbol}|${dailyAsLetter(timeframe)}`,
       failed ? 'Chart: Stale · the last refresh failed' : `Chart: ${staleLabel(meta)}`);
     renderAsOf();
@@ -233,6 +237,14 @@ import { RANGES } from '../lib/stock.js';
     messageEl.hidden = false;
   }
 
+  /** Takes the charts and their controls away from a reader who may not see them. */
+  function refuse(notice: { message: string; link?: { href: string; label: string } }) {
+    refused = true;
+    $('[data-ranges]').classList.add('hidden');
+    text('[data-asof]', '');
+    showMessage(notice.message, notice.link);
+  }
+
   function openShell(Workspace: any) {
     messageEl.hidden = true;
     chartEl.hidden = false;
@@ -263,6 +275,10 @@ import { RANGES } from '../lib/stock.js';
     const wanted = query;
     renderHeading();
     try {
+      const notice = refusalNotice(await latestOpen(chartRefusal()));
+      if (notice) { refuse(notice); return; }
+      refused = false;
+      $('[data-ranges]').classList.remove('hidden');
       const [vela, shell] = await loadVela();
       provider ??= createProvider({
         UnavailableError: vela.DataUnavailableError, onStatus, isHidden: () => document.hidden,
@@ -282,7 +298,8 @@ import { RANGES } from '../lib/stock.js';
       renderHeading();
     } catch (error: any) {
       console.warn('[stock] chart:', error.message);
-      showMessage(stateMessage({})!);
+      // Closing the charts on a refusal can fail this load; the refusal is the thing to say.
+      if (!refused) showMessage(stateMessage({})!);
     }
   }
 

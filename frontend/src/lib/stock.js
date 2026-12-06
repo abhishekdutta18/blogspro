@@ -1,6 +1,7 @@
 /**
  * Logic of the stock chart page (pages/stock.astro) that needs no DOM: the URL, the chart theme,
- * the workspace shell's options, the history route, and what to say when there is nothing to draw.
+ * the workspace shell's options, the history route, who may see a chart, and what to say when there
+ * is nothing to draw.
  */
 
 import { staleLabel } from '../../../js/market-api.js';
@@ -135,6 +136,33 @@ const browserFetch = (...args) => fetch(...args);
 
 export function fetchHistory(symbol, range, fetchImpl = browserFetch) {
   return read(`history?${new URLSearchParams({ symbol, range })}`, fetchImpl);
+}
+
+/**
+ * Asks the site whether this reader may see charts. The history route enforces the same rule;
+ * this only spares a refused reader the chart download and says why there is none.
+ * @returns {Promise<401|403|null>} null for the admin, else what the history route would answer
+ */
+export async function chartRefusal(fetchImpl = browserFetch) {
+  const response = await fetchImpl('/api/market/access');
+  if (response.ok) return null;
+  if (response.status === 401 || response.status === 403) return response.status;
+  throw new Error(`Access check failed: ${response.status}`);
+}
+
+const REFUSALS = Object.freeze({
+  401: Object.freeze({
+    message: 'Sign in as the site admin to see charts',
+    // Authentik is the sign-in; its outpost sends the reader back to the chart page afterwards.
+    link: Object.freeze({ href: '/outpost.goauthentik.io/start?rd=%2Fstock.html', label: 'Sign in' }),
+  }),
+  // No link: someone Authentik already signed in would only come back to this same notice.
+  403: Object.freeze({ message: 'Charts are available to the site admin only' }),
+});
+
+/** @returns {{message: string, link?: {href: string, label: string}}|null} null unless access was refused */
+export function refusalNotice(status) {
+  return REFUSALS[status] ?? null;
 }
 
 /**

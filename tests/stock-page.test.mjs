@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   RANGES, TIMEFRAMES, parseQuery, toQuery, chartTheme, toBars, CHART_SETTINGS, priceNote, createLatest, fetchHistory, stateMessage,
-  workspaceOptions, rangeFor, rangePreset
+  workspaceOptions, rangeFor, rangePreset, chartRefusal, refusalNotice
 } from '../frontend/src/lib/stock.js';
 
 const reply = (status, body) => async url => {
@@ -89,6 +89,42 @@ test('state messages', () => {
   assert.equal(stateMessage({ status: 503 }), 'Chart unavailable');
   assert.equal(stateMessage({}), 'Chart unavailable');
   assert.equal(stateMessage({ candles: [{}] }), null);
+});
+
+const access = status => async url => {
+  access.url = url;
+  return { ok: status < 300, status, json: async () => ({}) };
+};
+
+test('only the admin may open the charts, as the site API answers it', async () => {
+  assert.equal(await chartRefusal(access(200)), null);
+  assert.equal(access.url, '/api/market/access');
+  assert.equal(await chartRefusal(access(401)), 401);
+  assert.equal(await chartRefusal(access(403)), 403);
+});
+
+test('a failed access check is an error, not an answer', async () => {
+  for (const status of [429, 500, 503]) await assert.rejects(chartRefusal(access(status)));
+});
+
+test('a refused reader is told why, and only a signed-out one is offered Authentik sign in', () => {
+  assert.deepEqual(refusalNotice(401), {
+    message: 'Sign in as the site admin to see charts',
+    link: { href: '/outpost.goauthentik.io/start?rd=%2Fstock.html', label: 'Sign in' }
+  });
+  assert.deepEqual(refusalNotice(403), { message: 'Charts are available to the site admin only' });
+  for (const other of [null, undefined, 400, 429, 503]) assert.equal(refusalNotice(other), null);
+});
+
+test('the page checks who is reading before it downloads the chart library', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /refusalNotice\(await latestOpen\(chartRefusal\(\)\)\)[\s\S]*await loadVela\(\)/);
+});
+
+// A session can end while a chart is open.
+test('the page closes the charts when a candle request is refused', () => {
+  const page = readFileSync(new URL('../frontend/src/pages/stock.astro', import.meta.url), 'utf8');
+  assert.match(page, /function onStatus\([\s\S]*?refusalNotice\(status\)[\s\S]*?setTimeout\(\(\) => refuse\(/);
 });
 
 test('daily and weekly bars are stamped on their IST date at 00:00 UTC, as Vela reads them', () => {

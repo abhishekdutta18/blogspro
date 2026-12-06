@@ -11,6 +11,8 @@ import { handleAuth } from './routes/auth.js';
 import { handleData } from './routes/data.js';
 import { handleService } from './routes/service.js';
 import { handleMarket } from './routes/market.js';
+import { createAuthentikGate } from './authentik.js';
+import { isAdmin } from './permissions.js';
 import { createUpstoxClient } from './market/upstox.js';
 import { createMarketService } from './market/service.js';
 import { createHistoryService } from './market/history-service.js';
@@ -47,18 +49,36 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args), now
     : null;
   const history = upstox ? createHistoryService({ client: upstox, budget: createBudget({ now }), now }) : null;
 
+  /** The signed-in user behind a request's session cookie, or null. */
+  const sessionUser = req => {
+    const userId = sessions.userIdFor(readCookie(req.headers.cookie, SESSION_COOKIE));
+    return userId ? users.findById(userId) : null;
+  };
+
+  const authentik = config.authentik ? createAuthentikGate(config.authentik) : null;
+  /**
+   * Whether a request may see charts. With Authentik configured it alone decides and the app's own
+   * session is ignored; without it, the signed-in app user's role decides.
+   * @returns {'admin'|'forbidden'|'anonymous'}
+   */
+  const chartAccess = req => {
+    if (authentik) return authentik.check(req);
+    const user = sessionUser(req);
+    if (!user) return 'anonymous';
+    return isAdmin(user) ? 'admin' : 'forbidden';
+  };
+
   async function handle(req, res) {
     const url = new URL(req.url, config.siteOrigin);
     try {
       if (url.pathname === '/api/health') return sendJson(res, 200, { ok: true });
       // Bearer-token routes for the pipeline and workers: no cookies, so no CSRF origin check.
       if (await handleService({ req, res, url, config, documents, limits })) return;
-      // Public GET-only market data: no cookies or session involved.
-      if (await handleMarket({ req, res, url, market, history, limits })) return;
+      // GET-only market data, so no CSRF origin check. Only chart access reads the caller's identity.
+      if (await handleMarket({ req, res, url, market, history, limits, chartAccess: () => chartAccess(req) })) return;
       if (!isTrustedOrigin(req, config.allowedOrigins)) throw new HttpError(403, 'Cross-site request refused.');
 
-      const userId = sessions.userIdFor(readCookie(req.headers.cookie, SESSION_COOKIE));
-      const user = userId ? users.findById(userId) : null;
+      const user = sessionUser(req);
       const ctx = { req, res, url, config, user, users, sessions, documents, limits, fetchImpl };
 
       const handled = (await handleAuth(ctx)) || (await handleData(ctx));
