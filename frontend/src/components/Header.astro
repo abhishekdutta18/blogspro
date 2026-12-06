@@ -16,7 +16,7 @@ import { siteConfig } from '../data/siteConfig';
         <span class="mt-1.5 block text-xs text-ink-3 tracking-wide">{siteConfig.tagline}</span>
       </a>
       <div class="shrink-0 flex items-center gap-5 text-sm">
-        <a href="/login.html" class="text-ink-2 hover:text-ink underline-offset-4 hover:underline">Sign in</a>
+        <a href="/login.html" id="headerAccount" class="text-ink-2 hover:text-ink underline-offset-4 hover:underline">Sign in</a>
         <a href="/#newsletter" class="font-medium text-accent underline-offset-4 hover:underline">Subscribe</a>
       </div>
     </div>
@@ -28,7 +28,27 @@ import { siteConfig } from '../data/siteConfig';
             <a href={item.href} class="hover:text-ink hover:underline underline-offset-4">{item.label}</a>
           </li>
         ))}
+        <li id="headerCharts" hidden>
+          <a href="/stock.html" class="hover:text-ink hover:underline underline-offset-4">Charts</a>
+        </li>
       </ul>
     </nav>
   </div>
 </header>
+
+<script>
+  // Cosmetic only: the chart routes check the session themselves.
+  fetch('/auth/me')
+    .then(response => (response.ok ? response.json() : null))
+    .then(me => {
+      if (!me?.authenticated) return;
+      const account = document.getElementById('headerAccount');
+      if (account) {
+        account.textContent = 'Account';
+        account.setAttribute('href', '/account.html');
+      }
+      if (me.user?.role === 'admin') document.getElementById('headerCharts')?.removeAttribute('hidden');
+    })
+    // Without an answer the header keeps its signed-out links.
+    .catch(error => console.warn('[header] session check failed', error));
+</script>

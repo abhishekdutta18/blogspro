@@ -30,8 +30,8 @@ function serviceToken(env) {
 const DEFAULT_AUTHENTIK_ADMIN_GROUP = 'authentik Admins';
 
 /**
- * Authentik decides who the admin is when a proxy secret is set; null leaves that to the app's own
- * session. A set but short secret is refused outright rather than quietly switching Authentik off.
+ * Authentik sign-in is on when a proxy secret is set; null switches it off. A set but short secret
+ * is refused outright rather than quietly switching it off.
  */
 function authentikConfig(env) {
   const secret = (env.AUTHENTIK_PROXY_SECRET || '').trim();
@@ -64,7 +64,7 @@ export function loadConfig(env = process.env) {
     oauthBridge,
     // Bearer token for /api/service/* (pipeline and Cloudflare workers); null = off.
     serviceToken: serviceToken(env),
-    // Authentik forward-auth: who may see charts. null = the app's own admin session decides.
+    // Authentik forward-auth sign-in for the admin group; null = off.
     authentik: authentikConfig(env),
     // Upstox Analytics Token (read-only, valid one year); null = market routes off.
     market: Object.freeze({

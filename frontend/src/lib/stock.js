@@ -153,8 +153,8 @@ export async function chartRefusal(fetchImpl = browserFetch) {
 const REFUSALS = Object.freeze({
   401: Object.freeze({
     message: 'Sign in as the site admin to see charts',
-    // Authentik is the sign-in; its outpost sends the reader back to the chart page afterwards.
-    link: Object.freeze({ href: '/outpost.goauthentik.io/start?rd=%2Fstock.html', label: 'Sign in' }),
+    // Authentik signs the admin in and returns to the chart page.
+    link: Object.freeze({ href: '/auth/login/authentik', label: 'Sign in' }),
   }),
   // No link: someone Authentik already signed in would only come back to this same notice.
   403: Object.freeze({ message: 'Charts are available to the site admin only' }),

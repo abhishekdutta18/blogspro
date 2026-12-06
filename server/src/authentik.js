@@ -18,7 +18,8 @@ const sameSecret = (given, expected) => timingSafeEqual(digest(given), digest(ex
 
 /**
  * @param {{proxySecret: string, adminGroup: string}} settings
- * @returns {{check(req: import('node:http').IncomingMessage): 'admin'|'forbidden'|'anonymous'}}
+ * @returns {{check(req: import('node:http').IncomingMessage): 'admin'|'forbidden'|'anonymous',
+ *   identity(req: import('node:http').IncomingMessage): {email: string, name: string}}}
  */
 export function createAuthentikGate({ proxySecret, adminGroup }) {
   return Object.freeze({
@@ -28,6 +29,13 @@ export function createAuthentikGate({ proxySecret, adminGroup }) {
       if (typeof given !== 'string' || !sameSecret(given, proxySecret)) return 'anonymous';
       const groups = String(req.headers[GROUPS_HEADER] ?? '').split(GROUP_SEPARATOR);
       return groups.includes(adminGroup) ? 'admin' : 'forbidden';
+    },
+    /** Who Authentik says this is. Only meaningful after check() answered 'admin'. */
+    identity(req) {
+      return {
+        email: String(req.headers['x-authentik-email'] ?? '').trim().toLowerCase(),
+        name: String(req.headers['x-authentik-name'] ?? '').trim()
+      };
     }
   });
 }

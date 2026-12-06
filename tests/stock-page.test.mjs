@@ -110,7 +110,7 @@ test('a failed access check is an error, not an answer', async () => {
 test('a refused reader is told why, and only a signed-out one is offered Authentik sign in', () => {
   assert.deepEqual(refusalNotice(401), {
     message: 'Sign in as the site admin to see charts',
-    link: { href: '/outpost.goauthentik.io/start?rd=%2Fstock.html', label: 'Sign in' }
+    link: { href: '/auth/login/authentik', label: 'Sign in' }
   });
   assert.deepEqual(refusalNotice(403), { message: 'Charts are available to the site admin only' });
   for (const other of [null, undefined, 400, 429, 503]) assert.equal(refusalNotice(other), null);

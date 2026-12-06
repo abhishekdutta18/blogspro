@@ -1,7 +1,6 @@
 /**
  * routes/market.js — read-only market data. Quotes, status and search are public; the candles
- * behind the charts are for the admin only: Authentik decides when it is configured, otherwise
- * the signed-in app user's role.
+ * behind the charts are for a signed-in admin only.
  *
  *   GET /api/market/quotes?symbols=A,B   up to 100 allowlisted symbols (default: the UI set)
  *   GET /api/market/status               NSE, BSE and MCX

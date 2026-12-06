@@ -56,13 +56,8 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args), now
   };
 
   const authentik = config.authentik ? createAuthentikGate(config.authentik) : null;
-  /**
-   * Whether a request may see charts. With Authentik configured it alone decides and the app's own
-   * session is ignored; without it, the signed-in app user's role decides.
-   * @returns {'admin'|'forbidden'|'anonymous'}
-   */
+  /** @returns {'admin'|'forbidden'|'anonymous'} what the signed-in user may do with charts */
   const chartAccess = req => {
-    if (authentik) return authentik.check(req);
     const user = sessionUser(req);
     if (!user) return 'anonymous';
     return isAdmin(user) ? 'admin' : 'forbidden';
@@ -79,7 +74,7 @@ export function createApp(config, { fetchImpl = (...args) => fetch(...args), now
       if (!isTrustedOrigin(req, config.allowedOrigins)) throw new HttpError(403, 'Cross-site request refused.');
 
       const user = sessionUser(req);
-      const ctx = { req, res, url, config, user, users, sessions, documents, limits, fetchImpl };
+      const ctx = { req, res, url, config, user, users, sessions, documents, limits, fetchImpl, authentik };
 
       const handled = (await handleAuth(ctx)) || (await handleData(ctx));
       if (!handled) throw new HttpError(404, 'Not found');
