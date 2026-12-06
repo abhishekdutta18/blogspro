@@ -10,6 +10,7 @@
 import { cleanList, cleanText, extractJson } from './json-reply.js';
 import { boardToText, callSection, headlinesToText, sectionPrompt, SECTOR_CALLS } from './edition-writer.js';
 import { eventWhen, upcomingEvents } from './event-calendar.js';
+import { withLatestClose } from './market-data.js';
 
 /** Histories the desk needs for its levels panel. */
 export const DESK_HISTORY_INSTRUMENTS = Object.freeze([
@@ -29,21 +30,7 @@ const IST_CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', w
 const NSE_OPEN_MINUTE = 9 * 60 + 15;
 const NSE_CLOSE_MINUTE = 15 * 60 + 30;
 /** Stock openings models put before the condition ("The thesis invalidates if …"); the page supplies its own label. */
-// A quote this much newer than the last daily candle belongs to a later session (a session lasts under 7 hours).
-const NEW_SESSION_MS = 18 * 3_600_000;
 const INVALIDATION_LEAD = /^(?:(?:the|this|our)\s+(?:[a-z-]+\s+){0,2}?(?:thesis|idea|trade|call|view|position|setup|hedge|bet)\s+)?(?:(?:is|would\s+be|will\s+be)\s+)?(?:(?:invalidated|invalidates|wrong|fails)\s+)?(?:if|when)\s+/i;
-
-/**
- * History points ending on the live quote. Yahoo's one-month series can stop a session before the quote (the
- * 2 Dec report's levels said 26,150.55 while the tile said 25,893.25), so a quote from a later session is
- * appended and one from the same session replaces that session's close. An older quote changes nothing.
- */
-export function withLatestClose(points, quote) {
-  const last = points[points.length - 1];
-  if (!last || !quote?.ok || !Number.isFinite(quote.price) || !Number.isFinite(quote.asOf) || quote.asOf <= last.t) return points;
-  const latest = { t: quote.asOf, close: quote.price };
-  return quote.asOf - last.t >= NEW_SESSION_MS ? [...points, latest] : [...points.slice(0, -1), latest];
-}
 
 /**
  * One row per history with enough data: last close, one-month high and low, the average of the last

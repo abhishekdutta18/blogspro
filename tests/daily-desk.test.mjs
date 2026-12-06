@@ -205,7 +205,8 @@ test('the daily report is one brief call after the board, rendered with the dash
     throw new Error(`unexpected prompt: ${prompt.slice(0, 80)}`);
   };
   const result = await generateMarketEdition({ askAI, env: {}, editionId: 'daily', now: new Date(Date.UTC(2026, 11, 1, 0, 0)), fetchImpl });
-  assert.deepEqual(calls, ['research', 'research', 'research', 'generate']);
+  // Three board calls, then the one brief call; this fixture's 3-word thesis is far under its floor, so it is re-asked once.
+  assert.deepEqual(calls, ['research', 'research', 'research', 'generate', 'generate']);
   assert.equal(result.title, 'Nifty set for a firm open');
   assert.equal(result.excerpt, DESK.call);
   assert.ok(result.wordCount > 0 && result.wordCount < 200);
@@ -312,6 +313,26 @@ test('deskPrompt keeps figures in the tiles: the recap explains, sector reasons 
 
 test('the dashboard hides the page lede, which would repeat the call', () => {
   assert.match(DESK_STYLES, /\.lede\{display:none\}/);
+});
+
+test('NSE internals: breadth drawn as a proportional bar, every other internal as a chip', () => {
+  const internals = {
+    session: '2026-12-01', previousSession: '2026-11-30',
+    breadth: { advances: 1712, declines: 1041, unchanged: 38 },
+    delivery: { pct: 41.96, previousPct: 58 },
+    futures: { FII: { long: 1, short: 2, net: -85117, change: 1502 } },
+    pcr: { expiry: '2026-12-01', near: 0.772, all: 0.881 },
+  };
+  const html = renderDeskBody({ markets: MARKETS, headlines: [], board: BOARD, histories: [], desk: DESK, internals });
+  assert.deepEqual(sectionOrder(html).slice(0, 2), ['Markets overnight', 'NSE internals']);
+  assert.match(html, /aria-label="1712 advances, 1041 declines, 38 unchanged"/);
+  assert.match(html, /<span class="adv" style="width:61\.3%"><\/span>/);
+  assert.match(html, /A\/D 1\.64/);
+  assert.match(html, /Delivery, share of traded value/);
+  assert.match(html, /FII index futures, net contracts/);
+  assert.match(html, /Nifty put-call ratio/);
+  assert.ok(!/class="chip-label">Advances/.test(html), 'breadth is the bar, not a chip too');
+  assert.ok(!sectionOrder(renderDeskBody({ markets: MARKETS, headlines: [], board: BOARD, desk: DESK })).includes('NSE internals'));
 });
 
 // IST is UTC+05:30: 08:30 IST = 03:00 UTC, 12:00 IST = 06:30 UTC. 2 Dec 2026 is a Wednesday; 5 Dec a Saturday.

@@ -6,8 +6,9 @@
  * Colour is never the only cue: moves carry a sign and an arrow, sector calls carry a word.
  */
 
-import { PERIODS } from './market-data.js';
+import { PERIODS, quotesBySymbol } from './market-data.js';
 import { boardDetails, escapeHtml, section } from './edition-template.js';
+import { internalsRows, internalsSessionLabel } from './nse-internals.js';
 import { DESK_MOMENTS, keyLevels } from './daily-desk.js';
 
 const NUM = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,9 +34,6 @@ const dir = (v) => (v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat');
 const arrow = (v) => (v > 0 ? '▲' : v < 0 ? '▼' : '■');
 const clampPct = (v) => Math.min(100, Math.max(0, v));
 
-function quotesBySymbol(markets) {
-  return new Map((markets || []).flatMap((g) => g.quotes).filter((q) => q.ok).map((q) => [q.symbol, q]));
-}
 
 function tint(pct) {
   return Math.round(MIN_TINT + Math.min(Math.abs(pct) / FULL_TINT_PCT, 1) * (MAX_TINT - MIN_TINT));
@@ -80,6 +78,31 @@ function marketsSection(markets, desk, period, moment) {
   if (!tiles && !recap) return '';
   const grid = tiles ? `<div class="tiles" aria-label="Market moves, ${escapeHtml(period.caption)}">${tiles}</div><p class="fine">Moves: ${escapeHtml(period.caption)}.${moment.note}</p>` : '';
   return section(moment.heading, `${recap}${grid}`);
+}
+
+// ── NSE internals: breadth bar and stat chips ────────────────────────────────────────────
+
+function breadthBar(breadth) {
+  const total = breadth.advances + breadth.declines + breadth.unchanged;
+  if (!(total > 0)) return '';
+  const share = (n) => ((n / total) * 100).toFixed(1);
+  const ratio = breadth.declines > 0 ? ` · A/D ${(breadth.advances / breadth.declines).toFixed(2)}` : '';
+  const label = `${breadth.advances} advances, ${breadth.declines} declines, ${breadth.unchanged} unchanged`;
+  return `<div class="breadth"><div class="breadth-bar" role="img" aria-label="${label}">` +
+    `<span class="adv" style="width:${share(breadth.advances)}%"></span><span class="unch" style="width:${share(breadth.unchanged)}%"></span>` +
+    `<span class="dec" style="width:${share(breadth.declines)}%"></span></div>` +
+    `<div class="breadth-key"><span class="pos">▲ ${breadth.advances} advances</span><span>${breadth.unchanged} unchanged${ratio}</span>` +
+    `<span class="neg">▼ ${breadth.declines} declines</span></div></div>`;
+}
+
+function internalsSection(internals) {
+  if (!internals) return '';
+  const bar = internals.breadth ? breadthBar(internals.breadth) : '';
+  // Breadth is drawn as the bar; every other internal is a chip with the shared label and value text.
+  const chips = internalsRows(internals).filter(([label]) => !/advance|decline|breadth/i.test(label))
+    .map(([label, value]) => `<div class="chip"><span class="chip-label">${escapeHtml(label)}</span><span class="chip-value">${escapeHtml(value)}</span></div>`).join('');
+  if (!bar && !chips) return '';
+  return section('NSE internals', `${bar}${chips ? `<div class="chips">${chips}</div>` : ''}<p class="fine">Figures for the ${escapeHtml(internalsSessionLabel(internals))}.</p>`);
 }
 
 // ── Key levels: one-month range bars with a sparkline ────────────────────────────────────
@@ -163,11 +186,12 @@ function headlinesSection(desk, headlines) {
 }
 
 /** The daily report body (everything below the header); also stored as the report's content. */
-export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session, moment = DESK_MOMENTS.preopen }) {
+export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session, internals = null, moment = DESK_MOMENTS.preopen }) {
   return [
     desk ? '' : '<p class="note">Commentary is unavailable for this report; prices and headlines are live.</p>',
     callHero(desk, board),
     marketsSection(markets, desk, period, moment),
+    internalsSection(internals),
     levelsSection(histories, markets),
     sectorSection(markets, desk),
     ideasSection(desk),
@@ -214,5 +238,9 @@ main{max-width:58rem}.lede{display:none}h2{font-size:1.15rem;margin:2rem 0 .85re
 .timeline li::before{content:"";position:absolute;left:-.45rem;top:.85rem;width:.75rem;height:.75rem;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
 .timeline p{margin:.15rem 0 0;font-size:.9rem;color:var(--ink-2)}.when{font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);font-size:.9rem;padding-top:.05rem}.when.soft{color:var(--ink-3);font-weight:600}
 .heads{padding-left:1.2rem;margin:0}.heads li{margin:0 0 .8rem}.heads p{margin:.15rem 0 0;font-size:.92rem;color:var(--ink-2)}.head-title{font-weight:600}
+.breadth-bar{display:flex;height:.9rem;border-radius:999px;overflow:hidden;background:var(--grid)}.breadth-bar .adv{background:var(--pos)}.breadth-bar .dec{background:var(--neg)}.breadth-bar .unch{background:var(--ink-3)}
+.breadth-key{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.35rem;font-size:.82rem;color:var(--ink-3);font-variant-numeric:tabular-nums}.breadth-key .pos{color:var(--pos)}.breadth-key .neg{color:var(--neg)}
+.chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(12rem,1fr));gap:.5rem;margin-top:.85rem}.chip{display:flex;flex-direction:column;padding:.5rem .7rem;border:1px solid var(--rule);border-radius:8px}
+.chip-label{font-size:.75rem;color:var(--ink-3)}.chip-value{font-size:.92rem;font-variant-numeric:tabular-nums}
 @media (max-width:30rem){.hero-call{font-size:1.12rem}.timeline li{grid-template-columns:1fr;gap:.1rem}.lvl-last{margin-left:0;width:100%}.avg-key{display:none}}
 @media print{main{max-width:none}.hero,.tile,.idea,.timeline li,.lvl{break-inside:avoid}.tiles{grid-template-columns:repeat(4,1fr)}.ideas{grid-template-columns:1fr 1fr}}`;
