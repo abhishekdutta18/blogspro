@@ -12,6 +12,8 @@ import { formatIsoDate } from '../lib/format';
 // The chart opens on this instrument; readers pick another from the table.
 const DEFAULT_SYMBOL = 'NSE:NIFTY';
 const DEFAULT_ASSET = marketAssets.find((asset) => asset.symbol === DEFAULT_SYMBOL);
+// Built rows carry the snapshot date; in the browser each row gets its own last-trade time.
+const SNAPSHOT_TIME = formatIsoDate(marketsAsOf).replace(/ \d{4}$/, '');
 
 const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
   { id: 'all', label: 'All' },
@@ -63,6 +65,7 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
           <th scope="col" class="py-2 pr-4 font-medium text-right">Last</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Change</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Today</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell" title="Time of each instrument's last trade, IST">As of</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell">Day range</th>
           <th scope="col" class="py-2 font-medium text-right hidden md:table-cell">Open</th>
         </tr>
@@ -79,6 +82,7 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
             <td class="py-2.5 pr-4 text-right font-mono num" data-field="price">{asset.price}</td>
             <td class={`py-2.5 pr-4 text-right font-mono num ${asset.isPositive ? 'text-up' : 'text-down'}`} data-field="change">{asset.change}</td>
             <td class="py-1 pr-4 text-right"><svg class="ml-auto block h-6 w-20" aria-hidden="true" data-spark></svg></td>
+            <td class="py-2.5 pr-4 text-right num text-xs text-ink-3 whitespace-nowrap hidden sm:table-cell" data-field="asof">{SNAPSHOT_TIME}</td>
             <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden sm:table-cell" data-field="range">{asset.low} – {asset.high}</td>
             <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{asset.open}</td>
           </tr>
@@ -129,7 +133,8 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
       field('last').textContent = selected.querySelector('[data-field="price"]').textContent;
       const change = selected.querySelector('[data-field="change"]');
       field('change').textContent = change.textContent;
-      field('change').className = `font-mono num text-sm ${change.classList.contains('text-down') ? 'text-down' : 'text-up'}`;
+      const tone = ['text-up', 'text-down'].find((c) => change.classList.contains(c)) ?? '';
+      field('change').className = `font-mono num text-sm ${tone}`;
       if (latest) chart.show(item, selected.dataset.marketName);
     }
 

@@ -53,17 +53,26 @@ function formatValue(style, value) {
   return style === 'yield' ? `${text}%` : text;
 }
 
-const signed = (n, text) => `${n >= 0 ? '+' : '-'}${text}`;
-
-// Yields move in basis points; everything else in percent of the previous close.
-function formatChange(style, quote) {
+// The move as displayed: basis points for yields, percent of the previous close (2 dp) for everything else.
+// Rounding first means a move that shows as zero is also coloured and signed as zero.
+function displayedMove(style, quote) {
   if (style === 'yield') {
-    if (!Number.isFinite(quote.change)) return '—';
-    const bp = Math.round(quote.change * BASIS_POINTS_PER_PERCENT);
-    return signed(bp, `${Math.abs(bp)} bp`);
+    return Number.isFinite(quote.change) ? { value: Math.round(quote.change * BASIS_POINTS_PER_PERCENT), unit: 'bp' } : null;
   }
-  if (!Number.isFinite(quote.changePct)) return '—';
-  return signed(quote.changePct, `${Math.abs(quote.changePct).toFixed(2)}%`);
+  return Number.isFinite(quote.changePct) ? { value: Math.round(quote.changePct * 100) / 100, unit: '%' } : null;
+}
+
+/** 'up', 'down' or 'flat' (no move, or none known) for the displayed change. */
+function direction(move) {
+  if (!move || move.value === 0) return 'flat';
+  return move.value > 0 ? 'up' : 'down';
+}
+
+function formatChange(move) {
+  if (!move) return '—';
+  const sign = move.value > 0 ? '+' : move.value < 0 ? '-' : '';
+  const size = Math.abs(move.value);
+  return move.unit === 'bp' ? `${sign}${size} bp` : `${sign}${size.toFixed(2)}%`;
 }
 
 // How the browser formats chart axis and tooltip values for each style (it has no Intl presets of its own).
@@ -93,11 +102,14 @@ export function chartPoints(points = []) {
 export function formatHomeItem(instrument, quote, now = Date.now()) {
   const { style } = instrument;
   const hasRange = Number.isFinite(quote.dayLow) && Number.isFinite(quote.dayHigh);
+  const move = displayedMove(style, quote);
   return {
     symbol: instrument.symbol,
     price: formatValue(style, quote.price),
-    change: formatChange(style, quote),
-    isPositive: !(Number(quote.change) < 0),
+    change: formatChange(move),
+    direction: direction(move),
+    // Kept for pages built before `direction` existed: they colour anything not negative as up.
+    isPositive: direction(move) !== 'down',
     range: hasRange ? `${formatValue(style, quote.dayLow)} – ${formatValue(style, quote.dayHigh)}` : null,
     open: formatValue(style, quote.open),
     asOf: Number.isFinite(quote.asOf) ? quote.asOf : null,
@@ -107,6 +119,49 @@ export function formatHomeItem(instrument, quote, now = Date.now()) {
     fmt: CHART_FORMATS[style],
     points: chartPoints(quote.points),
   };
+}
+
+/** Query for the daily bars used when an instrument's intraday window has no bars yet (between sessions). */
+export const DAILY_BARS = 'interval=1d&range=5d';
+
+const finite = Number.isFinite;
+
+function barRange(bars) {
+  return { open: bars[0].open, low: Math.min(...bars.map((b) => b.low)), high: Math.max(...bars.map((b) => b.high)) };
+}
+
+// A day range must contain the price it is shown next to.
+function rangeWith(range, price) {
+  return { dayLow: Math.min(range.low, price), dayHigh: Math.max(range.high, price) };
+}
+
+/**
+ * The quote with its open, day range and change all taken from one session, so they agree with each other
+ * and with the chart. `quote` is an intraday quote fetched with bars; `daily` is the same instrument's
+ * DAILY_BARS quote, only needed when the intraday window has no bars.
+ * - Intraday bars present: open from the first bar; the range is Yahoo's day high/low when it covers every
+ *   bar (the exchange's official figures), else the bars' own extremes (Yahoo's can belong to another day).
+ * - No intraday bars (a closed futures market at the weekend, whose 1-day window is the session that has
+ *   not opened, so Yahoo's previous close equals the price): the last daily bar is the session and the
+ *   bar before it gives the previous close.
+ * - Neither: change, open and range are unknown (null) rather than a made-up 0%.
+ * The bars themselves are dropped; the file carries `points` only.
+ */
+export function sessionQuote(quote, daily = null) {
+  const { bars = [], ...rest } = quote;
+  if (bars.length > 0) {
+    const own = barRange(bars);
+    const official = finite(quote.dayLow) && finite(quote.dayHigh) && quote.dayLow <= own.low && quote.dayHigh >= own.high;
+    return { ...rest, open: own.open, ...rangeWith(official ? { low: quote.dayLow, high: quote.dayHigh } : own, quote.price) };
+  }
+  const days = daily?.ok && Array.isArray(daily.bars) ? daily.bars : [];
+  if (days.length >= 2) {
+    const last = days.at(-1);
+    const prevClose = days.at(-2).close;
+    const change = quote.price - prevClose;
+    return { ...rest, prevClose, change, changePct: (change / prevClose) * 100, open: last.open, ...rangeWith(last, quote.price) };
+  }
+  return { ...rest, change: null, changePct: null, open: null, dayLow: null, dayHigh: null };
 }
 
 /**

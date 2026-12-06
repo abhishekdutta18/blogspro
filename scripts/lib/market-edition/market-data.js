@@ -124,7 +124,8 @@ export const PERIODS = Object.freeze({
 export const INTRADAY = 'interval=5m&range=1d'; // same quote fields as DAILY, plus today's 5-minute bars
 
 // `points` are the response's bars ([{ t, close }]): one for DAILY, the session so far for INTRADAY.
-async function fetchQuote(instrument, fetchImpl, query = DAILY) {
+// `withBars` also attaches the full OHLC bars (parseBars) for callers that work out a session's figures.
+async function fetchQuote(instrument, fetchImpl, query = DAILY, withBars = false) {
   const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?${query}`;
   try {
     const res = await fetchImpl(url, {
@@ -135,7 +136,8 @@ async function fetchQuote(instrument, fetchImpl, query = DAILY) {
     const json = await res.json();
     const quote = parseChart(json);
     if (!quote) throw new Error('no price in response');
-    return { ...instrument, ...quote, points: parseHistory(json), ok: true };
+    const bars = withBars ? { bars: parseBars(json) } : {};
+    return { ...instrument, ...quote, points: parseHistory(json), ...bars, ok: true };
   } catch (error) {
     console.warn(`⚠️ [Edition] Quote unavailable for ${instrument.symbol}: ${error.message}`);
     return { ...instrument, ok: false };
@@ -143,8 +145,8 @@ async function fetchQuote(instrument, fetchImpl, query = DAILY) {
 }
 
 /** Quotes for any instrument list ([{ symbol, ... }]), in order; failed ones carry ok:false. */
-export function fetchQuotes(instruments, { fetchImpl = fetch, query = DAILY } = {}) {
-  return Promise.all(instruments.map((i) => fetchQuote(i, fetchImpl, query)));
+export function fetchQuotes(instruments, { fetchImpl = fetch, query = DAILY, withBars = false } = {}) {
+  return Promise.all(instruments.map((i) => fetchQuote(i, fetchImpl, query, withBars)));
 }
 
 // One-month daily closes drawn as line charts (one chart each: different scales never share an axis).
@@ -161,6 +163,24 @@ export function parseHistory(json) {
   return stamps
     .map((t, i) => ({ t: t * 1000, close: Number(closes[i]) }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
+}
+
+/**
+ * Every bar of a chart response as [{ t (ms), open, high, low, close }], skipping bars without a close.
+ * A bar missing its open, high or low takes its close, so a bar always has all four.
+ * @param {unknown} json
+ * @returns {Array<{ t: number, open: number, high: number, low: number, close: number }>}
+ */
+export function parseBars(json) {
+  const result = json?.chart?.result?.[0];
+  const stamps = Array.isArray(result?.timestamp) ? result.timestamp : [];
+  const q = result?.indicators?.quote?.[0] || {};
+  const at = (series, i) => positiveOrNull(Array.isArray(series) ? series[i] : null);
+  return stamps.flatMap((t, i) => {
+    const close = at(q.close, i);
+    if (!Number.isFinite(t) || close === null) return [];
+    return [{ t: t * 1000, open: at(q.open, i) ?? close, high: at(q.high, i) ?? close, low: at(q.low, i) ?? close, close }];
+  });
 }
 
 /** One-month history per instrument (HISTORY_INSTRUMENTS by default); a failed fetch yields an empty series. */
