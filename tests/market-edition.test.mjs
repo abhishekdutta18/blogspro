@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEdition } from '../scripts/lib/market-edition/editions.js';
-import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText } from '../scripts/lib/market-edition/market-data.js';
+import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
 import { parseRss, selectHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { buildConsensus, parsePersonaReply } from '../scripts/lib/market-edition/view-board.js';
 import { newsPrompt, overviewPrompt, parseNews, parseOverview, parseView, viewPrompt } from '../scripts/lib/market-edition/edition-writer.js';
@@ -424,9 +424,38 @@ test('renderEditionBody escapes model and feed text', () => {
   assert.match(dated, /as of Sat 21 Nov, 02:30 IST/);
 });
 
-function fakeFetch({ failAll = false } = {}) {
+// 2 Dec 2026 08:00 IST edition: Yahoo's one-month Nifty series stopped at the 30 Nov candle (26,150.55) while the
+// quote table beside the chart showed the 1 Dec close (25,893.25), so the chart ran a session behind its own page.
+test('renderEditionBody line charts end on the live quote when the one-month series stops a session early', () => {
+  const candle = (day, close) => ({ t: Date.UTC(2026, 10, day, 3, 45), close });
+  const nifty = { symbol: '^NSEI', name: 'Nifty 50', points: [candle(3, 23440.8), candle(27, 25607.2), candle(30, 26150.55)] };
+  const quote = { symbol: '^NSEI', name: 'Nifty 50', ok: true, price: 25893.25, change: -257.3, changePct: -0.98, asOf: Date.UTC(2026, 11, 1, 10, 0) };
+  const html = renderEditionBody({ markets: [{ id: 'india', title: 'India', quotes: [quote] }], headlines: [], text: null, board: null, histories: [nifty] });
+  assert.match(html, /aria-label="Nifty 50, one month: 23,440\.8 to 25,893\.25 \(\+10\.46%\)"/);
+  assert.match(html, /<title>1 Dec: 25,893\.25<\/title><\/circle><\/svg>/);
+  assert.match(html, /<title>30 Nov: 26,150\.55<\/title>/, 'the 30 Nov close stays on the line');
+});
+
+test('withLatestClose appends a later session, replaces the same session and ignores an older or failed quote', () => {
+  const HOUR = 3_600_000;
+  const points = [{ t: 0, close: 100 }, { t: 24 * HOUR, close: 102 }];
+  const quote = (asOf, price = 105) => ({ ok: true, price, asOf });
+  assert.deepEqual(withLatestClose(points, quote(48 * HOUR)), [...points, { t: 48 * HOUR, close: 105 }]);
+  assert.deepEqual(withLatestClose(points, quote(30 * HOUR)), [points[0], { t: 30 * HOUR, close: 105 }]);
+  assert.equal(withLatestClose(points, quote(12 * HOUR)), points);
+  assert.equal(withLatestClose(points, { ok: false, price: 105, asOf: 48 * HOUR }), points);
+  assert.equal(withLatestClose(points, undefined), points);
+  assert.deepEqual(withLatestClose([], quote(48 * HOUR)), []);
+  assert.equal(withLatestClose(undefined, quote(48 * HOUR)), undefined, 'a missing series is left for the chart to skip');
+});
+
+function fakeFetch({ failAll = false, nseFiles = {} } = {}) {
   return async (url) => {
     if (failAll) return { ok: false, status: 503 };
+    if (url.includes('nsearchives.nseindia.com')) {
+      const body = Object.entries(nseFiles).find(([name]) => url.endsWith(name))?.[1];
+      return body === undefined ? { ok: false, status: 404 } : { ok: true, status: 200, text: async () => body };
+    }
     if (url.includes('finance.yahoo.com')) {
       const result = { meta: { regularMarketPrice: 101, chartPreviousClose: 100, currency: 'INR' }, timestamp: [1, 2], indicators: { quote: [{ close: [100, 101] }] } };
       return { ok: true, json: async () => ({ chart: { result: [result] } }) };
@@ -468,6 +497,33 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);
+});
+
+test('NSE internals reach the writer as MARKET DATA and the page as a table, labelled with their session', async () => {
+  const cm = [
+    'SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER',
+    'AAA, EQ, 20-Nov-2026, 100.00, 100, 105, 99, 104, 104.00, 100.00, 1000, 1.00, 10, 600, 60.00',
+    'BBB, EQ, 20-Nov-2026, 50.00, 50, 51, 48, 49, 49.00, 50.00, 1000, 0.50, 10, 400, 40.00',
+  ].join('\n');
+  const prompts = [];
+  const askAI = async (prompt, { role }) => {
+    prompts.push(prompt);
+    return role === 'research' ? '{"stance":"neutral","conviction":2,"points":["flat"]}' : fakeWriter(prompt);
+  };
+  // 23 Nov 2026 is a Monday: at 16:01 IST its files are not out, so the edition uses Friday 20 Nov.
+  const result = await generateMarketEdition({
+    askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch({ nseFiles: { 'sec_bhavdata_full_20112026.csv': cm } }),
+  });
+  assert.ok(prompts.every((p) => p.includes('NSE market internals (end of day, session Fri 20 Nov 2026)')));
+  assert.ok(prompts.some((p) => p.includes('Advances 1, declines 1, unchanged 0')));
+  assert.equal(result.snapshot.internals.session, '2026-11-20');
+  const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
+  assert.match(page, /<caption>NSE internals <span class="asof">session Fri 20 Nov 2026<\/span><\/caption>/);
+  assert.match(page, /<th scope="row">Advances \/ declines<\/th><td>1 \/ 1 \(ratio 1\.00\)<\/td>/);
+
+  const without = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
+  assert.equal(without.snapshot.internals, null);
+  assert.doesNotMatch(without.renderPage('https://blogspro.in/x.html'), /NSE internals/);
 });
 
 test('generateMarketEdition keeps the overview when the news and view sections fail', async () => {

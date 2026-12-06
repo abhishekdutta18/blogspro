@@ -41,6 +41,8 @@ export const REPORTS = Object.freeze([
     id: 'daily',
     label: 'Daily strategy',
     period: PERIODS.session,
+    // Pre-open desk note: the call, levels, positioning, trade ideas and calendar first (daily-desk-template.js).
+    layout: 'desk',
     focus:
       'Daily strategy note, written before the Indian open. Recap the last full Indian session (Nifty 50, Sensex, Bank Nifty, ' +
       'sector breadth, India VIX) and the last US and European closes, then the rupee, yields, oil and gold. ' +

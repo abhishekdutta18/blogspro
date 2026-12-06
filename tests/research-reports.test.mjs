@@ -113,7 +113,7 @@ test('a refused budget fails the report with EDITION_NO_COMMENTARY instead of pu
   const askAI = async () => { calls += 1; throw new BudgetExceededError('day cap reached'); };
   const error = await generateMarketEdition({ askAI, env: {}, now: NOW, editionId: 'daily', fetchImpl: fakeFetch() }).catch((e) => e);
   assert.equal(error.name, 'EditionIncompleteError');
-  assert.match(error.message, /^EDITION_NO_COMMENTARY: Daily strategy overview failed/);
+  assert.match(error.message, /^EDITION_NO_COMMENTARY: Daily strategy brief failed/);
   assert.match(error.message, /TOKEN_BUDGET_EXCEEDED: day cap reached/);
   assert.equal(error.snapshot.edition, 'daily');
   assert.ok(calls <= 5, 'board calls plus one overview attempt; refusals do not retry');

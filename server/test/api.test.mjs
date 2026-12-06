@@ -176,6 +176,23 @@ test('newsletter signups are stored once, with no sign-in', async () => {
   assert.equal((await client().call('POST', '/api/subscribe', { email: 'not-an-email' })).status, 400);
 });
 
+test('subscribe refuses quoting characters but keeps apostrophes, and cleans the source', async () => {
+  for (const email of ['a"b@example.com', 'a\\b@example.com', 'a`b@example.com']) {
+    assert.equal((await client().call('POST', '/api/subscribe', { email })).status, 400, email);
+  }
+  const long = `${'l'.repeat(230)}@example.com`;
+  assert.equal((await client().call('POST', '/api/subscribe', { email: "o'brien@example.com", source: `a"b'c<d>e\`f\\g` })).status, 200);
+  assert.equal((await client().call('POST', '/api/subscribe', { email: long, source: '"<>' })).status, 200);
+
+  const admin = client();
+  await googleSignIn(admin, ADMIN);
+  const path = email => `/api/data/subscribers/${encodeURIComponent(email)}`;
+  assert.equal((await admin.call('GET', path("o'brien@example.com"))).body.source, 'abcdefg');
+  assert.equal((await admin.call('GET', path(long))).body.source, 'website');
+  assert.equal((await admin.call('DELETE', path("o'brien@example.com"))).status, 200);
+  assert.equal((await admin.call('DELETE', path(long))).status, 200);
+});
+
 test('pipeline actions answer 501 instead of pretending to work', async () => {
   const admin = client();
   await googleSignIn(admin, ADMIN);
