@@ -51,11 +51,13 @@ export function playwrightChromiums(home = os.homedir()) {
   return dirs.sort((a, b) => revision(b) - revision(a)).flatMap((d) => PLAYWRIGHT_BINARIES.map((bin) => path.join(root, d, bin)));
 }
 
-async function launchPuppeteer(executablePath) {
+async function launchPuppeteer(executablePath, timeoutMs = RENDER_TIMEOUT_MS) {
   const { default: puppeteer } = await import('puppeteer');
   // --no-sandbox: Ubuntu's AppArmor blocks Chrome's user-namespace sandbox for non-snap installs. The page is our
   // own escaped HTML with JavaScript disabled and the network blocked, so the sandbox guards very little here.
-  return puppeteer.launch({ headless: true, executablePath, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  // timeout: puppeteer's 30 s default for Chrome to start is too short on a cold CI runner or a busy VPS, and an
+  // edition run would then ship without its PDF. Use the same budget as the render itself.
+  return puppeteer.launch({ headless: true, executablePath, timeout: timeoutMs, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 }
 
 function footerTemplate(label) {
@@ -80,7 +82,7 @@ export async function renderPdf({ html, outPath, label, env = process.env, launc
   const tmpPath = `${outPath}.${process.pid}.tmp`;
   let browser;
   try {
-    browser = await launch(resolveBrowserPath(env));
+    browser = await launch(resolveBrowserPath(env), timeoutMs);
     const page = await browser.newPage();
     await page.setJavaScriptEnabled(false);
     await page.setRequestInterception(true);
