@@ -164,9 +164,9 @@ export function parseHistory(json) {
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
 }
 
-/** One-month history per HISTORY_INSTRUMENTS entry; a failed fetch yields an empty series. */
-export async function fetchHistories({ fetchImpl = fetch } = {}) {
-  return Promise.all(HISTORY_INSTRUMENTS.map(async (instrument) => {
+/** One-month history per instrument (HISTORY_INSTRUMENTS by default); a failed fetch yields an empty series. */
+export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS } = {}) {
+  return Promise.all(instruments.map(async (instrument) => {
     const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=1mo`;
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });

@@ -1,5 +1,209 @@
 [
   {
+    "title": "Nifty edges up, banks lead; volatility eases as Fed hints at tighter policy",
+    "date": "2026-12-06",
+    "timestamp": 1796553274898,
+    "excerpt": "The Nifty 50 closed modestly higher on Friday, buoyed by a strong rally in banking stocks while the India VIX fell. Global equity weakness and a slightly weaker rupee set the tone for a cautious start to next week.",
+    "fileName": "swarm-hourly-1796553269971.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "Global sell‑off pressures Indian markets ahead of Fed decision",
+    "date": "2026-12-06",
+    "timestamp": 1796524418883,
+    "excerpt": "US equity indices closed sharply lower, dragging European and Asian markets down. Indian indices opened modestly higher on sector breadth and firm foreign fund positioning, but volatility remains elevated ahead of the Fed meeting.",
+    "fileName": "swarm-hourly-1796524418047.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Europe rallies, US slides; Indian markets set for cautious open",
+    "date": "2026-12-05",
+    "timestamp": 1796488393906,
+    "excerpt": "European equities closed higher while US indices slipped, leaving Indian investors weighing mixed signals. Domestic breadth was uneven, with financials leading gains but broader market weakness and modest volatility suggesting a tentative start tomorrow.",
+    "fileName": "swarm-hourly-1796488393053.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty edges up as banks rally, volatility eases",
+    "date": "2026-12-05",
+    "timestamp": 1796466792205,
+    "excerpt": "The Nifty 50 closed modestly higher on Friday, buoyed by a strong performance in banking stocks and a drop in the India VIX. Broad market breadth, improved delivery metrics and a net long stance from domestic investors set a cautiously optimistic tone for the start of the new week.",
+    "fileName": "swarm-hourly-1796466791368.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "US slump, Europe steadies, Asia drags; Indian markets brace for mixed open",
+    "date": "2026-12-05",
+    "timestamp": 1796437998034,
+    "excerpt": "Global equity markets closed mostly lower, with the S&P 500 down 1.47% and the Nasdaq off 2.37%, while Europe saw modest gains. Asian cues were negative, led by a 2.70% fall in the Nikkei, setting the tone for a cautious Indian open.",
+    "fileName": "swarm-hourly-1796437997293.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Europe rallies, US slides; Indian markets set for cautious open",
+    "date": "2026-12-04",
+    "timestamp": 1796401995683,
+    "excerpt": "European equities closed higher while US indices slipped in live trading, dragging global sentiment. Indian bourses edged up on sector breadth and modest foreign flows, but volatility eased, hinting at a tentative start to the week.",
+    "fileName": "swarm-hourly-1796401994937.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty edges higher as RBI rate hike fuels bank rally, volatility eases",
+    "date": "2026-12-04",
+    "timestamp": 1796380337413,
+    "excerpt": "The Nifty 50 nudged up 0.11% to 25,698.90 points, driven by a strong Bank Nifty and a sharp fall in India VIX. RBI's surprise 50‑basis‑point rate hike lifted the rupee and sharpened market breadth, while foreign and domestic futures positions signaled cautious optimism ahead of tomorrow's session.",
+    "fileName": "swarm-hourly-1796380336641.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "US, Europe mixed; Asia up; Indian markets set for cautious open",
+    "date": "2026-12-04",
+    "timestamp": 1796351660311,
+    "excerpt": "US indices closed mixed while European markets edged higher, and Asian equities rose modestly. Indian indices opened lower, reflecting weak breadth, elevated volatility and cautious sentiment ahead of the RBI policy decision.",
+    "fileName": "swarm-hourly-1796351659592.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Europe slides, US steadies; Indian markets brace for volatile open",
+    "date": "2026-12-03",
+    "timestamp": 1796315598691,
+    "excerpt": "European equities edged lower while US indices traded flat, setting a cautious tone for India. Domestic indices fell amid weak sector breadth, rising volatility and shifting foreign fund positions, suggesting a muted start tomorrow.",
+    "fileName": "swarm-hourly-1796315597930.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty slides below 25,650 as RBI policy looms, volatility eases",
+    "date": "2026-12-03",
+    "timestamp": 1796294019295,
+    "excerpt": "The Nifty 50 closed at 25,648.50, down 0.95%, while the Sensex fell 1.32% to 83,367.37 amid weak bank and IT stocks. A modest dip in India VIX and mixed sector performance set the stage for the RBI's upcoming policy decision.",
+    "fileName": "swarm-hourly-1796294018528.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
+    "title": "US, Europe slip; Asia steadies as India braces for RBI cue",
+    "date": "2026-12-03",
+    "timestamp": 1796265202965,
+    "excerpt": "Global equity cues were mixed on Wednesday, with US indices flat to modestly higher and European markets up, while Asian markets showed modest gains. Indian indices opened lower on Thursday, reflecting weak breadth and cautious sentiment ahead of the RBI policy decision.",
+    "fileName": "swarm-hourly-1796265202241.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Europe rallies, US mixed; Indian markets brace for volatile open",
+    "date": "2026-12-02",
+    "timestamp": 1796229192331,
+    "excerpt": "European equities closed higher while US indices showed mixed moves, leaving Indian markets on the back foot. Elevated volatility, a weak rupee and rising commodity prices set the tone for a cautious start tomorrow.",
+    "fileName": "swarm-hourly-1796229191585.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty 50 slides 1.84% as banks and IT weigh, volatility eases",
+    "date": "2026-12-02",
+    "timestamp": 1796207598405,
+    "excerpt": "The Nifty 50 fell 1.84% to 25,670 points, with the Bank Nifty and Nifty IT leading the decline. Lower breadth, modest delivery and a net short FII stance kept pressure on equities, while the India VIX slipped to 16.09.",
+    "fileName": "swarm-hourly-1796207597675.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
+    "title": "Dec 2 Morning Brief: Nifty correction, global mixed signals",
+    "date": "2026-12-02",
+    "timestamp": 1796178867714,
+    "excerpt": "Indian markets corrected sharply on Tuesday as investors locked in November gains across interest-sensitive sectors. Global cues remain mixed with the Nikkei trading higher live while the Hang Seng declines, setting a cautious tone for the Wednesday open ahead of key US data.",
+    "fileName": "swarm-hourly-1796178867001.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Europe and US rally lift global markets, Indian indices brace for volatile open",
+    "date": "2026-12-01",
+    "timestamp": 1796142852863,
+    "excerpt": "European gains and a live US rally set a cautiously optimistic tone, while the rupee steadied and commodity moves hinted at mixed signals for Indian equities. Investors will watch delivery trends and foreign fund positioning ahead of tomorrow's open.",
+    "fileName": "swarm-hourly-1796142852141.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty slides under 1% as liquor policy and global cues weigh on markets",
+    "date": "2026-12-01",
+    "timestamp": 1796121206349,
+    "excerpt": "India's major indices closed lower, with the Nifty 50 down 0.98% and the Sensex down 0.63%, as investors digested a draft liquor licensing tightening and mixed global equity performance. Lower volatility, a modestly weaker rupee and rising commodity prices set the tone for cautious trading ahead.",
+    "fileName": "swarm-hourly-1796121205585.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
+    "title": "Global cues set a cautious tone for India's market open",
+    "date": "2026-12-01",
+    "timestamp": 1796092389500,
+    "excerpt": "US equities closed modestly higher while Europe was flat, and Asian markets are mixed. Indian indices surged on the previous session, but the breadth and futures positioning suggest volatility ahead of the open.",
+    "fileName": "swarm-hourly-1796092388801.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "bullish"
+  },
+  {
     "title": "Evening wrap India outperforms China as global cues remain firm ahead of Tuesday open",
     "date": "2026-11-30",
     "timestamp": 1796056393718,
@@ -505,482 +709,6 @@
     "frequency": "hourly",
     "liveNews": {
       "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | New Zealand Dollar Hits Lowest Since Global Financial Crisis - Bloomberg | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | REUTERS | Pentagon fails ninth straight audit despite progress in organizing finances - Reuters | REUTERS | Indian finance hub eyes dual share model to kickstart public offers, sources say - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795323909637,
-    "excerpt": "2026‑2027 Structural Fragility Assessment SOFR current at 4.12% versus 3.85% in 2025, repo spread widened to 50 bps from 45 bps, VIX compressed to 18 from 20, and gamma exposure (GEX) surged to 1.2 B contracts. These metrics signal a liquidity squeez...",
-    "fileName": "swarm-hourly-1795323909629.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | New Zealand Dollar Hits Lowest Since Global Financial Crisis - Bloomberg | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795320184383,
-    "excerpt": "2026‑2027 structural fragility is already manifesting in the repo market. SOFR‑backed repo spreads widened from 0.08 % in Q4 2025 to 0.15 % in Q1 2026, a 87 % relative increase. The Fed’s 10‑year Treasury repo volume fell 12 % YoY, while the overnigh...",
-    "fileName": "swarm-hourly-1795320184376.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | New Zealand Dollar Hits Lowest Since Global Financial Crisis - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795309680306,
-    "excerpt": "Strategic Drift Assessment – Hourly Pulse (Nov 22 2026): SOFR anchored at 5.32 % (Fed H.8, 2026‑11‑20), repo‑overnight spread widened to 28 bps versus 2025‑FY average 14 bps, indicating acute funding strain. GEX on S&P 500 options sits at –$1.9 T, a ...",
-    "fileName": "swarm-hourly-1795309680298.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795306193560,
-    "excerpt": "Liquidity Friction Index (LFI) 2026‑Q3:** 1.84 × 10⁹ bps‑days, a 27 % uplift vs. 2025‑FY average (1.44 × 10⁹). The surge originates from a 115 bps widening in the SOFR‑OIS spread (5.35 % vs. 5.23 % in 2025‑Q4) and a 38 % contraction in Tier‑1 repo av...",
-    "fileName": "swarm-hourly-1795306193552.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | Daiwa to bolster China investment banking as it buys out local partners - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795302531902,
-    "excerpt": "Strategic Drift Assessment – Hourly Pulse (Nov 21 2026) SOFR sits at 5.35 % ± 3 bps, a 25 bps premium over the 2025 annual mean of 5.10 % and a 50 bps uplift from the 2024 baseline of 4.85 %. Tri‑party repo spreads have widened to 25 bps versus the F...",
-    "fileName": "swarm-hourly-1795302531895.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795298569220,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial system, with a pronounced emphasis on tail risks and liquidity friction. The current SOFR (Secured Overnight Financing R...",
-    "fileName": "swarm-hourly-1795298569213.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795294971864,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global markets, with a pronounced emphasis on tail risks and liquidity friction. The current SOFR (Secured Overnight Financing Rate) term...",
-    "fileName": "swarm-hourly-1795294971857.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | FT | The AI fever in markets is breaking - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795291342574,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial system, with a pronounced increase in volatility surfaces and gamma exposure (GEX) across major asset classes. The SOFR ...",
-    "fileName": "swarm-hourly-1795291342567.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | FT | The AI fever in markets is breaking - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | APEC China: 5 things to know about Xi Jinping's diplomatic show - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795287781027,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial system, with a pronounced increase in volatility surfaces and gamma exposure (GEX) across major asset classes. The curre...",
-    "fileName": "swarm-hourly-1795287781020.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | FT | The AI fever in markets is breaking - Financial Times | REUTERS | EXCLUSIVE: Nvidia's accounting is a focus of US SEC investigation, sources say - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795284173207,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial system, with a pronounced increase in volatility surfaces and gamma exposure (GEX) across major asset classes. The curre...",
-    "fileName": "swarm-hourly-1795284173200.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | How can investors succeed in markets today? - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795280537154,
-    "excerpt": "As of November 21, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial landscape, with a pronounced emphasis on tail risks and liquidity friction. The current SOFR (Secured Overnight Financin...",
-    "fileName": "swarm-hourly-1795280537147.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | How can investors succeed in markets today? - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | From trash to treasure: Most hated stocks are winning as AI bull market rolls over - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia | NIKKEI | A fragile AI boom raises the stakes for APEC - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795277106557,
-    "excerpt": "SOFR today stands at 4.52%, a 0.32% jump from the 4.20% benchmark in 2025, while the repo spread has ballooned to 150 bps versus 80 bps in 2025. VIX sits at 18.3, a 52% compression relative to the 12.0 level recorded in 2025, yet the skew remains ste...",
-    "fileName": "swarm-hourly-1795277106550.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | How can investors succeed in markets today? - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | CNBC | Trump orders federal contractors to notify White House before giving Congress information - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795259060521,
-    "excerpt": "The 2025 baseline for the SOFR curve shows a 4.20% overnight rate, with a 12‑month forward curve flattening to 3.95%. Repo spreads widened from 120 bps in Q1 to 150 bps by Q4, reflecting a 30‑bps increase in collateral demand. Gamma exposure on the e...",
-    "fileName": "swarm-hourly-1795259060513.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | Oil loses grip on bond markets as inflation ‘virus’ spreads - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | S&P 500 correction: Five forces behind the market sell-off - CNBC | CNBC | Chart Master: Key levels to a down market. - CNBC | CNBC | Is the bull market cracking? What to watch for next week after the AI washout - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795251763086,
-    "excerpt": "2026 Liquidity Landscape & Derivative Exposure Repo market spread widened from 0.12% in 2025 to 0.18% in Q3 2026, reflecting a 50% increase in funding cost for overnight collateralized borrowing. SOFR‑backed repo volumes fell 22% YoY, while the Fed’s...",
-    "fileName": "swarm-hourly-1795251763079.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | So, Anthropic is finally a public company. What now? - Financial Times | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | S&P 500 correction: Five forces behind the market sell-off - CNBC | CNBC | Is the bull market cracking? What to watch for next week after the AI washout - CNBC | CNBC | Chart Master: Key levels to a down market. - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795245262236,
-    "excerpt": "SOFR today sits at 4.80 %, a 0.60 % jump from the 2025 average of 4.20 %. Repo spreads have widened to 25 bp from 15 bp in 2025, compressing liquidity cushions across the repo market. VIX stands at 22.30, up 3.80 pts from the 18.50 2025 baseline, yet...",
-    "fileName": "swarm-hourly-1795245262228.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | Oil loses grip on bond markets as inflation ‘virus’ spreads - Financial Times | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | S&P 500 correction: Five forces behind the market sell-off - CNBC | CNBC | Chart Master: Key levels to a down market. - CNBC | CNBC | Is the bull market cracking? What to watch for next week after the AI washout - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795238548299,
-    "excerpt": "Hourly Pulse – Structural Liquidity Deficit Confirmation SOFR 5‑month average 2026‑11: 5.35 % (↑ 15 bps YoY, 2025‑average 5.20 %). Fed Funds Effective Rate: 5.30 % (Δ +10 bps Q/Q). Primary Dealer Repo Spread (overnight‑to‑tri‑party): 12 bps (2025‑ave...",
-    "fileName": "swarm-hourly-1795238548291.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | PGA Tour Taps Ex-Citi Banker Alex Berkett as New Finance Chief - Bloomberg.com | FT | The AI fever in markets is breaking - Financial Times | FT | So, Anthropic is finally a public company. What now? - Financial Times | FT | Oil loses grip on bond markets as inflation ‘virus’ spreads - Financial Times | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | S&P 500 correction: Five forces behind the market sell-off - CNBC | CNBC | Is the bull market cracking? What to watch for next week after the AI washout - CNBC | CNBC | Chart Master: Key levels to a down market. - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-21",
-    "timestamp": 1795231119557,
-    "excerpt": "2026‑2027 Liquidity & Derivative Landscape SOFR today sits at 4.12%, a 0.45% uptick from the 3.67% average in 2025, reflecting tightening repo demand. The repo spread widened to 35 bps against the 28 bps baseline, signaling heightened counter‑party r...",
-    "fileName": "swarm-hourly-1795231119549.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | SpaceX Sells $32 Billion of AI Chip Debt at Yields Topping 8% - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | The AI fever in markets is breaking - Financial Times | FT | Oil loses grip on bond markets as inflation ‘virus’ spreads - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Apollo, Goldman lead $44 billion SpaceX GPU debt financing - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | S&P 500 correction: Five forces behind the market sell-off - CNBC | CNBC | Chart Master: Key levels to a down market. - CNBC | CNBC | Is the bull market cracking? What to watch for next week after the AI washout - CNBC | NIKKEI | South Korea rides AI boom to new height as exports hit $1 trillion - Nikkei Asia | NIKKEI | Nikkei Asia - Business, Politics, Economy and Tech News & Analysis - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
       "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
       "sebi": "",
       "docs": [

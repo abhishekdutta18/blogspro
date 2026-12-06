@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBriefingIndex, formatBriefingTime } from '../frontend/src/lib/briefings.js';
+import { parseBriefingIndex, formatBriefingTime, mergeBriefingIndexes } from '../frontend/src/lib/briefings.js';
 
 const entry = (over = {}) => ({
   title: 'HOURLY   Nexus Institutional Terminal',
@@ -65,4 +65,50 @@ test('labels market editions and shows their title and stance; older entries sta
 test('ignores unknown editions and stances from the index', () => {
   const [item] = parseBriefingIndex([entry({ edition: '__proto__', stance: '<b>moon</b>' })]);
   assert.deepEqual([item.label, item.headline, item.stance], ['Briefing', '', null]);
+});
+
+const daily = (over = {}) => ({
+  title: 'Indian markets rally on global equity gains, rupee steadies',
+  timestamp: 1796083282818,
+  excerpt: 'Strategy for the session ahead.',
+  fileName: 'swarm-daily-1796083282818.html',
+  frequency: 'daily',
+  edition: 'daily',
+  stance: 'constructive',
+  ...over,
+});
+
+test('labels the daily strategy report and links it under /briefings/daily/', () => {
+  const [item] = parseBriefingIndex([daily()], { frequency: 'daily' });
+  assert.equal(item.href, '/briefings/daily/swarm-daily-1796083282818.html');
+  assert.deepEqual([item.label, item.headline, item.stance], ['Daily strategy', 'Indian markets rally on global equity gains, rupee steadies', 'constructive']);
+});
+
+test('editions are only recognised in their own index', () => {
+  const [hourlyAsDaily] = parseBriefingIndex([entry({ edition: 'daily', stance: 'bullish', title: 'x' })], { frequency: 'hourly' });
+  const [dailyAsMorning] = parseBriefingIndex([daily({ edition: 'morning' })], { frequency: 'daily' });
+  assert.equal(hourlyAsDaily.label, 'Briefing');
+  assert.equal(dailyAsMorning.label, 'Briefing');
+});
+
+test('daily index rejects hourly file names and foreign links', () => {
+  const index = [daily({ fileName: 'swarm-hourly-5.html' }), daily({ fileName: '//evil.example/swarm-daily-1.html' }), daily({ frequency: 'hourly' })];
+  assert.deepEqual(parseBriefingIndex(index, { frequency: 'daily' }), []);
+});
+
+test('merges hourly editions and daily reports newest first, limited', () => {
+  const items = mergeBriefingIndexes({
+    hourly: [entry({ timestamp: 30, fileName: 'swarm-hourly-30.html', edition: 'close', title: 'Close' }), entry({ timestamp: 10, fileName: 'swarm-hourly-10.html' })],
+    daily: [daily({ timestamp: 20, fileName: 'swarm-daily-20.html' })],
+  }, { limit: 2 });
+  assert.deepEqual(items.map((i) => [i.href, i.label]), [
+    ['/briefings/hourly/swarm-hourly-30.html', 'Market close'],
+    ['/briefings/daily/swarm-daily-20.html', 'Daily strategy'],
+  ]);
+});
+
+test('merging still lists one frequency when the other index is missing', () => {
+  assert.deepEqual(mergeBriefingIndexes({ hourly: null, daily: [daily()] }).map((i) => i.label), ['Daily strategy']);
+  assert.deepEqual(mergeBriefingIndexes({ hourly: [entry()], daily: { error: 'x' } }).map((i) => i.label), ['Briefing']);
+  assert.deepEqual(mergeBriefingIndexes(null), []);
 });

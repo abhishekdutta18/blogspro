@@ -15,9 +15,27 @@ import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
 import { fetchBondMarket } from './bond-market.js';
 import { renderSitePage } from './site-page.js';
+import { DESK_HISTORY_INSTRUMENTS, writeDesk } from './daily-desk.js';
+import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 
-/** The page renderer for a piece: the site design when its definition asks for it, else the briefing page. */
-const pageRenderer = (edition) => (edition.layout === 'site' ? renderSitePage : renderEditionPage);
+const isDesk = (edition) => edition.layout === 'desk';
+
+/** The page renderer for a piece: the site design or the desk note when its definition asks, else the briefing page. */
+function pageRenderer(edition) {
+  if (edition.layout === 'site') return renderSitePage;
+  if (isDesk(edition)) return (args) => renderEditionPage({ ...args, extraStyles: DESK_STYLES });
+  return renderEditionPage;
+}
+
+/** The desk section for the daily report (null for every other piece, or when its call fails). */
+async function deskSection(edition, { askAI, env, ...context }) {
+  if (!isDesk(edition)) return { desk: null, replies: [] };
+  try {
+    return await writeDesk({ askAI, env, ...context });
+  } catch (error) {
+    return { desk: null, replies: [{ section: 'desk', attempt: 0, error: `desk writer crashed: ${error.message}` }] };
+  }
+}
 
 const TIME_LABEL = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
@@ -35,10 +53,11 @@ function countWords(...parts) {
 }
 
 /** Every model-written string in the edition, for the word count. */
-function editionText(text) {
+function editionText(text, desk = null) {
   if (!text) return [];
   const view = text.view;
   return [
+    desk ? [desk.call, desk.ideas.map((i) => [i.title, i.thesis, i.invalidation])] : [],
     text.summary, text.india, text.global, text.macro,
     (text.news || []).map((s) => s.analysis),
     view ? [view.thesis, view.sectors.map((s) => s.reason), view.risks, view.watch] : [],
@@ -83,7 +102,8 @@ export async function generateMarketEdition({
   const [equities, bondGroup, histories, headlines] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period }),
     fetchBondMarket({ fetchImpl, env, now: now.getTime(), query: edition.period.query, readFile: readBondsFile }),
-    fetchHistories({ fetchImpl }), fetchHeadlines({ fetchImpl }),
+    fetchHistories({ fetchImpl, ...(isDesk(edition) ? { instruments: DESK_HISTORY_INSTRUMENTS } : {}) }),
+    fetchHeadlines({ fetchImpl }),
   ]);
   const markets = [...equities, bondGroup];
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
@@ -103,7 +123,12 @@ export async function generateMarketEdition({
     written = { text: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
   }
   const { text } = written;
-  const snapshot = { edition: edition.id, timeLabel, text, board, markets, headlines, histories, replies: written.replies };
+  // The desk section only runs once the overview exists: a report without commentary is not published anyway.
+  const desked = text ? await deskSection(edition, { askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board }) : { desk: null, replies: [] };
+  const { desk } = desked;
+  const snapshot = {
+    edition: edition.id, timeLabel, text, board, markets, headlines, histories, desk, replies: [...written.replies, ...desked.replies],
+  };
   if (!text) {
     throw new EditionIncompleteError(
       `EDITION_NO_COMMENTARY: ${edition.label} overview failed, not publishing a data-only page (${describeAttempts(written.replies)})`,
@@ -113,8 +138,10 @@ export async function generateMarketEdition({
 
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
-  const body = renderEditionBody({ markets, headlines, text, board, histories, period: edition.period });
-  const wordCount = countWords(editionText(text));
+  const body = isDesk(edition)
+    ? renderDeskBody({ markets, headlines, text, board, histories, desk, period: edition.period })
+    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period });
+  const wordCount = countWords(editionText(text, desk));
   if (text && wordCount < MIN_EXPECTED_WORDS) {
     console.warn(`⚠️ [Edition] Only ${wordCount} words (expected ~3,500): news ${text.news ? 'ok' : 'missing'}, view ${text.view ? 'ok' : 'missing'}`);
   }
