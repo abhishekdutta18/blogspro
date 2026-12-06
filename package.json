@@ -8,8 +8,11 @@
     "serve:api": "node scripts/local-api-server.js",
     "generate": "node scripts/generate-article.js",
     "test": "node --test \"scripts/lib/__tests__/*.test.js\"",
+    "test:ai-fleet": "node --test --test-force-exit tests/ai-service-fleet.test.mjs tests/ai-service-errors.test.mjs tests/ai-service-providers.test.mjs",
+    "test:market-edition": "node --test --test-force-exit tests/market-edition.test.mjs",
     "test:smoke": "playwright test",
-    "test:charts": "node --test tests/chart-engine.test.mjs tests/chart-engine-features.test.mjs tests/chart-pipeline.test.mjs tests/chart-engine-finance.test.mjs tests/chart-engine-mobile.test.mjs tests/chart-engine-forms.test.mjs tests/chart-engine-resilience.test.mjs",
+    "test:briefings": "node --test tests/briefings-feed.test.mjs",
+    "test:charts": "node --test tests/chart-engine.test.mjs tests/chart-engine-features.test.mjs tests/chart-pipeline.test.mjs tests/chart-engine-finance.test.mjs tests/chart-engine-mobile.test.mjs tests/chart-engine-forms.test.mjs tests/chart-engine-resilience.test.mjs tests/dashboard-charts.test.mjs tests/miro-terminal-charts.test.mjs",
     "ecc:quality-gate": "node .claude/hooks-antigravity/quality-gate.cjs",
     "ecc:secret-scan": "node .claude/hooks-antigravity/secret-scanner.cjs",
     "ecc:install-hooks": "cp .claude/hooks-antigravity/pre-commit .git/hooks/pre-commit && cp .claude/hooks-antigravity/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-commit .git/hooks/pre-push && echo '✅ Git hooks installed'",
@@ -21,7 +24,10 @@
     "ecc:cost-tracker": "node .claude/hooks-antigravity/cost-tracker.cjs",
     "ecc:notify": "node .claude/hooks-antigravity/desktop-notify.cjs",
     "ecc:format": "node .claude/hooks-antigravity/format-typecheck.cjs",
-    "ecc:full-audit": "npm run ecc:quality-gate && npm run ecc:secret-scan && npm run ecc:design-check"
+    "ecc:full-audit": "npm run ecc:quality-gate && npm run ecc:secret-scan && npm run ecc:design-check",
+    "test:reports": "node --test --test-force-exit tests/token-budget.test.mjs tests/research-reports.test.mjs tests/ai-pacing-repair.test.mjs tests/site-page.test.mjs",
+    "token-report": "node scripts/token-report.js",
+    "test:pdf": "node --test --test-force-exit tests/edition-pdf.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.62",
@@ -45,6 +51,7 @@
     "inngest": "^4.1.0",
     "puppeteer": "^24.42.0",
     "toucan-js": "^4.1.1",
+    "ws": "^8.23.0",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.30",
     "zod": "^3.25.76"

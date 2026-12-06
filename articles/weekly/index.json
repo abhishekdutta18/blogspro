@@ -1,1 +1,98 @@
-[]
+[
+  {
+    "title": "Weekly Review: Nifty slides, banks rally, volatility eases after RBI hike",
+    "date": "2026-12-06",
+    "timestamp": 1796519064693,
+    "excerpt": "Indian equities ended the week mixed, with the Nifty 50 edging up 0.11% on Friday after a surprise RBI rate hike, while sector breadth remained thin. Global cues were mixed, US yields rose sharply and commodities swung, shaping a cautious outlook for the coming week.",
+    "fileName": "swarm-weekly-1796519060137.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": null,
+    "edition": "weekly",
+    "stance": "cautious"
+  },
+  {
+    "title": "Weekly review 29 Nov 2026: Nifty ends week flat after volatile session",
+    "date": "2026-11-29",
+    "timestamp": 1795914313456,
+    "excerpt": "Indian benchmarks closed the week with modest losses as profit booking erased Thursday's sharp gains. IT led domestic equities while financials and banks dragged. Global risk appetite remained mixed amid volatile US yields and a weaker rupee.",
+    "fileName": "swarm-weekly-1795914312729.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": null,
+    "edition": "weekly",
+    "stance": "cautious"
+  },
+  {
+    "title": "AI Hype Fails to Lift Indian Equities; Volatility Rises",
+    "date": "2026-11-24",
+    "timestamp": 1795487190858,
+    "excerpt": "Indian benchmarks closed flat to negative over the past five sessions, despite global AI-driven rallies and a stronger rupee. Volatility increased significantly, suggesting underlying investor caution as major global indices declined.",
+    "fileName": "swarm-weekly-1795487190676.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": null,
+    "edition": "weekly",
+    "stance": "cautious"
+  },
+  {
+    "title": "WEEKLY   Apex Institutional",
+    "date": "2026-07-22",
+    "timestamp": 1784707116848,
+    "excerpt": "[DRY-RUN MOCK CONTENT]: Strategic Institutional synthesis for BlogsPro 5.0. No AI tokens consumed. [DRY-RUN MOCK]: Strategic Analysis for 50-Year Deep Historical Analysis.",
+    "fileName": "swarm-weekly-1784707116824.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": {
+      "summary": "Pulse Baseline: Stable.",
+      "rbi": "Neutral.",
+      "sebi": "Neutral.",
+      "docs": []
+    }
+  },
+  {
+    "title": "WEEKLY   Apex Institutional",
+    "date": "2026-07-05",
+    "timestamp": 1783272693325,
+    "excerpt": "STRATEGIC NEWS WIRE [DRY-RUN MOCK CONTENT]: Strategic Institutional synthesis for BlogsPro 5.0. No AI tokens consumed. [DRY-RUN MOCK CONTENT]: Strategic Institutional synthesis for BlogsPro 5.0. No AI tokens consumed. GLOBAL & INDIAN MACRO [DRY-RUN M...",
+    "fileName": "swarm-weekly-1783272693314.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": {
+      "summary": "Pulse Baseline: Stable.",
+      "rbi": "Neutral.",
+      "sebi": "Neutral.",
+      "docs": []
+    }
+  },
+  {
+    "title": "WEEKLY   Nexus Institutional Terminal",
+    "date": "2026-05-25",
+    "timestamp": 1779669392074,
+    "excerpt": "**STRATEGIC SYNTHESIS: 2026-2027 HORIZON** Based on high-compute simulations and research briefs, we have identified the \"Strongest Minority View\" as the Flow Desk Senior's analysis, indicating a 72.5% probability of a gamma squeeze in the 2026-2027 ...",
+    "fileName": "swarm-weekly-1779669392052.html",
+    "type": "article",
+    "frequency": "weekly",
+    "liveNews": {
+      "summary": "Pulse Baseline: Stable.",
+      "rbi": "Neutral.",
+      "sebi": "Neutral.",
+      "docs": []
+    }
+  },
+  {
+    "id": "2026-03-31T07-50-54-649Z",
+    "title": "Institutional Strategic Report: 3/31/2026",
+    "file": "swarm-weekly-2026-03-31T07-50-54-649Z.html",
+    "timestamp": "2026-03-31T07:50:54.657Z"
+  },
+  {
+    "title": "Weekly Pulse: GLOBAL MACRO STRATEGY",
+    "date": "2026-03-29",
+    "timestamp": 1774817805103,
+    "excerpt": "Extreme fear drives VIX up 13.16% as massive tech distribution meets hawkish central bank posture. Cross-border capital reallocation accelerates amid regulatory friction.",
+    "fileName": "pulse-2026-03-29-weekly-1774817799817.html",
+    "type": "briefing",
+    "frequency": "weekly"
+  }
+]
