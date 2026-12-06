@@ -4,15 +4,10 @@
 import { api } from './services/api.js?v=vps1';
 import { stripTags, slugify, showToast } from './config.js';
 import { state } from './state.js';
+import { postRowsHtml } from './posts-view.js';
+import { bindRowActions } from './row-actions.js';
 
 const API_TIMEOUT_MS = 12000;
-
-function formatViews(n) {
-  if (!n) return '0';
-  if (n >= 1000000) return (n/1000000).toFixed(1).replace(/\.0$/,'') + 'M';
-  if (n >= 1000)    return (n/1000).toFixed(1).replace(/\.0$/,'') + 'k';
-  return String(n);
-}
 
 function checkIfAdmin() {
   const profile = state.currentUserProfile;
@@ -59,32 +54,13 @@ export function renderPostsTable(posts, tbodyId) {
     tbody.innerHTML = '<tr><td colspan="7"><div class="table-empty">No posts yet.</div></td></tr>';
     return;
   }
-  const escHtml = (s) => (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-  tbody.innerHTML = posts.map(p => {
-    const title  = escHtml(p.title) || '(Untitled)';
-    const cat    = escHtml(p.category) || '—';
-    const author = escHtml(p.authorName || p.authorEmail || 'BlogsPro');
-    const date   = p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : '—';
-    const stageColors = { writing: '#93c5fd', review: '#c9a84c', published: '#4ade80', archived: '#8896b3' };
-    const stageLabels = { writing: 'Writing', review: 'Review', published: 'Published', archived: 'Archived' };
-    const stage = p.stage || (p.published ? 'published' : 'writing');
-    const stageColor = stageColors[stage] || '#8896b3';
-    const status = `<span style="font-size:0.72rem;font-weight:600;color:${stageColor};text-transform:uppercase">${stageLabels[stage] || stage}</span>`;
-    const v      = formatViews(p.views || 0);
-    const views  = `<span style="font-size:0.82rem;color:var(--muted)">&#128065; ${v}</span>`;
-    return `<tr>
-      <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${title}</strong></td>
-      <td>${cat}</td><td>${status}</td>
-      <td style="white-space:nowrap">${author}</td>
-      <td>${views}</td>
-      <td style="color:var(--muted);white-space:nowrap">${date}</td>
-      <td>
-        <button class="action-btn" onclick="editPost('${p.id}')">Edit</button>
-        <button class="action-btn" onclick="togglePublish('${p.id}',${!!p.published})">${p.published?'Unpublish':'Publish'}</button>
-        ${stage !== 'archived' ? `<button class="action-btn" onclick="archivePost('${p.id}')">Archive</button>` : ''}
-        <button class="action-btn delete" onclick="deletePost('${p.id}')">Delete</button>
-      </td></tr>`;
-  }).join('');
+  tbody.innerHTML = postRowsHtml(posts);
+  bindRowActions(tbody, {
+    edit: (id) => editPost(id),
+    toggle: (id, button) => togglePublish(id, button.dataset.published === 'true'),
+    archive: (id) => archivePost(id),
+    delete: (id) => deletePost(id)
+  });
 }
 
 export async function savePost(publish) {
@@ -134,13 +110,13 @@ export async function savePost(publish) {
 }
 window.savePost = savePost;
 
-window.archivePost = async (id) => {
+async function archivePost(id) {
   try {
     await api.data.update('posts', id, { stage: 'archived', published: false });
     showToast('Post archived.', 'success');
     await loadAll();
   } catch(e) { showToast('Archive failed: ' + e.message, 'error'); }
-};
+}
 
 export async function editPost(id) {
   window.showView('editor');

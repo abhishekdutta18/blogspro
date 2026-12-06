@@ -4,7 +4,7 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { PERIODS, formatLastTrade, latestQuoteTime } from './market-data.js';
+import { PERIODS, formatLastTrade, latestQuoteTime, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
@@ -81,7 +81,11 @@ function dayMoves(markets, ids) {
 function marketCharts(markets, histories, period) {
   const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
-  const lines = histories.map((h) => lineChart({ title: h.name, points: h.points })).filter(Boolean).join('');
+  // Each line ends on the quote in the table below it: the one-month series can stop a session early.
+  const quotes = quotesBySymbol(markets);
+  const lines = histories
+    .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
+    .filter(Boolean).join('');
   const bars = [indices, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
@@ -170,8 +174,8 @@ h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
 .quotes,.calls,.charts svg,figure,.stories li,.board li{break-inside:avoid}p{orphans:3;widows:3}
 a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
-/** Full HTML page for an edition. */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref }) {
+/** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -184,7 +188,7 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}</style>
+<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>
@@ -202,3 +206,6 @@ ${body}
 </body>
 </html>`;
 }
+
+// Building blocks shared with the daily desk layout (daily-desk-template.js).
+export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable };
