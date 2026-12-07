@@ -1,9 +1,11 @@
 import { getDocument, listDocuments, saveDocument, isStoreConfigured } from '../../scripts/lib/vps-store.js';
+import { runFreshnessCheck, findProblems, fetchFeeds } from './feed-freshness.js';
 /**
  * BlogsPro Sentry + GitHub + Telegram Bot Worker
  *
  * Routes:
  *  GET  /               — Health check
+ *  GET  /freshness      — Homepage feed ages and problems, as JSON (read-only, sends nothing)
  *  GET  /setup-webhook  — Register Telegram webhook (visit once after deploy)
  *  POST /               — Sentry alert webhook
  *  POST /telegram       — Telegram bot updates (commands + inline buttons)
@@ -11,6 +13,8 @@ import { getDocument, listDocuments, saveDocument, isStoreConfigured } from '../
  *
  * Scheduled:
  *  Daily 09:00 UTC      — Summary: Sentry issues + subscribers + new posts
+ *  Every 10 minutes     — Homepage feed freshness (feed-freshness.js): Telegram alert when a
+ *                         /data/*.json file goes stale, every 6 h while it stays stale, and on recovery
  *
  * Bot Commands:
  *  /status              — Unresolved Sentry issues with Resolve buttons
@@ -70,20 +74,79 @@ export default {
       return handleSentryWebhook(request, env);
     }
 
+    // Homepage feed freshness, read-only (GET /freshness)
+    if (url.pathname === '/freshness' && request.method === 'GET') {
+      return handleFreshnessStatus();
+    }
+
     // Health check (GET /)
     return new Response(
       'BlogsPro Unified Bot — Active ✅\n' +
-      'Routes: /setup-webhook  /telegram  /github  /subscribe  /newsletter  /notify-registration  POST /\n' +
+      'Routes: /setup-webhook  /telegram  /github  /subscribe  /newsletter  /notify-registration  /freshness  POST /\n' +
       'Commands: /status  /subscribers  /posts  /deploy  /resolve all  /broadcast  /stats  /help',
       { headers: { 'Content-Type': 'text/plain' } }
     );
   },
 
-  // ── Cron: daily summary ───────────────────────────────────────────────────
-  async scheduled(_event, env, _ctx) {
-    await sendDailySummary(env);
+  // ── Cron: daily summary (09:00 UTC) and feed freshness (every 10 minutes) ──
+  async scheduled(event, env, _ctx) {
+    if (event.cron === DAILY_SUMMARY_CRON) {
+      await sendDailySummary(env);
+      return;
+    }
+    await checkFeedFreshness(env, event.scheduledTime);
   }
 };
+
+// Must match the crons in wrangler.toml.
+const DAILY_SUMMARY_CRON = '0 9 * * *';
+
+// ══════════════════════════════════════════════════════════════════════════════
+// HOMEPAGE FEED FRESHNESS
+// ══════════════════════════════════════════════════════════════════════════════
+
+const SITE_URL = 'https://blogspro.in';
+const FRESHNESS_STATE_KEY = 'freshness:state';
+
+// null (no KV binding) puts the check in reminder-only mode; a missing or unreadable key starts clean.
+async function loadFreshnessState(env) {
+  if (!env.KV) return null;
+  const raw = await kvGet(FRESHNESS_STATE_KEY, env);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+async function checkFeedFreshness(env, scheduledTime) {
+  // scheduledTime is the exact cron slot, so the no-KV reminder slot is hit exactly once every six hours.
+  const now = Number.isFinite(scheduledTime) ? scheduledTime : Date.now();
+  try {
+    await runFreshnessCheck({
+      now,
+      baseUrl: SITE_URL,
+      loadState: () => loadFreshnessState(env),
+      saveState: (state) => kvPut(FRESHNESS_STATE_KEY, JSON.stringify(state), undefined, env),
+      send: async (text) => {
+        const sent = await sendTelegramMessage(env.TELEGRAM_CHAT_ID, text, null, env);
+        if (!sent) console.error('[freshness] Telegram send failed');
+      },
+    });
+  } catch (error) {
+    console.error('[freshness] check failed:', error);
+  }
+}
+
+async function handleFreshnessStatus() {
+  const now = Date.now();
+  const problems = [...findProblems(await fetchFeeds({ baseUrl: SITE_URL, now }), now).values()];
+  return new Response(JSON.stringify({ checkedAt: new Date(now).toISOString(), ok: problems.length === 0, problems }, null, 2), {
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+}
 
 // ══════════════════════════════════════════════════════════════════════════════
 // SETUP WEBHOOK

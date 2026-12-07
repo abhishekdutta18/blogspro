@@ -1,0 +1,173 @@
+/**
+ * Unit tests for the homepage feed freshness check (workers/sentry/feed-freshness.js): which timestamps
+ * count as stale, when the weekday-only movers feed is checked, and which Telegram messages a run sends
+ * (once when a feed goes stale, a reminder every six hours, once when it recovers).
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  FEEDS, CHECK_INTERVAL_MS, REMIND_EVERY_MS, findProblems, planAlerts, formatAge, runFreshnessCheck,
+} from "../../../workers/sentry/feed-freshness.js";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+// Wed 9 Dec 2026, 10:00 UTC: a weekday, inside every check's active window.
+const NOW = Date.UTC(2026, 11, 9, 10, 0);
+
+/** Every feed's file as the publishers write it, all fresh at NOW. */
+function freshFiles(now = NOW) {
+  return {
+    "markets.json": { generatedAt: now - 2 * MIN, items: [{ symbol: "BTCUSDT", asOf: now - 3 * MIN }] },
+    "policy.json": { rbi: { fetchedAt: now - 10 * MIN }, calendar: { fetchedAt: now - 10 * MIN }, macro: { fetchedAt: now - 2 * HOUR } },
+    "bonds.json": { generatedAt: now - 30 * MIN },
+    "movers.json": { generatedAt: now - 10 * MIN },
+    "forecasts.json": { generatedAt: now - 8 * HOUR },
+    "wickline.json": { generatedAt: now - 5 * MIN, heatmap: { fetchedAt: now - 5 * MIN }, calendar: { fetchedAt: now - 5 * MIN } },
+    "stocks.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN, historyFetchedAt: now - 12 * HOUR },
+  };
+}
+
+const problemsFor = (files, now = NOW, missing = []) =>
+  findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
+
+test("every published feed is checked", () => {
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "markets.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+});
+
+test("fresh files have no problems", () => {
+  assert.deepEqual(problemsFor(freshFiles()), new Map());
+});
+
+test("a timestamp past its limit is a problem named after the feed and the field", () => {
+  const files = freshFiles();
+  files["markets.json"].generatedAt = NOW - 47 * MIN;
+  files["policy.json"].macro.fetchedAt = NOW - 14 * HOUR;
+  const problems = problemsFor(files);
+  assert.deepEqual([...problems.keys()].sort(), ["markets.json:file", "policy.json:macro"]);
+  assert.match(problems.get("markets.json:file"), /47m ago \(limit 30m\)/);
+});
+
+test("Bitcoin's quote time is a canary for the quote source even when the file itself is new", () => {
+  const files = freshFiles();
+  files["markets.json"].items[0].asOf = NOW - 3 * HOUR;
+  assert.deepEqual([...problemsFor(files).keys()], ["markets.json:quotes"]);
+});
+
+test("a missing, unreadable or timestamp-less file is a problem, not a crash", () => {
+  const files = freshFiles();
+  delete files["bonds.json"];
+  files["forecasts.json"] = { model: "x" };
+  const problems = problemsFor(files);
+  assert.match(problems.get("bonds.json:file"), /could not be read/);
+  assert.match(problems.get("forecasts.json:file"), /no timestamp/);
+});
+
+test("Wickline's heatmap and calendar are checked apart, and stock histories on their daily cycle", () => {
+  const files = freshFiles();
+  files["wickline.json"].heatmap.fetchedAt = NOW - 2 * HOUR;
+  files["stocks.json"].historyFetchedAt = NOW - 30 * HOUR;
+  assert.deepEqual([...problemsFor(files).keys()].sort(), ["stocks.json:history", "wickline.json:heatmap"]);
+  const quotes = freshFiles();
+  quotes["stocks.json"].fetchedAt = NOW - 2 * HOUR;
+  assert.deepEqual([...problemsFor(quotes).keys()], ["stocks.json:quotes"]);
+});
+
+test("the Wickline feeds stay quiet until first published, then alert like the rest", () => {
+  const files = freshFiles();
+  delete files["wickline.json"];
+  delete files["stocks.json"];
+  delete files["bonds.json"];
+  const notYet = problemsFor(files, NOW, ["wickline.json", "stocks.json", "bonds.json"]);
+  assert.deepEqual([...notYet.keys()], ["bonds.json:file"], "a 404 only counts for feeds that must exist");
+  const unreachable = problemsFor(files, NOW, []);
+  assert.ok(unreachable.has("wickline.json:file") && unreachable.has("stocks.json:file"), "a failed fetch is not a 404");
+});
+
+test("movers is only checked on weekdays, when some index market trades", () => {
+  const saturday = Date.UTC(2026, 11, 12, 12, 0);
+  const files = freshFiles(saturday);
+  files["movers.json"].generatedAt = saturday - 30 * HOUR;
+  assert.equal(problemsFor(files, saturday).has("movers.json:file"), false);
+  const earlyMonday = Date.UTC(2026, 11, 14, 2, 0); // before the Monday window opens at 05:00 UTC
+  assert.equal(problemsFor({ ...freshFiles(earlyMonday), "movers.json": { generatedAt: earlyMonday - 52 * HOUR } }, earlyMonday).has("movers.json:file"), false);
+  const stale = freshFiles();
+  stale["movers.json"].generatedAt = NOW - 9 * HOUR;
+  assert.equal(problemsFor(stale).has("movers.json:file"), true);
+});
+
+test("formatAge is short and readable", () => {
+  assert.equal(formatAge(47 * MIN), "47m");
+  assert.equal(formatAge(3 * HOUR + 5 * MIN), "3h 05m");
+  assert.equal(formatAge(50 * HOUR), "2d 2h");
+});
+
+test("planAlerts alerts once when a feed goes stale, then stays quiet", () => {
+  const problems = new Map([["bonds.json:file", "bonds.json last updated 4h ago (limit 3h)"]]);
+  const first = planAlerts({ previous: {}, problems, now: NOW });
+  assert.equal(first.messages.length, 1);
+  assert.match(first.messages[0], /Stale feed/);
+  assert.deepEqual(first.state, { "bonds.json:file": { since: NOW, lastAlert: NOW } });
+
+  const next = planAlerts({ previous: first.state, problems, now: NOW + CHECK_INTERVAL_MS });
+  assert.deepEqual(next.messages, []);
+  assert.deepEqual(next.state, first.state);
+});
+
+test("planAlerts reminds every six hours while a feed stays stale", () => {
+  const problems = new Map([["bonds.json:file", "bonds.json last updated 10h ago (limit 3h)"]]);
+  const previous = { "bonds.json:file": { since: NOW - REMIND_EVERY_MS, lastAlert: NOW - REMIND_EVERY_MS } };
+  const out = planAlerts({ previous, problems, now: NOW });
+  assert.equal(out.messages.length, 1);
+  assert.match(out.messages[0], /Still stale.*for 6h 00m/s);
+  assert.equal(out.state["bonds.json:file"].lastAlert, NOW);
+});
+
+test("planAlerts says when a feed recovers, and forgets it", () => {
+  const previous = { "bonds.json:file": { since: NOW - 2 * HOUR, lastAlert: NOW - 2 * HOUR } };
+  const out = planAlerts({ previous, problems: new Map(), now: NOW });
+  assert.equal(out.messages.length, 1);
+  assert.match(out.messages[0], /Recovered.*bonds\.json.*after 2h 00m/s);
+  assert.deepEqual(out.state, {});
+});
+
+test("without saved state, planAlerts only speaks in the six-hourly reminder slot, so it never repeats every run", () => {
+  const problems = new Map([["bonds.json:file", "bonds.json last updated 4h ago (limit 3h)"]]);
+  const slot = Date.UTC(2026, 11, 9, 12, 0); // 12:00 UTC is a multiple of six hours
+  assert.equal(planAlerts({ previous: null, problems, now: slot }).messages.length, 1);
+  assert.deepEqual(planAlerts({ previous: null, problems, now: slot + CHECK_INTERVAL_MS }).messages, []);
+  assert.equal(planAlerts({ previous: null, problems, now: slot }).state, null);
+});
+
+test("runFreshnessCheck fetches each file, sends one message and saves the new state", async () => {
+  const files = freshFiles();
+  files["bonds.json"].generatedAt = NOW - 4 * HOUR;
+  const fetched = [];
+  const fetchImpl = async (url) => {
+    fetched.push(url);
+    const file = new URL(url).pathname.split("/").pop();
+    return file in files
+      ? { ok: true, status: 200, json: async () => files[file] }
+      : { ok: false, status: 404, json: async () => ({}) };
+  };
+  const sent = [];
+  let saved;
+  const result = await runFreshnessCheck({
+    fetchImpl, now: NOW, baseUrl: "https://blogspro.in",
+    loadState: async () => ({}), saveState: async (s) => { saved = s; }, send: async (text) => { sent.push(text); },
+  });
+  assert.equal(fetched.length, FEEDS.length);
+  assert.ok(fetched.every((u) => u.startsWith("https://blogspro.in/data/")));
+  assert.deepEqual([...result.problems.keys()], ["bonds.json:file"]);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(Object.keys(saved), ["bonds.json:file"]);
+});
+
+test("runFreshnessCheck treats a failed fetch as an unreadable file", async () => {
+  const fetchImpl = async () => { throw new Error("timeout"); };
+  const result = await runFreshnessCheck({
+    fetchImpl, now: NOW, baseUrl: "https://blogspro.in",
+    loadState: async () => ({}), saveState: async () => {}, send: async () => {},
+  });
+  assert.equal(result.problems.size, FEEDS.length);
+});
