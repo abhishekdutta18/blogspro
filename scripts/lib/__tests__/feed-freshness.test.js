@@ -23,13 +23,16 @@ function freshFiles(now = NOW) {
     "bonds.json": { generatedAt: now - 30 * MIN },
     "movers.json": { generatedAt: now - 10 * MIN },
     "forecasts.json": { generatedAt: now - 8 * HOUR },
+    "wickline.json": { generatedAt: now - 5 * MIN, heatmap: { fetchedAt: now - 5 * MIN }, calendar: { fetchedAt: now - 5 * MIN } },
+    "stocks.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN, historyFetchedAt: now - 12 * HOUR },
   };
 }
 
-const problemsFor = (files, now = NOW) => findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null })), now);
+const problemsFor = (files, now = NOW, missing = []) =>
+  findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "markets.json", "movers.json", "policy.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "markets.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -58,6 +61,27 @@ test("a missing, unreadable or timestamp-less file is a problem, not a crash", (
   const problems = problemsFor(files);
   assert.match(problems.get("bonds.json:file"), /could not be read/);
   assert.match(problems.get("forecasts.json:file"), /no timestamp/);
+});
+
+test("Wickline's heatmap and calendar are checked apart, and stock histories on their daily cycle", () => {
+  const files = freshFiles();
+  files["wickline.json"].heatmap.fetchedAt = NOW - 2 * HOUR;
+  files["stocks.json"].historyFetchedAt = NOW - 30 * HOUR;
+  assert.deepEqual([...problemsFor(files).keys()].sort(), ["stocks.json:history", "wickline.json:heatmap"]);
+  const quotes = freshFiles();
+  quotes["stocks.json"].fetchedAt = NOW - 2 * HOUR;
+  assert.deepEqual([...problemsFor(quotes).keys()], ["stocks.json:quotes"]);
+});
+
+test("the Wickline feeds stay quiet until first published, then alert like the rest", () => {
+  const files = freshFiles();
+  delete files["wickline.json"];
+  delete files["stocks.json"];
+  delete files["bonds.json"];
+  const notYet = problemsFor(files, NOW, ["wickline.json", "stocks.json", "bonds.json"]);
+  assert.deepEqual([...notYet.keys()], ["bonds.json:file"], "a 404 only counts for feeds that must exist");
+  const unreachable = problemsFor(files, NOW, []);
+  assert.ok(unreachable.has("wickline.json:file") && unreachable.has("stocks.json:file"), "a failed fetch is not a 404");
 });
 
 test("movers is only checked on weekdays, when some index market trades", () => {

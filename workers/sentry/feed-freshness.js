@@ -11,6 +11,8 @@
  * fetch still stamp the file as new, so per-section times (policy) and a canary quote (Bitcoin trades all
  * week, so its quote time shows whether Yahoo still answers) catch more than the file time alone.
  * Limits are two to three times each timer's interval, so one slow or failed run does not alert.
+ * Feeds marked `quietUntilPublished` (the Wickline jobs, which need credentials set up on the VPS) are not
+ * reported while the site answers 404 for them; once the file exists they alert like the rest.
  */
 
 const MIN = 60_000;
@@ -42,7 +44,8 @@ function moversActive(now) {
 
 /**
  * The files and the timestamps checked in each. `id` names the check in alerts and saved state;
- * `at(json)` returns epoch ms or null; `active(now)` (optional) limits when the check applies.
+ * `at(json)` returns epoch ms or null; `active(now)` (optional) limits when the check applies;
+ * `quietUntilPublished` skips the feed while the site answers 404 for it.
  */
 export const FEEDS = Object.freeze([
   {
@@ -75,6 +78,22 @@ export const FEEDS = Object.freeze([
     file: "forecasts.json", // blogspro-data@forecasts.timer, daily 01:30 UTC
     checks: [{ id: "file", label: "file", maxAgeMs: 26 * HOUR, at: (j) => finitePositive(j?.generatedAt) }],
   },
+  {
+    file: "wickline.json", // blogspro-data@wickline.timer, every 15 min; each section keeps its last good copy
+    quietUntilPublished: true,
+    checks: [
+      { id: "heatmap", label: "sector heatmap", maxAgeMs: HOUR, at: (j) => finitePositive(j?.heatmap?.fetchedAt) },
+      { id: "calendar", label: "Wickline calendar", maxAgeMs: HOUR, at: (j) => finitePositive(j?.calendar?.fetchedAt) },
+    ],
+  },
+  {
+    file: "stocks.json", // blogspro-data@stocks.timer, every 15 min; closes refetched once they are 20 h old
+    quietUntilPublished: true,
+    checks: [
+      { id: "quotes", label: "stock quotes", maxAgeMs: HOUR, at: (j) => finitePositive(j?.fetchedAt) },
+      { id: "history", label: "stock closes", maxAgeMs: 26 * HOUR, at: (j) => finitePositive(j?.historyFetchedAt) },
+    ],
+  },
 ]);
 
 /** "47m", "3h 05m", "2d 2h". */
@@ -94,15 +113,17 @@ function describe(file, check, at, now) {
 
 /**
  * Problems for a run: Map of "<file>:<check id>" to a one-line description. `json` is null when the file
- * could not be fetched or parsed; that is one problem for the file, not one per check.
- * @param {Array<{ feed: typeof FEEDS[number], json: unknown }>} results
+ * could not be fetched or parsed; that is one problem for the file, not one per check, unless the site
+ * answered 404 (`missing`) for a feed that is quiet until first published.
+ * @param {Array<{ feed: typeof FEEDS[number], json: unknown, missing?: boolean }>} results
  * @param {number} now
  * @returns {Map<string, string>}
  */
 export function findProblems(results, now) {
   const problems = new Map();
-  for (const { feed, json } of results) {
+  for (const { feed, json, missing = false } of results) {
     if (json === null || typeof json !== "object") {
+      if (missing && feed.quietUntilPublished) continue;
       problems.set(`${feed.file}:file`, `${feed.file} could not be read`);
       continue;
     }
@@ -161,24 +182,25 @@ export function planAlerts({ previous, problems, now }) {
   return { messages: messages.length ? [messages.join("\n\n")] : [], state };
 }
 
+const HTTP_NOT_FOUND = 404;
+
+/** { json, missing }: json null when unreadable; missing true only when the site answered 404. */
 async function fetchJson(fetchImpl, url) {
   try {
     const res = await fetchImpl(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
-    return res.ok ? await res.json() : null;
+    if (!res.ok) return { json: null, missing: res.status === HTTP_NOT_FOUND };
+    return { json: await res.json(), missing: false };
   } catch {
-    return null;
+    return { json: null, missing: false };
   }
 }
 
 /**
- * Every feed's file as readers get it ({ feed, json }, json null when unreadable). The query string stops
+ * Every feed's file as readers get it ({ feed, json, missing }; see fetchJson). The query string stops
  * any cache between here and the web server from answering for it.
  */
 export function fetchFeeds({ fetchImpl = fetch, baseUrl, now }) {
-  return Promise.all(FEEDS.map(async (feed) => ({
-    feed,
-    json: await fetchJson(fetchImpl, `${baseUrl}/data/${feed.file}?check=${now}`),
-  })));
+  return Promise.all(FEEDS.map(async (feed) => ({ feed, ...(await fetchJson(fetchImpl, `${baseUrl}/data/${feed.file}?check=${now}`)) })));
 }
 
 /**
