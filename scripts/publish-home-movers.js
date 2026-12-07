@@ -29,7 +29,7 @@ const MARKET_HOURS = Object.freeze({
 
 export const INDICES = Object.freeze([
   { id: 'nifty50', name: 'Nifty 50', market: 'IN', currency: 'INR' },
-  { id: 'sensex', name: 'Sensex', market: 'IN', currency: 'INR', note: 'NSE prices of the Sensex members' },
+  { id: 'sensex', name: 'Sensex', market: 'IN', currency: 'INR', note: 'BSE prices of the Sensex members' },
   { id: 'niftyBank', name: 'Nifty Bank', market: 'IN', currency: 'INR' },
   { id: 'sp500', name: 'S&P 500', market: 'US', currency: 'USD' },
   { id: 'nasdaq100', name: 'Nasdaq-100', market: 'US', currency: 'USD', note: 'Nasdaq-100 members; the Composite has about 3,300 stocks' },

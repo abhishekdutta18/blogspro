@@ -15,15 +15,17 @@
     <h2 id="policy-heading" class="section-title">India macro and policy</h2>
   </div>
 
-  <dl class="mb-10 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4" data-macro-tiles>
+  <dl class="mb-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4" data-macro-tiles>
     <div class="col-span-full text-sm text-ink-3">Loading India macro data…</div>
   </dl>
+  <div class="mb-10 grid gap-x-10 gap-y-6 sm:grid-cols-3" data-macro-more></div>
 
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
     <div>
       <h3 class="font-serif text-xl font-semibold">RBI policy rates</h3>
       <p class="mt-1 text-xs text-ink-3" data-policy-rbi-label>Loading from rbi.org.in…</p>
       <dl class="mt-4 divide-y divide-rule text-sm" data-policy-rates></dl>
+      <div data-policy-reference></div>
 
       <h3 class="mt-8 text-xs uppercase tracking-[0.14em] text-ink-3">Latest from RBI</h3>
       <ul class="mt-2 divide-y divide-rule text-sm" data-policy-releases></ul>
@@ -48,7 +50,7 @@
   </div>
 
   <p class="mt-6 text-xs text-ink-3">
-    Sources: <a class="underline" href="https://www.rbi.org.in/" rel="noopener">Reserve Bank of India</a>;
+    Sources: <a class="underline" href="https://www.rbi.org.in/" rel="noopener">Reserve Bank of India</a> (rates; exchange rates are FBIL reference rates);
     <a class="underline" href="https://esankhyiki.mospi.gov.in/" rel="noopener">MoSPI</a> (CPI, WPI, IIP, GDP, PLFS);
     calendar from <span data-policy-calendar-source><a class="underline" href="https://www.forexfactory.com/calendar" rel="noopener">Forex Factory</a></span>.
     Growth and inflation are year on year.
@@ -57,7 +59,7 @@
 </section>
 
 <script>
-  import { loadPolicy, formatIst, formatRate, formatIndicator } from '../lib/policy.js';
+  import { loadPolicy, formatIst, formatRate, formatIndicator, formatDay, formatRange, formatFx, macroSections, isLevel } from '../lib/policy.js';
   import { loadWickline, pickCalendar } from '../lib/wickline.js';
 
   const MISSING = '—';
@@ -83,8 +85,6 @@
     return node;
   };
 
-  // Levels are shown unsigned; growth and inflation carry a sign.
-  const LEVELS = new Set(['unemployment']);
 
   function tile(label, value, note) {
     const box = el('div');
@@ -92,10 +92,54 @@
     return box;
   }
 
+  // Levels (shares of the population) are shown unsigned; growth and inflation carry a sign.
+  const formatMacro = (i) => formatIndicator(i.value, { signed: !isLevel(i.key) });
+
+  /** A compact list row: label on the left, value and period on the right. */
+  function detailRow(label, value, note) {
+    const row = el('div', 'flex items-baseline justify-between gap-3 py-1.5');
+    const right = el('dd', 'shrink-0 text-right');
+    right.append(el('span', 'font-mono num font-medium', value));
+    if (note) right.append(el('span', 'ml-2 text-xs text-ink-3 num', note));
+    row.append(el('dt', 'text-ink-2', label), right);
+    return row;
+  }
+
+  function detailBlock(title, rows, note) {
+    const block = el('div');
+    block.append(el('h3', 'text-xs uppercase tracking-[0.14em] text-ink-3', title));
+    if (note) block.append(el('p', 'mt-0.5 text-xs text-ink-3', note));
+    const list = el('dl', 'mt-1 divide-y divide-rule text-sm');
+    list.append(...rows);
+    block.append(list);
+    return block;
+  }
+
   function renderTiles(root, data) {
-    const tiles = (data?.macro?.indicators ?? []).map((i) => tile(i.label, formatIndicator(i.value, { signed: !LEVELS.has(i.key) }), i.period));
+    const { headline, groups } = macroSections(data?.macro?.indicators ?? []);
+    const tiles = headline.map((i) => tile(i.label, formatMacro(i), i.period));
     root.querySelector('[data-macro-tiles]')
       .replaceChildren(...(tiles.length ? tiles : [el('div', 'col-span-full text-sm text-ink-3', 'India macro data is unavailable right now.')]));
+    root.querySelector('[data-macro-more]')
+      .replaceChildren(...groups.map((g) => detailBlock(g.title, g.items.map((i) => detailRow(i.label, formatMacro(i), i.period)))));
+  }
+
+  function renderReference(root, reference) {
+    const blocks = [];
+    if (reference?.lending.length) {
+      blocks.push(detailBlock('Lending and deposit rates', reference.lending.map((l) => detailRow(l.label, formatRange(l)))));
+    }
+    if (reference?.callMoney) {
+      const asOn = reference.callMoney.asOn ? `as on ${formatDay(reference.callMoney.asOn)}` : '';
+      blocks.push(detailBlock('Money market', [detailRow('Call money rate', formatRange(reference.callMoney), asOn)]));
+    }
+    if (reference?.fx) {
+      const note = reference.fx.asOn ? `Rupees per unit, ${formatDay(reference.fx.asOn)}` : 'Rupees per unit';
+      const rows = reference.fx.rates.map((r) => detailRow(r.per === 1 ? r.label : `${r.label} (per ${r.per.toLocaleString('en-IN')})`, formatFx(r)));
+      blocks.push(detailBlock('FBIL reference rates', rows, note));
+    }
+    blocks.forEach((b) => b.classList.add('mt-8'));
+    root.querySelector('[data-policy-reference]').replaceChildren(...blocks);
   }
 
   function renderRbi(root, rbi) {
@@ -104,12 +148,13 @@
       row.append(el('dt', 'text-ink-2', rate.label), el('dd', 'font-mono num font-medium', formatRate(rate.value)));
       return row;
     });
-    if (rbi.usdInr) {
+    if (rbi.usdInr && !rbi.reference?.fx) {
       const row = el('div', 'flex justify-between py-2');
       row.append(el('dt', 'text-ink-2', 'USD/INR (RBI)'), el('dd', 'font-mono num font-medium', rbi.usdInr.toFixed(4)));
       rows.push(row);
     }
     root.querySelector('[data-policy-rates]').replaceChildren(...rows);
+    renderReference(root, rbi.reference);
     root.querySelector('[data-policy-rbi-label]').textContent = `Checked ${formatIst(rbi.fetchedAt)}`;
 
     const releases = rbi.releases.map((release) => {
