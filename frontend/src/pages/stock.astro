@@ -1,7 +1,8 @@
 ---
 /**
- * Stock chart page — /stock.html?symbol=&range=. Read-only price and candles for one NSE share or
- * index, from the site's /api/market routes, drawn with Vela.
+ * Stock chart page — /stock.html?symbol=&range=. Read-only candles for NSE shares and indices in
+ * Vela's workspace shell, fed by the site's /api/market routes. The heading, price and URL follow
+ * the active chart. Charts are for the signed-in admin; the price and day figures are public.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { siteConfig } from '../data/siteConfig';
@@ -21,23 +22,15 @@ import { RANGES } from '../lib/stock.js';
       </p>
     </div>
 
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <form class="relative w-full sm:w-80" role="search" data-search>
-        <label class="sr-only" for="stock-search">Search a symbol or company</label>
-        <input id="stock-search" type="search" autocomplete="off" maxlength="40" placeholder="Search a symbol or company"
-          class="w-full border border-rule bg-paper px-3 py-2 text-sm text-ink" />
-        <ul class="absolute z-20 mt-1 w-full border border-rule bg-paper text-sm" data-results hidden></ul>
-      </form>
-      <div class="flex border border-rule font-mono text-xs" role="group" aria-label="Chart range">
-        {RANGES.map((range) => (
-          <button type="button" data-range={range} aria-pressed="false"
-            class="px-3 py-2 text-ink-3 aria-pressed:bg-ink aria-pressed:text-paper">{range}</button>
-        ))}
-      </div>
+    <div class="flex w-fit border border-rule font-mono text-xs" role="group" aria-label="Chart range" data-ranges>
+      {RANGES.map((range) => (
+        <button type="button" data-range={range} aria-pressed="false"
+          class="px-3 py-2 text-ink-3 aria-pressed:bg-ink aria-pressed:text-paper">{range}</button>
+      ))}
     </div>
 
     <p class="mt-4 border border-rule py-24 text-center text-sm text-ink-3" role="status" data-message>Loading…</p>
-    <div class="mt-4 h-[360px] sm:h-[460px]" data-chart hidden></div>
+    <div class="mt-4 h-[520px] sm:h-[640px] border border-rule" data-chart hidden></div>
 
     <dl class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 border-t border-rule pt-3 text-sm">
       {[['open', 'Day open'], ['high', 'Day high'], ['low', 'Day low'], ['volume', 'Volume']].map(([key, label]) => (
@@ -49,42 +42,65 @@ import { RANGES } from '../lib/stock.js';
 </BaseLayout>
 
 <style is:global>
-  [data-chart] span:has(> .vela-ind-close) { display: none !important; }
+  /* Vela styles itself in CSS layers, which the site's unlayered reset would override. */
+  [data-chart] *,
+  [data-chart] *::before,
+  [data-chart] *::after {
+    all: revert-layer;
+  }
+
+  /* Vela's range chips ask for candle sizes the site does not serve. */
+  [data-chart] .vela-widget-bottombar,
+  [data-chart] .vela-tfd-heading:has(+ .vela-tfd-ranges),
+  [data-chart] .vela-tfd-ranges {
+    display: none;
+  }
 </style>
 
 <script>
   import {
-    parseQuery, toQuery, chartTheme, chartOptions, CHART_SETTINGS, toBars, sameCandles, followView, priceNote, createLatest, fetchHistory, searchSymbols, stateMessage,
+    parseQuery, toQuery, chartTheme, workspaceOptions, rangeFor, rangePreset, TIMEFRAMES, CHART_SETTINGS,
+    priceNote, createLatest, stateMessage, chartRefusal, refusalNotice,
   } from '../lib/stock.js';
+  import { createProvider } from '../lib/chart-provider.js';
+  import {
+    plainSymbol, createStorage, createDrawingStore, followDrawings, recolor, themedStorage,
+  } from '../lib/chart-memory.js';
   import { fetchQuotes, formatChange, staleLabel } from '../../../js/market-api.js';
 
   const REFRESH_MS = 60_000;
-  const SEARCH_DELAY_MS = 200;
 
   const $ = <T extends Element = HTMLElement>(selector: string) => document.querySelector(selector) as unknown as T;
-  const chartEl = $('[data-chart]');
+  const chartEl = $<HTMLElement>('[data-chart]');
   const messageEl = $('[data-message]');
-  const input = $<HTMLInputElement>('#stock-search');
-  const resultsEl = $('[data-results]');
   const rangeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-range]')];
 
-  const latestHistory = createLatest();
+  const latestOpen = createLatest();
   const latestQuote = createLatest();
-  const latestSearch = createLatest();
   const number = (value: number | null) =>
     Number.isFinite(value) ? (value as number).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—';
   const text = (selector: string, value: string) => { $(selector).textContent = value; };
+  const dailyAsLetter = (timeframe: string) => timeframe.replace(/^1(?=[DW]$)/, '');
+
+  const storage = createStorage(() => localStorage);
+  const drawingStore = createDrawingStore(storage);
+  const chartNotes = new Map<string, string>(); // "symbol|timeframe" -> how old its candles are
+  const followed = new Map<string, () => void>(); // cell id -> stop following it
 
   let query = parseQuery(location.search);
-  let chart: any = null;
-  let drawn = ''; // the "symbol|range" on screen
-  let shown: any[] | null = null; // its candles
+  let workspace: any = null;
+  let provider: any = null;
+  let velaModules: Promise<any[]> | null = null;
+  let pending: { cell: string; range: string } | null = null; // a range waiting for its candles
   let quoted = ''; // the symbol whose price is on screen
-  let velaModule: Promise<any> | null = null;
+  let shown: ReturnType<typeof theme>; // the theme the open charts are drawn in
+  let asked = ''; // the symbol whose price was last requested by a heading change
+  let refused = false; // this reader may not see charts
 
   const loadVela = () => {
-    velaModule ??= import('@luxalgo/vela').catch((error) => { velaModule = null; throw error; });
-    return velaModule;
+    velaModules ??= Promise.all([import('@luxalgo/vela'), import('@luxalgo/vela/workspace')])
+      .catch((error) => { velaModules = null; throw error; });
+    return velaModules;
   };
 
   function theme() {
@@ -96,61 +112,19 @@ import { RANGES } from '../lib/stock.js';
     });
   }
 
-  function clearChart() {
-    chart?.destroy();
-    chart = null;
-    drawn = '';
-    shown = null;
-    chartEl.replaceChildren();
+  function renderAsOf() {
+    const cell = workspace?.active;
+    const key = cell ? `${plainSymbol(cell.chart.market.symbol)}|${dailyAsLetter(cell.timeframe)}` : '';
+    text('[data-asof]', chartNotes.get(key) ?? '');
   }
 
-  function showMessage(message: string) {
-    clearChart();
-    chartEl.hidden = true;
-    messageEl.textContent = message;
-    messageEl.hidden = false;
-  }
-
-  function draw(Vela: any, candles: unknown[], range: string) {
-    clearChart();
-    messageEl.hidden = true;
-    chartEl.hidden = false;
-    chart = new Vela(chartEl, chartOptions(candles, range, theme()));
-    chart.renderer.set(CHART_SETTINGS);
-  }
-
-  /** Puts newer candles into the chart on screen without rebuilding it, so the zoom survives. */
-  async function update(candles: any[], range: string) {
-    if (sameCandles(shown, candles)) return;
-    const oldLast = toBars(shown!, range).at(-1)!.time;
-    const data = toBars(candles, range);
-    shown = candles;
-    const last = data.at(-1)!.time;
-    const room = last - (data.at(-2)?.time ?? last);
-    await chart.setMarket({ data, visibleRange: followView(chart.getVisibleRange(), oldLast, last, room) });
-  }
-
-  async function loadHistory() {
-    const { symbol, range } = query;
-    const wanted = `${symbol}|${range}`;
-    if (!symbol) { showMessage(stateMessage({ status: 400 })!); return; }
-    if (drawn !== wanted) showMessage('Loading…');
-    try {
-      const [body, vela] = await latestHistory(Promise.all([fetchHistory(symbol, range), loadVela()]));
-      const message = stateMessage({ candles: body.data.candles });
-      text('[data-name]', body.data.name);
-      if (message) { showMessage(message); return; }
-      if (drawn === wanted) await update(body.data.candles, range);
-      else draw(vela.Vela, body.data.candles, range);
-      drawn = wanted;
-      shown = body.data.candles;
-      text('[data-asof]', `Chart: ${staleLabel(body.meta)}`);
-    } catch (error: any) {
-      console.warn('[stock] history:', error.message);
-      // A failed refresh keeps the chart that is already showing this symbol and range.
-      if (drawn === wanted) text('[data-asof]', 'Stale · the last refresh failed');
-      else showMessage(stateMessage({ status: error.status })!);
-    }
+  function onStatus({ symbol, timeframe, meta, failed, status }: any) {
+    const notice = failed ? refusalNotice(status) : null;
+    // Later, so Vela is not destroyed in the middle of its own load.
+    if (notice) { setTimeout(() => refuse(notice)); return; }
+    chartNotes.set(`${symbol}|${dailyAsLetter(timeframe)}`,
+      failed ? 'Chart: Stale · the last refresh failed' : `Chart: ${staleLabel(meta)}`);
+    renderAsOf();
   }
 
   function showQuote(quote: any) {
@@ -179,90 +153,174 @@ import { RANGES } from '../lib/stock.js';
     }
   }
 
-  function render() {
-    text('[data-symbol]', query.symbol ?? '—');
-    if (quoted !== query.symbol) text('[data-name]', '');
-    text('[data-asof]', '');
+  async function renderHeading() {
+    const { symbol } = query;
+    text('[data-symbol]', symbol ?? '—');
+    if (quoted !== symbol) text('[data-name]', '');
     rangeButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.range === query.range)));
-    loadQuote();
-    loadHistory();
-  }
-
-  function go(next: { symbol: string | null; range: string }) {
-    query = next;
-    if (next.symbol) history.pushState(null, '', toQuery(next as { symbol: string; range: string }));
-    render();
-  }
-
-  function closeResults() {
-    resultsEl.replaceChildren();
-    resultsEl.hidden = true;
-  }
-
-  function choose(symbol: string) {
-    input.value = '';
-    closeResults();
-    go({ symbol, range: query.range });
-  }
-
-  function showResults(results: { symbol: string; name: string }[]) {
-    const items = results.map(({ symbol, name }) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'block w-full px-3 py-2 text-left hover:bg-sunk';
-      button.textContent = `${symbol} · ${name}`;
-      button.addEventListener('click', () => choose(symbol));
-      const item = document.createElement('li');
-      item.append(button);
-      return item;
-    });
-    if (!items.length) {
-      const none = document.createElement('li');
-      none.className = 'px-3 py-2 text-ink-3';
-      none.textContent = 'No match';
-      items.push(none);
-    }
-    resultsEl.replaceChildren(...items);
-    resultsEl.hidden = false;
-  }
-
-  async function search(value: string) {
+    renderAsOf();
+    if (symbol !== asked) { asked = symbol ?? ''; loadQuote(); }
     try {
-      // An empty box still counts as the newest request, so late replies stay hidden.
-      const results = await latestSearch(value ? searchSymbols(value) : Promise.resolve(null));
-      if (results) showResults(results);
-      else closeResults();
+      const entry = symbol ? await provider?.find(symbol) : undefined;
+      if (entry && query.symbol === symbol && quoted !== symbol) text('[data-name]', entry.description);
     } catch (error: any) {
-      console.warn('[stock] search:', error.message);
-      closeResults();
+      console.warn('[stock] symbol list:', error.message);
     }
   }
 
-  let searchTimer = 0;
-  input.addEventListener('input', () => {
-    clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(() => search(input.value.trim()), SEARCH_DELAY_MS);
-  });
-  $('[data-search]').addEventListener('submit', (event) => {
-    event.preventDefault();
-    resultsEl.querySelector('button')?.click();
-  });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeResults(); });
-  document.addEventListener('click', (event) => {
-    if (!$('[data-search]').contains(event.target as Node)) closeResults();
-  });
-  rangeButtons.forEach((button) =>
-    button.addEventListener('click', () => go({ symbol: query.symbol, range: button.dataset.range! })));
-  window.addEventListener('popstate', () => { query = parseQuery(location.search); render(); });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => chart?.setTheme(theme()));
+  /** Brings the heading and URL in line with the active chart. */
+  function syncActive() {
+    const cell = workspace?.active;
+    if (!cell) return;
+    const symbol = plainSymbol(cell.chart.market.symbol);
+    const range = rangeFor(cell.timeframe, query.range);
+    if (symbol !== query.symbol || range !== query.range) {
+      query = { symbol, range };
+      history.replaceState(null, '', toQuery({ symbol, range }));
+    }
+    renderHeading();
+  }
+
+  function follow(cell: any) {
+    if (followed.has(cell.id)) return;
+    cell.chart.renderer.set({ countdown: CHART_SETTINGS.countdown });
+    const stopDrawings = followDrawings(cell.chart, drawingStore, () => workspace.cells().map((c: any) => c.chart));
+    const stopMarket = cell.chart.on('market:changed', () => {
+      if (pending?.cell === cell.id) {
+        // A change made in Vela's own toolbar meanwhile keeps the view Vela gives it.
+        const wanted = TIMEFRAMES[pending.range as keyof typeof TIMEFRAMES];
+        if (dailyAsLetter(cell.timeframe) === wanted) cell.chart.setVisibleRangePreset(rangePreset(pending.range));
+        pending = null;
+      }
+      if (workspace.active.id === cell.id) syncActive();
+    });
+    followed.set(cell.id, () => { stopDrawings(); stopMarket(); });
+  }
+
+  function unfollow(id: string) {
+    followed.get(id)?.();
+    followed.delete(id);
+  }
+
+  /**
+   * Sets the active chart to a range: its candle size, then the part of it to show.
+   * `loading` says the chart is already fetching other candles, so the view has to wait for them.
+   */
+  function showRange(range: string, loading = false) {
+    const cell = workspace.active;
+    const timeframe = TIMEFRAMES[range as keyof typeof TIMEFRAMES];
+    const resizes = dailyAsLetter(cell.timeframe) !== timeframe;
+    pending = loading || resizes ? { cell: cell.id, range } : null;
+    if (resizes) cell.setTimeframe(timeframe);
+    else if (!loading) cell.chart.setVisibleRangePreset(rangePreset(range));
+  }
+
+  function closeShell() {
+    [...followed.keys()].forEach(unfollow); // first, so teardown cannot save an empty chart
+    workspace?.destroy();
+    workspace = null;
+    pending = null;
+    chartEl.replaceChildren();
+    chartEl.hidden = true;
+  }
+
+  function showMessage(message: string, link?: { href: string; label: string }) {
+    closeShell();
+    messageEl.textContent = message;
+    if (link) {
+      const anchor = document.createElement('a');
+      anchor.href = link.href;
+      anchor.textContent = link.label;
+      anchor.className = 'ml-2 underline';
+      messageEl.append(anchor);
+    }
+    messageEl.hidden = false;
+  }
+
+  /** Takes the charts and their controls away from a reader who may not see them. */
+  function refuse(notice: { message: string; link?: { href: string; label: string } }) {
+    refused = true;
+    $('[data-ranges]').classList.add('hidden');
+    text('[data-asof]', '');
+    showMessage(notice.message, notice.link);
+  }
+
+  function openShell(Workspace: any) {
+    messageEl.hidden = true;
+    chartEl.hidden = false;
+    shown = theme();
+    workspace = new Workspace(chartEl, workspaceOptions({
+      query, provider, theme: shown, storage: themedStorage(storage, theme),
+    }));
+    workspace.cells().forEach(follow);
+    workspace.on('cell:created', ({ id }: { id: string }) => follow(workspace.cell(id)));
+    workspace.on('cell:destroyed', ({ id }: { id: string }) => unfollow(id));
+    workspace.on('cell:active', syncActive);
+  }
+
+  /** Redraws the open charts in the site's colours after a light or dark switch. */
+  function applyColourScheme() {
+    if (!workspace) return;
+    const next = theme();
+    for (const { chart } of workspace.cells()) {
+      const config = chart.renderer.getConfig();
+      if (config) chart.renderer.applyConfig(JSON.parse(recolor(JSON.stringify(config), shown, next)));
+    }
+    workspace.setTheme(next);
+    shown = next;
+  }
+
+  /** Shows the URL's symbol and range, which win over whatever the saved workspace holds. */
+  async function openQuery() {
+    const wanted = query;
+    renderHeading();
+    try {
+      const notice = refusalNotice(await latestOpen(chartRefusal()));
+      if (notice) { refuse(notice); return; }
+      refused = false;
+      $('[data-ranges]').classList.remove('hidden');
+      const [vela, shell] = await loadVela();
+      provider ??= createProvider({
+        UnavailableError: vela.DataUnavailableError, onStatus, isHidden: () => document.hidden,
+      });
+      const entry = await latestOpen(wanted.symbol ? provider.find(wanted.symbol) : Promise.resolve(undefined));
+      if (!entry) {
+        showMessage(stateMessage({ status: 400 })!, { href: '/stock.html', label: 'Open the default chart' });
+        return;
+      }
+      if (!workspace) openShell(shell.VelaWorkspace);
+      query = wanted;
+      const switches = plainSymbol(workspace.active.chart.market.symbol) !== wanted.symbol;
+      workspace.active.setSymbol(`nse:${wanted.symbol}`);
+      showRange(wanted.range, switches);
+      await workspace.active.chart.ready();
+      if (query === wanted) workspace.active.chart.setVisibleRangePreset(rangePreset(wanted.range));
+      renderHeading();
+    } catch (error: any) {
+      console.warn('[stock] chart:', error.message);
+      // Closing the charts on a refusal can fail this load; the refusal is the thing to say.
+      if (!refused) showMessage(stateMessage({})!);
+    }
+  }
+
+  rangeButtons.forEach((button) => button.addEventListener('click', () => {
+    if (!workspace) return;
+    query = { ...query, range: button.dataset.range! };
+    if (query.symbol) history.pushState(null, '', toQuery(query as { symbol: string; range: string }));
+    showRange(query.range);
+    renderHeading();
+  }));
+  window.addEventListener('popstate', () => { query = parseQuery(location.search); openQuery(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyColourScheme);
 
   function refresh() {
-    if (document.hidden || !query.symbol) return;
-    loadQuote();
-    if (query.range === '1D') loadHistory();
+    if (!document.hidden && query.symbol) loadQuote();
   }
   setInterval(refresh, REFRESH_MS);
-  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('visibilitychange', () => {
+    refresh();
+    if (!document.hidden) provider?.refresh();
+  });
 
-  render();
+  openQuery();
 </script>

@@ -1,6 +1,7 @@
 /**
  * Logic of the stock chart page (pages/stock.astro) that needs no DOM: the URL, the chart theme,
- * the two site routes it reads, and what to say when there is nothing to draw.
+ * the workspace shell's options, the history route, who may see a chart, and what to say when there
+ * is nothing to draw.
  */
 
 import { staleLabel } from '../../../js/market-api.js';
@@ -63,29 +64,46 @@ export function toBars(candles, range) {
 /** Renderer settings: exchange time, and no countdown because these candles are not live. */
 export const CHART_SETTINGS = Object.freeze({ timezone: 'Asia/Kolkata', countdown: false });
 
-/** Vela's constructor options. The page shows candles only, so the drawing toolbar is off. */
-export function chartOptions(candles, range, theme) {
-  return { data: toBars(candles, range), timeframe: TIMEFRAMES[range], theme, drawings: false };
-}
-
-const CANDLE_FIELDS = ['time', 'open', 'high', 'low', 'close', 'volume'];
-
-/** @returns {boolean} true when a refresh brought nothing new, so the chart can be left alone */
-export function sameCandles(before, after) {
-  return Boolean(before) && before.length === after.length
-    && before.every((candle, i) => CANDLE_FIELDS.every((field) => candle[field] === after[i][field]));
-}
-
+const NAMESPACE = 'nse';
+const SHELL_TIMEFRAMES = Object.freeze(['5', '30', 'D', 'W']);
+const RANGE_OF_TIMEFRAME = Object.freeze({ 5: '1D', 30: '1M', D: '1Y', W: '5Y' });
 /**
- * The range to show after new candles arrive: a view that reaches the newest candle moves on with
- * it at the same zoom, with one candle of room on its right; a view scrolled into history stays put.
- * @param {{from: number, to: number}|null} view @param {number} oldLast @param {number} newLast
- * @param {number} [room] the time one candle takes
+ * Options for Vela's workspace shell. The alerts bell is left out because nothing raises an alert
+ * here. The bottom bar stays on because Vela's phone toolbar comes with it; the page hides the
+ * desktop one, whose range chips ask for timeframes the site does not serve.
  */
-export function followView(view, oldLast, newLast, room = 0) {
-  if (!view) return undefined;
-  if (view.to < oldLast) return view;
-  return { from: view.from + (newLast - oldLast), to: newLast + room };
+export function workspaceOptions({ query, provider, storage, theme }) {
+  return {
+    symbol: `${NAMESPACE}:${query.symbol}`,
+    timeframe: TIMEFRAMES[query.range],
+    providers: { [NAMESPACE]: () => provider },
+    timeframes: [...SHELL_TIMEFRAMES],
+    layout: '1',
+    live: true, // Vela asks a provider for updates only then; ours polls every 60 s
+    bottombar: true,
+    sidebar: true,
+    topbar: {
+      left: ['symbol', 'compare', 'timeframes', 'style', 'layout', 'indicators', 'undo-redo'],
+      right: ['panels', 'screenshot', 'fullscreen'],
+    },
+    persist: 'blogspro-chart',
+    storage,
+    theme,
+    timezone: 'Asia/Kolkata',
+    drawings: { clearOnSymbolChange: true },
+  };
+}
+
+/** The range to mark for a chart's timeframe: `current` when it uses it, else the usual one. */
+export function rangeFor(timeframe, current) {
+  const plain = timeframe.replace(/^1(?=[DW]$)/, '');
+  if (TIMEFRAMES[current] === plain) return current;
+  return RANGE_OF_TIMEFRAME[plain] ?? current;
+}
+
+/** Vela's name for the part of a range's candles to show; 1D and 5Y show everything loaded. */
+export function rangePreset(range) {
+  return ['1M', '6M', '1Y'].includes(range) ? range : 'ALL';
 }
 
 /** @param {{failed?: boolean, meta?: {asOf: string, stale: boolean}}} outcome of the price request */
@@ -120,8 +138,31 @@ export function fetchHistory(symbol, range, fetchImpl = browserFetch) {
   return read(`history?${new URLSearchParams({ symbol, range })}`, fetchImpl);
 }
 
-export async function searchSymbols(q, fetchImpl = browserFetch) {
-  return (await read(`search?${new URLSearchParams({ q })}`, fetchImpl)).data.results;
+/**
+ * Asks the site whether this reader may see charts. The history route enforces the same rule;
+ * this only spares a refused reader the chart download and says why there is none.
+ * @returns {Promise<401|403|null>} null for the admin, else what the history route would answer
+ */
+export async function chartRefusal(fetchImpl = browserFetch) {
+  const response = await fetchImpl('/api/market/access');
+  if (response.ok) return null;
+  if (response.status === 401 || response.status === 403) return response.status;
+  throw new Error(`Access check failed: ${response.status}`);
+}
+
+const REFUSALS = Object.freeze({
+  401: Object.freeze({
+    message: 'Sign in as the site admin to see charts',
+    // Authentik signs the admin in and returns to the chart page.
+    link: Object.freeze({ href: '/auth/login/authentik', label: 'Sign in' }),
+  }),
+  // No link: someone Authentik already signed in would only come back to this same notice.
+  403: Object.freeze({ message: 'Charts are available to the site admin only' }),
+});
+
+/** @returns {{message: string, link?: {href: string, label: string}}|null} null unless access was refused */
+export function refusalNotice(status) {
+  return REFUSALS[status] ?? null;
 }
 
 /**

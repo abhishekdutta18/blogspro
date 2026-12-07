@@ -7,8 +7,8 @@ which hid generation failures and ran from a crontab with no overlap protection.
 | Timer | Schedule (UTC) | Tome type | Generation limit |
 |-------|----------------|-----------|------------------|
 | `blogspro-pulse@hourly.timer` | 08:00, 16:00, 22:00 IST | market edition | 45 min |
-| `blogspro-pulse@daily.timer` | 00:00 | article | 2 h |
-| `blogspro-pulse@weekly.timer` | Sunday 01:00 | tome | 5 h |
+| `blogspro-pulse@daily.timer` | 00:00 | daily strategy (edition pipeline) | 2 h |
+| `blogspro-pulse@weekly.timer` | Sunday 01:00 | weekly review (edition pipeline) | 5 h |
 | `blogspro-pulse@pages.timer` | 08:15 | none (page build + sync only) | n/a |
 
 Page builds read Firestore, whose free quota resets at midnight Pacific (07:00/08:00 UTC); every build
@@ -52,6 +52,68 @@ publishes prices and headlines, marked as missing commentary. Run a specific edi
 
 ```bash
 node scripts/generate-institutional-tome.js --freq=hourly --type=briefing --force --edition=morning
+```
+
+## Daily strategy and weekly review
+
+`daily` and `weekly` run the same pipeline as the editions (`REPORTS` in `scripts/lib/market-edition/editions.js`):
+3 analyst-board calls plus overview, news and view, about 6 AI calls per run. They used to run the 17-vertical
+swarm, roughly 100-170 large calls per run, which ran the shared free-tier quotas dry (one Groq org behind three
+pool nodes, the Workers AI daily allowance). The weekly review quotes every move over the last 5 sessions and
+gets a digest of the week's edition titles and summaries from the edition snapshots, so it needs no extra research
+calls. `REPORT_ENGINE=swarm` in the environment brings back the old swarm for a run; monthly still uses it.
+
+```bash
+node scripts/generate-institutional-tome.js --freq=daily --type=article --force
+node scripts/generate-institutional-tome.js --freq=weekly --type=tome --force
+```
+
+### Token budget
+
+Every edition-pipeline call goes through `scripts/lib/token-budget.js`. Before sending a call it estimates
+prompt tokens (4 characters each) plus a 2,500-token reply reserve, and refuses the call when that would pass:
+
+| Cap | Default | Override |
+|-----|---------|----------|
+| Per run, hourly / daily / weekly | 40k / 40k / 50k | `TOKEN_BUDGET_HOURLY_RUN`, `TOKEN_BUDGET_DAILY_RUN`, `TOKEN_BUDGET_WEEKLY_RUN` |
+| All runs in any rolling 24 hours | 200k | `TOKEN_BUDGET_DAY` |
+
+A refused section is not retried; the piece publishes with what it has (prices, headlines, and any sections
+already written), marked as missing commentary if the overview was refused. The 24-hour window rolls, like Groq's limits, so the 00:00 UTC daily run still counts the previous evening's
+editions; hourly editions go through the same wrapper and record their spend. Each call is recorded in
+`/var/lib/blogspro-pulse/token-ledger.json` (the unit's state directory; `TOKEN_LEDGER_FILE` overrides) and logged
+at the end of each run as `🪙 [Budget]`. The figures are estimates for pacing, not provider billing: tune the caps
+from the ledger after a few days of runs.
+
+Calls are also paced to `AI_PACE_TPM` tokens per minute (default 8,000, Groq's free-tier limit; `0` turns it off).
+Back-to-back calls otherwise hit Groq's 429 and fall over to providers that cap or garble long JSON replies; a run
+now takes a few minutes longer (journal: `⏳ [Pace]`). A reply that is still cut off keeps its complete fields
+(`json-reply.js` repairs truncated JSON) instead of losing the whole section.
+
+An edition measures about 18k estimated tokens (about 12k in, 6k out over 6 calls); the run caps are about 2x
+that, room for one retry per section but not a retry storm. Each ledger entry records the call role and the
+in/out split, so the report shows where the spend goes:
+
+```bash
+cd /var/www/blogspro && STATE_DIRECTORY=/var/lib/blogspro-pulse npm run -s token-report
+journalctl -u 'blogspro-pulse@*' --since today | grep Budget
+```
+
+## PDF copies
+
+Every edition, daily strategy and weekly review also gets a PDF next to its page (same name, `.pdf`). The page then
+shows a "Download PDF" link, and the JSON manifest gets a `pdf` field. `scripts/lib/market-edition/edition-pdf.js`
+renders the page's own print layout in headless Chrome with JavaScript off and all network requests blocked; it
+takes about 15 s and the file is about 0.5 MB. If no browser is found or the render fails, the page publishes
+without a PDF and the journal shows `⚠️ [PDF] Skipped`. `EDITION_PDF=0` turns PDFs off.
+
+The VPS installs node modules with `PUPPETEER_SKIP_DOWNLOAD=true`, and puppeteer has no linux-arm64 Chrome for the
+A1 anyway. Ubuntu's `chromium-browser` is a snap, whose private `/tmp` breaks puppeteer. Use Playwright's arm64
+Chromium (found automatically in `~/.cache/ms-playwright`), or point `PDF_CHROME_PATH` at another browser:
+
+```bash
+cd /var/www/blogspro && npx playwright install chromium     # as ubuntu: ~/.cache/ms-playwright/chromium-*
+sudo npx playwright install-deps chromium                     # system libraries via apt (one time)
 ```
 
 ## Homepage data files

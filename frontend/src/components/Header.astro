@@ -16,7 +16,7 @@ import { siteConfig } from '../data/siteConfig';
         <span class="mt-1.5 block text-xs text-ink-3 tracking-wide">{siteConfig.tagline}</span>
       </a>
       <div class="shrink-0 flex items-center gap-5 text-sm">
-        <a href="/login.html" class="text-ink-2 hover:text-ink underline-offset-4 hover:underline">Sign in</a>
+        <a id="headerAccountLink" href="/login.html" class="text-ink-2 hover:text-ink underline-offset-4 hover:underline">Sign in</a>
         <a href="/#newsletter" class="font-medium text-accent underline-offset-4 hover:underline">Subscribe</a>
       </div>
     </div>
@@ -28,7 +28,31 @@ import { siteConfig } from '../data/siteConfig';
             <a href={item.href} class="hover:text-ink hover:underline underline-offset-4">{item.label}</a>
           </li>
         ))}
+        <li id="headerCharts" hidden>
+          <a href="/stock.html" class="hover:text-ink hover:underline underline-offset-4">Charts</a>
+        </li>
       </ul>
     </nav>
   </div>
 </header>
+
+<script>
+  import { accountLinkFor } from '../lib/accountLink.js';
+
+  // The page is static, so the header starts as "Sign in" and switches to Admin or Account once
+  // the VPS API confirms a session. Any failure leaves "Sign in", which still works.
+  const link = document.getElementById('headerAccountLink');
+  if (link) {
+    fetch('/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(res => (res.ok ? res.json() : null))
+      .then(me => {
+        const target = accountLinkFor(me);
+        if (!target) return;
+        link.href = target.href;
+        link.textContent = target.label;
+        // Cosmetic only: the chart routes check the session themselves.
+        if (me.user.role === 'admin') document.getElementById('headerCharts')?.removeAttribute('hidden');
+      })
+      .catch(() => {});
+  }
+</script>

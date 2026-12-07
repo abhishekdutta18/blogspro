@@ -4,7 +4,7 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { formatLastTrade, latestQuoteTime } from './market-data.js';
+import { PERIODS, formatLastTrade, latestQuoteTime } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
 
@@ -36,11 +36,11 @@ function quoteRow(q) {
     `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${signed(q.changePct, '%')}</td></tr>`;
 }
 
-function marketTables(groups) {
+function marketTables(groups, period) {
   return groups.map((g) => `
     <table class="quotes">
       <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
-      <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">Day</th></tr></thead>
+      <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
       <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
     </table>`).join('');
 }
@@ -65,9 +65,9 @@ function dayMoves(markets, ids) {
 }
 
 /** Charts above the tables. Currencies, yields and commodities stay table-only: "up" means different things there. */
-function marketCharts(markets, histories = []) {
-  const indices = divergingBarChart({ title: 'Equity indices', caption: 'last session vs previous close', items: dayMoves(markets, ['india', 'global']) });
-  const sectors = divergingBarChart({ title: 'NSE sectors', caption: 'last session vs previous close', items: dayMoves(markets, ['sectors']) });
+function marketCharts(markets, histories, period) {
+  const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
+  const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
   const lines = histories.map((h) => lineChart({ title: h.name, points: h.points })).filter(Boolean).join('');
   const bars = [indices, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
@@ -114,12 +114,12 @@ function viewSection(view, board) {
 }
 
 /** The article body (everything below the header); also stored as the edition's content. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [] }) {
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session }) {
   const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
   const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
   return [
     missing,
-    section('Markets', `${marketCharts(markets, histories)}${marketTables(markets)}`),
+    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}`),
     section('What happened', whatHappened(text)),
     section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
     viewSection(text?.view || null, board),
@@ -148,10 +148,17 @@ h3.sub{font-size:1.1rem;margin:1.75rem 0 .5rem}
 .calls{width:100%;border-collapse:collapse;font-size:.92rem;margin:.5rem 0 1rem}.calls th,.calls td{padding:.5rem;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
 .calls thead th{font-size:.75rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}.call{font-weight:700;text-transform:capitalize;white-space:nowrap}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.8rem;color:var(--ink-3)}
-@media (max-width:30rem){h1{font-size:1.6rem}.quotes{font-size:.85rem}.quotes th,.quotes td{padding:.35rem .3rem}}`;
+@media (max-width:30rem){h1{font-size:1.6rem}.quotes{font-size:.85rem}.quotes th,.quotes td{padding:.35rem .3rem}}
+.pdf-link{font-size:.9rem;margin:.5rem 0 0}
+@page{size:A4;margin:16mm 14mm 18mm}
+@media print{:root{--bg:#fff;--ink:#111;--ink-2:#333;--ink-3:#666;--rule:#ccc;--accent:#9a2a1f;--pos:#1f5fae;--neg:#b23a22;--axis:#666;--grid:#ddd;color-scheme:light}
+body{font-size:10.5pt;line-height:1.5}main{max-width:none;padding:0}.home,.bp-share,.pdf-link{display:none!important}
+h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
+.quotes,.calls,.charts svg,figure,.stories li,.board li{break-inside:avoid}p{orphans:3;widows:3}
+a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
-/** Full HTML page for an edition. */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl }) {
+/** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -164,7 +171,7 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}</style>
+<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>
@@ -173,6 +180,7 @@ ${canonical}
 <h1>${escapeHtml(title)}</h1>
 ${summary ? `<p class="lede">${escapeHtml(summary)}</p>` : ''}
 ${SHARE_BUTTON}
+${pdfHref ? `<p class="pdf-link"><a href="${escapeHtml(pdfHref)}" download>Download PDF</a></p>` : ''}
 <article>
 ${body}
 </article>
@@ -181,3 +189,6 @@ ${body}
 </body>
 </html>`;
 }
+
+// Building blocks shared with the daily desk layout (daily-desk-template.js).
+export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails };

@@ -49,14 +49,33 @@ export const INSTRUMENT_GROUPS = Object.freeze([
     id: 'macro',
     title: 'Currencies, rates and commodities',
     instruments: [
-      { symbol: 'USDINR=X', name: 'USD/INR' },
-      { symbol: '^TNX', name: 'US 10Y yield' },
-      { symbol: 'BZ=F', name: 'Brent crude' },
-      { symbol: 'GC=F', name: 'Gold' },
-      { symbol: 'BTC-USD', name: 'Bitcoin' },
+      { symbol: 'USDINR=X', name: 'USD/INR', unit: 'INR per USD' },
+      { symbol: '^TNX', name: 'US 10Y yield', unit: '% yield' },
+      { symbol: 'BZ=F', name: 'Brent crude', unit: 'USD per barrel' },
+      { symbol: 'GC=F', name: 'Gold', unit: 'USD per troy ounce' },
+      { symbol: 'BTC-USD', name: 'Bitcoin', unit: 'USD' },
     ],
   },
 ]);
+
+// Index levels are points; Yahoo still reports the listing currency for them (INR for ^NSEI), which led editions to
+// write "Nifty at 25,819 rupees". Instruments that are not indices carry their own `unit` above.
+const UNIT_BY_SYMBOL = Object.freeze(
+  Object.fromEntries(INSTRUMENT_GROUPS.flatMap((g) => g.instruments).filter((i) => i.unit).map((i) => [i.symbol, i.unit])),
+);
+
+/**
+ * The unit a quote's price is in: the instrument's declared unit, "points" for an index, else its currency.
+ * Looked up by symbol so snapshots saved before units existed still read correctly.
+ * @param {{ symbol?: string, currency?: string }} quote
+ * @returns {string}
+ */
+export function quoteUnit(quote) {
+  const symbol = String(quote.symbol || '');
+  if (UNIT_BY_SYMBOL[symbol]) return UNIT_BY_SYMBOL[symbol];
+  if (symbol.startsWith('^')) return 'points';
+  return quote.currency || '';
+}
 
 /** A positive finite number, else null (Yahoo reports an unknown day high/low as 0). */
 const positiveOrNull = (value) => {
@@ -92,6 +111,16 @@ export function parseChart(json) {
 }
 
 const DAILY = 'interval=1d&range=1d';
+
+/**
+ * The span a quote's change covers. Editions compare with the previous close; the weekly report asks Yahoo for
+ * five daily bars, whose chartPreviousClose is the close before the first bar, so the change is week over week.
+ * `text` is the prompt wording, `column` the table header, `caption` the bar-chart caption.
+ */
+export const PERIODS = Object.freeze({
+  session: Object.freeze({ id: 'session', query: DAILY, text: 'vs previous close', column: 'Day', caption: 'last session vs previous close' }),
+  week: Object.freeze({ id: 'week', query: 'interval=1d&range=5d', text: 'over the last 5 sessions', column: 'Week', caption: 'last 5 sessions' }),
+});
 export const INTRADAY = 'interval=5m&range=1d'; // same quote fields as DAILY, plus today's 5-minute bars
 
 // `points` are the response's bars ([{ t, close }]): one for DAILY, the session so far for INTRADAY.
@@ -134,9 +163,9 @@ export function parseHistory(json) {
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
 }
 
-/** One-month history per HISTORY_INSTRUMENTS entry; a failed fetch yields an empty series. */
-export async function fetchHistories({ fetchImpl = fetch } = {}) {
-  return Promise.all(HISTORY_INSTRUMENTS.map(async (instrument) => {
+/** One-month history per instrument (HISTORY_INSTRUMENTS by default); a failed fetch yields an empty series. */
+export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS } = {}) {
+  return Promise.all(instruments.map(async (instrument) => {
     const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=1mo`;
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -150,12 +179,12 @@ export async function fetchHistories({ fetchImpl = fetch } = {}) {
 }
 
 /** Every group with its quotes, fetched in parallel. Failed instruments carry ok:false. */
-export async function fetchMarketSnapshot({ fetchImpl = fetch } = {}) {
+export async function fetchMarketSnapshot({ fetchImpl = fetch, period = PERIODS.session } = {}) {
   return Promise.all(
     INSTRUMENT_GROUPS.map(async (group) => ({
       id: group.id,
       title: group.title,
-      quotes: await Promise.all(group.instruments.map((i) => fetchQuote(i, fetchImpl))),
+      quotes: await Promise.all(group.instruments.map((i) => fetchQuote(i, fetchImpl, period.query))),
     })),
   );
 }
@@ -195,13 +224,13 @@ export function latestQuoteTime(group) {
 }
 
 /** Plain-text table of the snapshot for the writer prompt, with each market's live/closed status. */
-export function snapshotToText(groups, now = Date.now()) {
+export function snapshotToText(groups, now = Date.now(), period = PERIODS.session) {
   return groups
     .map((group) => {
       const lines = group.quotes.map((q) => {
         if (!q.ok) return `- ${q.name}: unavailable`;
-        const move = q.changePct === null ? 'change n/a' : `${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}% vs previous close`;
-        return `- ${q.name}: ${q.price.toFixed(2)} ${q.currency} (${move}; ${marketStatus(q, now)})`;
+        const move = q.changePct === null ? 'change n/a' : `${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}% ${period.text}`;
+        return `- ${q.name}: ${q.price.toFixed(2)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
       });
       return `${group.title}:\n${lines.join('\n')}`;
     })

@@ -21,7 +21,22 @@ import { initNodeSentry, logSwarmBreadcrumb, captureSwarmError, flushSentry } fr
 import { NewsOrchestrator } from "./lib/news-orchestrator.js";
 import { askAI } from "./lib/ai-service.js";
 import { generateMarketEdition } from "./lib/market-edition/index.js";
-import { saveEditionSnapshot } from "./lib/market-edition/snapshot.js";
+import { saveEditionSnapshot, saveFailedEditionSnapshot } from "./lib/market-edition/snapshot.js";
+import { recentEditionsText } from "./lib/market-edition/week-digest.js";
+import { renderPdf } from "./lib/market-edition/edition-pdf.js";
+import { createBudgetedAskAI, ledgerFile, resolveCaps } from "./lib/token-budget.js";
+import { createPacedAskAI, paceFromEnv } from "./lib/ai-pacer.js";
+
+// Daily and weekly are built by the market-edition pipeline (~6 AI calls) instead of the 17-vertical swarm
+// (~100-170 calls), which ran the shared free-tier quotas dry. REPORT_ENGINE=swarm restores the swarm.
+const REPORT_FREQS = new Set(['daily', 'weekly']);
+const WEEK_DIGEST_HEADER = "THIS WEEK'S EDITIONS (already published; use them for themes and narrative, take figures only from the data above):";
+
+/** The weekly review's extra prompt context: the week's edition titles and summaries, or '' when none. */
+function weeklyContext() {
+  const digest = recentEditionsText();
+  return digest ? `${WEEK_DIGEST_HEADER}\n${digest}` : '';
+}
 import { waitForPublicAvailability } from "./lib/utils.js";
 import { fetchPolicyPulse, fetchEconomicCalendar, fetchSentimentData } from "./lib/data-fetchers.js";
 
@@ -79,7 +94,7 @@ async function registerPostOnHomepage(fileName, result, frequency, env) {
 
     // 2. Record in 'posts' (homepage grid and admin dashboard)
     const docId = `swarm-${frequency}-${Date.now()}`;
-    await saveRecord('posts', {
+    const registered = await saveRecord('posts', {
       id: docId,
       title,
       excerpt,
@@ -95,7 +110,9 @@ async function registerPostOnHomepage(fileName, result, frequency, env) {
       isAI: true,
       views: 0
     }, env);
-    console.log(`📡 [Dashboard] Post Registered in Firestore: posts/${docId}`);
+    // saveRecord returns false when the store is not configured or the write failed.
+    if (registered) console.log(`📡 [Dashboard] Post Registered: posts/${docId}`);
+    else console.warn(`⚠️ [Dashboard] Post NOT registered in the feed (posts/${docId}); see the store warning above.`);
 
   } catch (err) {
     console.warn(`⚠️ [Dashboard] Homepage registration failed:`, err.message);
@@ -114,6 +131,11 @@ async function runInstitutionalSwarm() {
   const force = process.argv.includes('--force');
   const editionId = process.argv.find(a => a.startsWith('--edition='))?.split('=')[1];
   const id = process.env.SWARM_JOB_ID || `swarm-${frequency}-${Date.now()}`;
+  const useReportEngine = REPORT_FREQS.has(frequency) && process.env.REPORT_ENGINE !== 'swarm';
+  // Every edition-pipeline call goes through the token budget (run cap + rolling 24 h ledger), then the pacer, which
+  // keeps calls under Groq's tokens-per-minute limit so they are not pushed onto capped fallback providers.
+  const pacedAskAI = createPacedAskAI({ askAI, tokensPerMinute: paceFromEnv(process.env) });
+  const budget = createBudgetedAskAI({ askAI: pacedAskAI, freq: frequency, file: ledgerFile(process.env), ...resolveCaps(frequency, process.env) });
 
   // 0. DETERMINISTIC PERIOD IDENTIFIER (V15.0 Idempotency)
   const calculatePeriodId = (freq) => {
@@ -286,7 +308,7 @@ async function runInstitutionalSwarm() {
 
     // [V17.0] Institutional News Priming for daily. Hourly market editions fetch their own headlines.
     let liveNews = { summary: "Pulse Baseline: Stable.", rbi: "Neutral.", sebi: "Neutral.", docs: [] };
-    if (frequency === 'daily') {
+    if (frequency === 'daily' && !useReportEngine) {
         try {
             console.log(`📡 [News-Priming] Activating NewsOrchestrator for ${frequency} cycle...`);
             const newsOrch = new NewsOrchestrator(env);
@@ -391,9 +413,27 @@ async function runInstitutionalSwarm() {
         
         // Final PDF generation & Sync
         await pushTelemetryLog("TOME_ASSEMBLY", { jobId: id, frequency, periodId, status: "complete", message: "Institutional Masterpiece Assembled." }, env);
-    } else if (frequency === 'hourly') {
-        // --- 🗞️ MARKET EDITION: 08:00 / 16:00 / 22:00 IST briefings (replaced the hourly swarm) ---
-        result = await generateMarketEdition({ askAI, env, editionId });
+    } else if (frequency === 'hourly' || useReportEngine) {
+        // --- 🗞️ MARKET EDITION: 08:00 / 16:00 / 22:00 IST briefings, plus the daily strategy and weekly review ---
+        const logSpend = () => {
+            const spent = budget.usage();
+            console.log(`🪙 [Budget] ${frequency}: ~${spent.run} tokens this run in ${spent.calls} calls (${spent.refused} refused); ~${spent.day} in the last 24 h across runs`);
+        };
+        try {
+            result = await generateMarketEdition({
+                askAI: budget.askAI,
+                env,
+                editionId: frequency === 'hourly' ? editionId : frequency,
+                extraContext: frequency === 'weekly' ? weeklyContext() : '',
+            });
+        } catch (editionError) {
+            // No data-only pages: keep the raw replies for diagnosis, then fail the run (Sentry + exit 1 below).
+            logSpend();
+            const failedSnapshot = saveFailedEditionSnapshot(editionError, frequency);
+            if (failedSnapshot) console.error(`🗂️ [Edition] Not published; snapshot of the failed run: ${failedSnapshot}`);
+            throw editionError;
+        }
+        logSpend();
     } else {
         // --- 🧬 STANDARD/SERIAL MODE (Legacy) ---
         console.log(`🏃 [Standard-Mode] Running Sequential Institutional Swarm...`);
@@ -444,9 +484,28 @@ async function runInstitutionalSwarm() {
     const templateExcerpt = result.excerpt || "Strategic research synthesis for the current institutional cycle.";
     
     let finalHtml;
+    let pdfName = null;
     if (result.renderPage) {
         const publicBase = process.env.ASSET_DOMAIN || "https://blogspro.in";
-        finalHtml = result.renderPage(`${publicBase}/${folder}/${frequency}/${fileName}`);
+        const pageUrl = `${publicBase}/${folder}/${frequency}/${fileName}`;
+        finalHtml = result.renderPage(pageUrl);
+        // PDF copy next to the page (EDITION_PDF=0 turns it off). The page links it only once the file exists.
+        if (process.env.EDITION_PDF !== '0') {
+            const candidate = fileName.replace(/\.html$/, '.pdf');
+            const pdf = await renderPdf({
+                html: finalHtml,
+                outPath: path.join(path.dirname(outPath), candidate),
+                label: `${result.edition.label} · ${templateTitle}`,
+                env: process.env,
+            });
+            if (pdf.ok) {
+                pdfName = candidate;
+                finalHtml = result.renderPage(pageUrl, { pdfHref: pdfName });
+                console.log(`📑 [PDF] Saved ${pdfName} (${Math.round(pdf.bytes / 1024)} KB)`);
+            } else {
+                console.warn(`⚠️ [PDF] Skipped: ${pdf.reason}`);
+            }
+        }
     } else if (frequency === 'hourly') {
         finalHtml = getTerminalV2Template({
             title: templateTitle,
@@ -498,7 +557,8 @@ async function runInstitutionalSwarm() {
         auditStatus,
         wordCount: result.wordCount,
         metadata: result.liveNews || {},
-        content: result.final
+        content: result.final,
+        ...(pdfName ? { pdf: pdfName } : {})
     };
     fs.writeFileSync(jsonPath, JSON.stringify(manifest, null, 2));
     console.log(`💾 [Swarm] Archive Phase: Saved JSON manifest to ${jsonPath}`);
@@ -621,14 +681,17 @@ Provide the final refined output in JSON format:
         if (!isLive) {
           console.warn(`⚠️ [Dispatch] URL not yet live after timeout, dispatching Telegram anyway: ${telegramSummary.url}`);
         }
-        await dispatchTelegramAlert(telegramSummary, env);
-        console.log(`💎 [Dispatch] Telegram Strategic Alert Sent.`);
+        // dispatchTelegramAlert reports failure (missing credentials, API error) by returning false, not throwing.
+        const telegramSent = await dispatchTelegramAlert(telegramSummary, env);
+        if (telegramSent) console.log(`💎 [Dispatch] Telegram Strategic Alert Sent.`);
+        else console.warn(`⚠️ [Dispatch] Telegram alert NOT sent (missing credentials or API error; see above).`);
 
         // 2. Newsletter Dispatch (Consolidated Bridge).
         // Market editions are not emailed: three a day would flood subscribers, and an edition body's charts
         // depend on page CSS that an email does not carry, so its bar charts would arrive empty.
         if (result.edition) {
-            console.log(`📭 [Newsletter] Skipped for market editions (web and Telegram only).`);
+            // Also skipped for the daily strategy and weekly review, which use the same chart markup.
+            console.log(`📭 [Newsletter] Skipped for edition-pipeline pieces (${result.edition.id}): web and Telegram only.`);
         } else {
             await pushSovereignNewsletter(`BlogsPro Institutional: ${result.title}`, result.final, process.env);
         }
