@@ -13,6 +13,9 @@ Environment=GOOGLE_APPLICATION_CREDENTIALS=/var/www/blogspro/knowledge/firebase-
 # Local TimesFM fallback (forecasts only): the checkpoint is downloaded once at install, then read offline.
 Environment=HF_HOME=/opt/blogspro-timesfm/hf
 Environment=HF_HUB_OFFLINE=1
+# Per-job settings and secrets, readable by root only (e.g. /etc/blogspro/data-wickline.env holds WICKLINE_URL and
+# WICKLINE_TOKEN). Optional: jobs without one run as before.
+EnvironmentFile=-/etc/blogspro/data-%i.env
 ExecStart=/opt/blogspro-pulse/run-data.sh %i
 # Worst case for forecasts: a slow BigQuery attempt, then the local model.
 TimeoutStartSec=15min
