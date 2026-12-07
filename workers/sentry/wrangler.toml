@@ -11,4 +11,5 @@ binding = "KV"
 id = "KV_NAMESPACE_ID"
 
 [triggers]
-crons = ["0 9 * * *"]
+# Daily summary at 09:00 UTC; homepage feed freshness every 10 minutes (index.js dispatches on event.cron).
+crons = ["0 9 * * *", "*/10 * * * *"]

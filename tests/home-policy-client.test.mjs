@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePolicy, formatIst, formatRate, formatDay, formatIndicator, benchmarkGsec } from '../frontend/src/lib/policy.js';
+import { parsePolicy, formatIst, formatRate, formatDay, formatIndicator, benchmarkGsec, macroSections, isLevel, formatRange, formatFx } from '../frontend/src/lib/policy.js';
 
 const NOW = Date.UTC(2026, 10, 23, 8, 0);
 const rbi = (over = {}) => ({
@@ -86,4 +86,45 @@ test('indicator values carry a sign unless they are levels', () => {
 test('times are shown in IST and rates with two decimals', () => {
   assert.equal(formatIst(Date.UTC(2026, 10, 25, 13, 30)), 'Wed 25 Nov, 19:00 IST');
   assert.equal(formatRate(5.5), '5.50%');
+});
+
+const reference = (over = {}) => ({
+  fx: { rates: [{ currency: 'USD', label: 'US dollar', per: 1, value: 93.0431 }, { currency: 'JPY', label: 'Japanese yen', per: 100, value: 57.86 }], asOn: Date.UTC(2026, 11, 4) },
+  lending: [{ key: 'baseRate', label: 'Base rate', low: 8.4, high: 10 }, { key: 'savings', label: 'Savings deposit rate', low: 2.5, high: 2.5 }],
+  callMoney: { low: 4.3, high: 5.7, asOn: Date.UTC(2026, 11, 3) },
+  ...over,
+});
+
+test('parsePolicy keeps FBIL reference rates, lending ranges and call money, dropping bad entries', () => {
+  const data = parsePolicy({
+    rbi: rbi({
+      reference: reference({
+        fx: { rates: [{ currency: 'USD', label: 'US dollar', per: 1, value: 93.0431 }, { currency: 'usd!', label: 'x', per: 1, value: 1 }, { currency: 'IDR', label: 'Indonesian rupiah', per: 7, value: 50 }], asOn: Date.UTC(2026, 11, 4) },
+        lending: [{ key: 'baseRate', label: 'Base rate', low: 10, high: 8.4 }, { key: 'mclr', label: 'MCLR (overnight)', low: 7.85, high: 8.1 }],
+      }),
+    }),
+  });
+  assert.deepEqual(data.rbi.reference.fx.rates, [{ currency: 'USD', label: 'US dollar', per: 1, value: 93.0431 }]);
+  assert.deepEqual(data.rbi.reference.lending, [{ key: 'mclr', label: 'MCLR (overnight)', low: 7.85, high: 8.1 }], 'an inverted range is dropped');
+  assert.deepEqual(data.rbi.reference.callMoney, { low: 4.3, high: 5.7, asOn: Date.UTC(2026, 11, 3) });
+  assert.equal(parsePolicy({ rbi: rbi() }).rbi.reference, null, 'files written before this change have no reference block');
+});
+
+test('macroSections splits headline tiles from grouped detail, in a fixed order', () => {
+  const indicator = (key, value = 1) => ({ key, label: key, value, unit: '%', period: 'Oct 2026' });
+  const data = parsePolicy({ macro: { fetchedAt: NOW, indicators: ['wpr', 'gva', 'cpi', 'cpiRural', 'wpiFuel', 'iipMining', 'unemployment', 'lfpr'].map((k) => indicator(k)) } });
+  const { headline, groups } = macroSections(data.macro.indicators);
+  assert.deepEqual(headline.map((i) => i.key), ['cpi', 'unemployment']);
+  assert.deepEqual(groups.map((g) => [g.title, g.items.map((i) => i.key)]), [
+    ['Inflation detail', ['cpiRural', 'wpiFuel']],
+    ['Output', ['iipMining', 'gva']],
+    ['Jobs', ['lfpr', 'wpr']],
+  ]);
+  assert.ok(isLevel('lfpr') && isLevel('unemployment') && !isLevel('cpi'), 'rates of the population are levels, shown unsigned');
+});
+
+test('formatRange shows a single rate once and a range with an en dash', () => {
+  assert.equal(formatRange({ low: 2.5, high: 2.5 }), '2.50%');
+  assert.equal(formatRange({ low: 8.4, high: 10 }), '8.40–10.00%');
+  assert.equal(formatFx({ per: 100, value: 57.86 }), '57.8600');
 });
