@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the stock explorer's intraday ranges (1H/1D/1W) from Wickline every 15 minutes; idles while NSE is shut
+
+[Timer]
+OnCalendar=*:12/15
+RandomizedDelaySec=30
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

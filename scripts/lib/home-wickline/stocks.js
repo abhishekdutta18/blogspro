@@ -18,6 +18,8 @@ const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
 const orNull = (value) => (isNumber(value) ? value : null);
 const shortText = (value) => (typeof value === 'string' && value.trim() && value.length <= TEXT_MAX ? value.trim() : null);
 const roundPaise = (value) => Math.round(value * 100) / 100;
+/** Orders ISO dates and epoch times alike (the default sort compares numbers as text). */
+const ascending = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 function toQuote(raw) {
   const ticker = shortText(raw?.s);
@@ -56,13 +58,13 @@ export function closesFromBars(bars, sessions = DEFAULT_SESSIONS) {
 }
 
 /**
- * Puts every series on the union of their dates, keeping the last `sessions` dates:
- * { dates: ['YYYY-MM-DD'], closes: Map(symbol -> [close | null] aligned to dates) }.
+ * Puts every series on the union of their dates (ISO days, or epoch times for intraday series), keeping the
+ * last `sessions`: { dates, closes: Map(symbol -> [close | null] aligned to dates) }.
  */
 export function alignCloses(seriesBySymbol, sessions = DEFAULT_SESSIONS) {
   const allDates = new Set();
   for (const series of seriesBySymbol.values()) for (const [date] of series) allDates.add(date);
-  const dates = [...allDates].sort().slice(-sessions);
+  const dates = [...allDates].sort(ascending).slice(-sessions);
   const closes = new Map();
   for (const [symbol, series] of seriesBySymbol) {
     const byDate = new Map(series);

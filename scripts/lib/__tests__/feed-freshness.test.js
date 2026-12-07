@@ -25,6 +25,7 @@ function freshFiles(now = NOW) {
     "forecasts.json": { generatedAt: now - 8 * HOUR },
     "wickline.json": { generatedAt: now - 5 * MIN, heatmap: { fetchedAt: now - 5 * MIN }, calendar: { fetchedAt: now - 5 * MIN } },
     "stocks.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN, historyFetchedAt: now - 12 * HOUR },
+    "intraday.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN },
   };
 }
 
@@ -32,7 +33,7 @@ const problemsFor = (files, now = NOW, missing = []) =>
   findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "markets.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "markets.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -82,6 +83,17 @@ test("the Wickline feeds stay quiet until first published, then alert like the r
   assert.deepEqual([...notYet.keys()], ["bonds.json:file"], "a 404 only counts for feeds that must exist");
   const unreachable = problemsFor(files, NOW, []);
   assert.ok(unreachable.has("wickline.json:file") && unreachable.has("stocks.json:file"), "a failed fetch is not a 404");
+});
+
+test("intraday is only checked while NSE trades, from an hour after the open", () => {
+  const stale = (now) => ({ ...freshFiles(now), "intraday.json": { fetchedAt: now - 3 * HOUR } });
+  assert.equal(problemsFor(stale(NOW), NOW).has("intraday.json:file"), true, "10:00 UTC on a Wednesday");
+  const evening = Date.UTC(2026, 11, 9, 15, 0);
+  assert.equal(problemsFor(stale(evening), evening).has("intraday.json:file"), false, "after the close the file stays at the last run");
+  const justOpened = Date.UTC(2026, 11, 9, 4, 0);
+  assert.equal(problemsFor(stale(justOpened), justOpened).has("intraday.json:file"), false, "the first run of the day has not happened yet");
+  const saturday = Date.UTC(2026, 11, 12, 6, 0);
+  assert.equal(problemsFor(stale(saturday), saturday).has("intraday.json:file"), false);
 });
 
 test("movers is only checked on weekdays, when some index market trades", () => {
