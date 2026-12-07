@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMarkets, marketsLabel, applyMarkets } from '../frontend/src/lib/markets.js';
+import { parseMarkets, marketsLabel, applyMarkets, quoteTime } from '../frontend/src/lib/markets.js';
 
 const NOW = Date.UTC(2026, 10, 23, 7, 35); // 13:05 IST
 const row = (over = {}) => ({ symbol: 'NSE:NIFTY', price: '25,454.95', change: '-1.34%', isPositive: false, range: '25,447.95 – 25,992.60', open: '25,929.15', asOf: NOW, live: true, ...over });
@@ -36,7 +36,7 @@ function fakePage(symbols) {
     return { textContent: 'old', classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), has: (c) => classes.has(c) } };
   };
   const rows = symbols.map((symbol) => {
-    const cells = { price: cell(), change: cell(), range: cell(), open: cell() };
+    const cells = { price: cell(), change: cell(), range: cell(), open: cell(), asof: cell() };
     return { dataset: { marketSymbol: symbol }, title: '', cells, querySelector: (sel) => cells[sel.match(/data-field="(\w+)"/)[1]] };
   });
   const label = { textContent: 'Close, 14 Nov 2026' };
@@ -68,4 +68,40 @@ test('parseMarkets keeps chart data that is well formed and drops the rest', () 
   assert.deepEqual([odd.last, odd.prevClose, odd.fmt, odd.points], [null, null, null, []]);
   const injected = parseMarkets({ generatedAt: NOW, items: [row({ fmt: { ...fmt, prefix: '<b>' } })] }).items.get('NSE:NIFTY');
   assert.equal(injected.fmt, null, 'only known prefixes and suffixes are accepted');
+});
+
+// ── Per-row quote time and flat moves ─────────────────────────────────────────────────────────────────────
+
+const FRI_CLOSE = Date.UTC(2026, 10, 20, 10, 0); // Fri 20 Nov, 15:30 IST
+
+test('parseMarkets keeps each row\'s own quote time and a known direction', () => {
+  const data = parseMarkets({ generatedAt: NOW, items: [
+    row({ asOf: FRI_CLOSE, direction: 'flat' }),
+    row({ symbol: 'SPX', asOf: 'yesterday', direction: '<b>' }),
+    row({ symbol: 'GOLD', direction: undefined, isPositive: false }),
+  ] });
+  assert.deepEqual([data.items.get('NSE:NIFTY').asOf, data.items.get('NSE:NIFTY').direction], [FRI_CLOSE, 'flat']);
+  assert.deepEqual([data.items.get('SPX').asOf, data.items.get('SPX').direction], [null, 'down'], 'unknown direction falls back to isPositive');
+  assert.equal(data.items.get('GOLD').direction, 'down');
+});
+
+test('quoteTime says Live while trading, otherwise the IST time of the last trade', () => {
+  assert.deepEqual(quoteTime({ live: true, asOf: NOW }), { short: 'Live', long: 'Market open · last trade Mon 23 Nov, 13:05 IST' });
+  assert.deepEqual(quoteTime({ live: false, asOf: FRI_CLOSE }), { short: 'Fri 15:30', long: 'Market closed · last trade Fri 20 Nov, 15:30 IST' });
+  assert.deepEqual(quoteTime({ live: false, asOf: null }), { short: '—', long: 'Market closed · last trade time unknown' });
+});
+
+test('applyMarkets writes each row\'s own time, so an old figure never hides under the page\'s "Updated" label', () => {
+  const page = fakePage(['NSE:NIFTY']);
+  applyMarkets(page.root, parseMarkets({ generatedAt: NOW, items: [row({ live: false, asOf: FRI_CLOSE })] }), NOW);
+  const [nifty] = page.rows;
+  assert.equal(nifty.cells.asof.textContent, 'Fri 15:30');
+  assert.equal(nifty.title, 'Market closed · last trade Fri 20 Nov, 15:30 IST');
+});
+
+test('applyMarkets colours a flat move neither up nor down', () => {
+  const page = fakePage(['GOLD']);
+  applyMarkets(page.root, parseMarkets({ generatedAt: NOW, items: [row({ symbol: 'GOLD', change: '0.00%', direction: 'flat', isPositive: true })] }), NOW);
+  const { change } = page.rows[0].cells;
+  assert.equal(change.classList.has('text-up') || change.classList.has('text-down'), false);
 });

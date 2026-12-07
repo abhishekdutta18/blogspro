@@ -141,6 +141,7 @@
       transition: border-color 0.2s;
     }
     .stock-card:hover { border-color: rgba(201,168,76,0.45); }
+    a.stock-card { display: block; color: inherit; text-decoration: none; }
     .stock-card .sc-ticker { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; color: var(--gold); }
     .stock-card .sc-name   { font-size: 0.72rem; color: var(--muted); margin-bottom: 0.5rem; }
     .stock-card .sc-price  { font-family: monospace; font-size: 1.1rem; font-weight: 700; }
@@ -225,7 +226,7 @@
 <!-- PAGE HEADER -->
 <div class="page-header">
   <h1>Live <em>Markets</em></h1>
-  <p>Real-time NSE indices, top stocks, and global benchmarks — powered by Upstox.</p>
+  <p>NSE indices, top stocks, and global benchmarks.</p>
 </div>
 
 <!-- EXCHANGE STATUS BAR -->
@@ -250,6 +251,7 @@
 
   <!-- NSE INDICES -->
   <div class="section-label">Indian Indices</div>
+  <div id="quotesAsOf" style="font-size:0.7rem;color:var(--muted);margin-bottom:0.5rem"></div>
   <div class="indices-row" id="indicesRow">
     <div class="index-card"><div class="skel" style="height:12px;width:60%;margin-bottom:10px"></div><div class="skel" style="height:28px;width:80%"></div></div>
     <div class="index-card"><div class="skel" style="height:12px;width:60%;margin-bottom:10px"></div><div class="skel" style="height:28px;width:80%"></div></div>
@@ -280,7 +282,7 @@
   <div class="disclaimer">
     <strong>Data disclaimer:</strong> Prices are delayed and provided for informational purposes only.
     BlogsPro does not facilitate any trading activity. This page does not constitute financial advice.
-    Data sourced via Upstox market data API and Yahoo Finance.
+    Indian market data from Upstox; global benchmarks from Yahoo Finance.
   </div>
 
 </div>
@@ -291,40 +293,31 @@
   <span>Data for informational purposes only · Not financial advice</span>
 </footer>
 
-<script>
+<script type="module">
+  import { fetchQuotes, fetchStatus, formatChange, staleLabel } from './js/market-api.js';
+
   document.getElementById('year').textContent = new Date().getFullYear();
 
+  // Global benchmarks stay on the Worker until they move to the site API.
   const WORKER = 'https://blogspro-upstox.abhishek-dutta1996.workers.dev';
+  const QUOTE_SECONDS = 15;
+  const GLOBAL_SECONDS = 60;
 
-  const INDEX_SYMBOLS = [
-    'NSE_INDEX|Nifty 50',
-    'NSE_INDEX|Nifty Bank',
-    'NSE_INDEX|Nifty Midcap 50',
-    'NSE_INDEX|Nifty IT',
-  ];
-  const STOCK_SYMBOLS = [
-    'NSE_EQ|RELIANCE',
-    'NSE_EQ|HDFCBANK',
-    'NSE_EQ|ICICIBANK',
-    'NSE_EQ|INFY',
-    'NSE_EQ|TCS',
-    'NSE_EQ|AXISBANK',
-    'NSE_EQ|KOTAKBANK',
-    'NSE_EQ|WIPRO',
-  ];
-  const DISPLAY = {
-    'NSE_INDEX:Nifty 50':        { name: 'NIFTY 50',       sub: 'NSE Benchmark' },
-    'NSE_INDEX:Nifty Bank':      { name: 'BANK NIFTY',     sub: 'Banking Index' },
-    'NSE_INDEX:Nifty Midcap 50': { name: 'MIDCAP 50',      sub: 'Mid-cap Index' },
-    'NSE_INDEX:Nifty IT':        { name: 'NIFTY IT',        sub: 'Technology Index' },
-    'NSE_EQ:RELIANCE':           { ticker: 'RELIANCE',  name: 'Reliance Ind.' },
-    'NSE_EQ:HDFCBANK':           { ticker: 'HDFCBANK',  name: 'HDFC Bank' },
-    'NSE_EQ:ICICIBANK':          { ticker: 'ICICIBANK', name: 'ICICI Bank' },
-    'NSE_EQ:INFY':               { ticker: 'INFY',      name: 'Infosys' },
-    'NSE_EQ:TCS':                { ticker: 'TCS',       name: 'TCS' },
-    'NSE_EQ:AXISBANK':           { ticker: 'AXISBANK',  name: 'Axis Bank' },
-    'NSE_EQ:KOTAKBANK':          { ticker: 'KOTAK',     name: 'Kotak Bank' },
-    'NSE_EQ:WIPRO':              { ticker: 'WIPRO',     name: 'Wipro' },
+  const INDICES = {
+    NIFTY50:       { name: 'NIFTY 50' },
+    BANKNIFTY:     { name: 'BANK NIFTY' },
+    NIFTYMIDCAP50: { name: 'MIDCAP 50' },
+    NIFTYIT:       { name: 'NIFTY IT' },
+  };
+  const STOCKS = {
+    RELIANCE:  { name: 'Reliance Ind.' },
+    HDFCBANK:  { name: 'HDFC Bank' },
+    ICICIBANK: { name: 'ICICI Bank' },
+    INFY:      { name: 'Infosys' },
+    TCS:       { name: 'TCS' },
+    AXISBANK:  { name: 'Axis Bank' },
+    KOTAKBANK: { name: 'Kotak Bank' },
+    WIPRO:     { name: 'Wipro' },
   };
   const GLOBAL_NAMES = {
     '^GSPC':  'S&P 500',
@@ -333,131 +326,135 @@
     'BZ=F':   'Brent Crude',
   };
 
-  function fmt(n) {
-    if (n == null) return '—';
-    return n >= 1000
-      ? n.toLocaleString('en-IN', { maximumFractionDigits: 2 })
-      : n.toFixed(2);
-  }
-  function changeClass(v) { return v >= 0 ? 'up' : 'down'; }
-  function arrow(v)        { return v >= 0 ? '▲' : '▼'; }
+  const esc = (value) => String(value).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const fmt = (n) => (Number.isFinite(n) ? n.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—');
+  const changeClass = (v) => (!Number.isFinite(v) ? '' : v >= 0 ? 'up' : 'down');
+  const errorPill = (text) => `<span class="error-pill">⚠ ${esc(text)}</span>`;
 
   // ── Exchange status ────────────────────────────────────────────────
-  async function fetchStatus(exchange, elId) {
-    const el = document.getElementById(elId);
+  function showStatus(exchange, state) {
+    const el = document.getElementById(`status${exchange}`);
     if (!el) return;
-    try {
-      const res  = await fetch(`${WORKER}/market-status?exchange=${exchange}`);
-      const json = await res.json();
-      const raw  = String(json?.data?.market_status || '').toLowerCase();
-      const open = raw.includes('open');
-      const dot  = el.querySelector('.dot');
-      const lbl  = el.querySelector('span:last-child');
-      if (dot) { dot.className = 'dot' + (open ? ' open' : ''); }
-      if (lbl) { lbl.textContent = open ? 'Open' : 'Closed'; lbl.style.color = open ? 'var(--emerald)' : 'var(--muted)'; }
-    } catch (_) {}
+    const open = Boolean(state?.open);
+    el.querySelector('.dot').className = 'dot' + (open ? ' open' : '');
+    const label = el.querySelector('span:last-child');
+    label.textContent = state ? (open ? 'Open' : 'Closed') : '—';
+    label.style.color = open ? 'var(--emerald)' : 'var(--muted)';
   }
 
-  // ── Indian indices + stocks via /ohlc ─────────────────────────────
-  async function fetchOhlc(symbols, targetId, isIndex) {
-    const el = document.getElementById(targetId);
-    if (!el) return;
+  async function refreshStatus() {
+    let data = {};
     try {
-      const joined = symbols.join(',');
-      const res  = await fetch(`${WORKER}/ohlc?symbols=${encodeURIComponent(joined)}&interval=1d`);
-      const json = await res.json();
+      ({ data } = await fetchStatus());
+    } catch (error) {
+      console.warn('[market] status:', error.message);
+    }
+    ['NSE', 'BSE', 'MCX'].forEach((exchange) => showStatus(exchange, data[exchange]));
+  }
 
-      if (json.status !== 'success' || !json.data) {
-        el.innerHTML = `<span class="error-pill">⚠ Data unavailable</span>`;
+  // ── Indian indices + stocks ────────────────────────────────────────
+  function indexCard(symbol, q) {
+    const info = INDICES[symbol];
+    if (!q) return `<div class="index-card"><div class="ic-name">${info.name}</div><div class="ic-price">Unavailable</div></div>`;
+    const change = Number.isFinite(q.change) ? `(${q.change >= 0 ? '+' : ''}${fmt(q.change)})` : '';
+    return `<div class="index-card">
+      <div class="ic-name">${info.name}</div>
+      <div class="ic-price">${fmt(q.price)}</div>
+      <div class="ic-change ${changeClass(q.changePct)}">${formatChange(q.changePct)} <span class="ic-abs">${change}</span></div>
+    </div>`;
+  }
+
+  function stockCard(symbol, q) {
+    return `<a class="stock-card" href="/stock.html?symbol=${encodeURIComponent(symbol)}">
+      <div class="sc-ticker">${symbol}</div>
+      <div class="sc-name">${STOCKS[symbol].name}</div>
+      <div class="sc-price">${q ? fmt(q.price) : 'Unavailable'}</div>
+      <div class="sc-change ${changeClass(q?.changePct)}">${formatChange(q?.changePct ?? null)}</div>
+    </a>`;
+  }
+
+  let lastQuoteMeta = null;
+
+  async function refreshQuotes() {
+    const indices = document.getElementById('indicesRow');
+    const stocks = document.getElementById('stocksGrid');
+    const asOf = document.getElementById('quotesAsOf');
+    try {
+      const { data, meta } = await fetchQuotes([...Object.keys(INDICES), ...Object.keys(STOCKS)]);
+      const bySymbol = Object.fromEntries(data.quotes.map((q) => [q.symbol, q]));
+      indices.innerHTML = Object.keys(INDICES).map((s) => indexCard(s, bySymbol[s])).join('');
+      stocks.innerHTML = Object.keys(STOCKS).map((s) => stockCard(s, bySymbol[s])).join('');
+      lastQuoteMeta = meta;
+      asOf.textContent = staleLabel(meta);
+    } catch (error) {
+      if (lastQuoteMeta) {
+        asOf.textContent = staleLabel({ ...lastQuoteMeta, stale: true });
         return;
       }
-
-      el.innerHTML = symbols.map(sym => {
-        const key = sym.replace('|', ':');
-        const q   = json.data[key];
-        if (!q) return '';
-
-        const price  = q.last_price ?? q.ohlc?.close ?? 0;
-        const pct    = q.percentage_change ?? 0;
-        const abs    = q.net_change ?? 0;
-        const info   = DISPLAY[key] || {};
-        const cls    = changeClass(pct);
-
-        if (isIndex) {
-          return `
-            <div class="index-card">
-              <div class="ic-name">${info.name || key.split(':')[1]}</div>
-              <div class="ic-price">${fmt(price)}</div>
-              <div class="ic-change ${cls}">
-                ${arrow(pct)} ${Math.abs(pct).toFixed(2)}%
-                <span class="ic-abs">(${abs >= 0 ? '+' : ''}${fmt(abs)})</span>
-              </div>
-            </div>`;
-        } else {
-          return `
-            <div class="stock-card">
-              <div class="sc-ticker">${info.ticker || key.split(':')[1]}</div>
-              <div class="sc-name">${info.name || ''}</div>
-              <div class="sc-price">${fmt(price)}</div>
-              <div class="sc-change ${cls}">${arrow(pct)} ${Math.abs(pct).toFixed(2)}%</div>
-            </div>`;
-        }
-      }).join('');
-    } catch (e) {
-      el.innerHTML = `<span class="error-pill">⚠ ${e.message}</span>`;
+      indices.innerHTML = errorPill('Data unavailable');
+      stocks.innerHTML = errorPill('Data unavailable');
+      asOf.textContent = '';
     }
   }
 
   // ── Global via /global ────────────────────────────────────────────
-  async function fetchGlobal() {
+  async function refreshGlobal() {
     const el = document.getElementById('globalRow');
-    if (!el) return;
     try {
       const res  = await fetch(`${WORKER}/global`);
       const json = await res.json();
       if (json.status !== 'success' || !json.data) {
-        el.innerHTML = `<span class="error-pill">⚠ Global data unavailable</span>`;
+        el.innerHTML = errorPill('Global data unavailable');
         return;
       }
-      el.innerHTML = json.data.map(g => {
-        const cls = changeClass(parseFloat(g.change));
+      el.innerHTML = json.data.map((g) => {
+        const change = parseFloat(g.change);
         return `
           <div class="global-card">
-            <div class="gc-sym">${g.symbol}</div>
-            <div class="gc-name">${GLOBAL_NAMES[g.symbol] || g.symbol}</div>
+            <div class="gc-sym">${esc(g.symbol)}</div>
+            <div class="gc-name">${esc(GLOBAL_NAMES[g.symbol] || g.symbol)}</div>
             <div class="gc-price">${parseFloat(g.price).toLocaleString('en-US', { maximumFractionDigits: 2 })}</div>
-            <div class="gc-change ${cls}">${arrow(parseFloat(g.change))} ${Math.abs(g.change)}%</div>
+            <div class="gc-change ${changeClass(change)}">${formatChange(change)}</div>
           </div>`;
       }).join('');
-    } catch (e) {
-      el.innerHTML = `<span class="error-pill">⚠ ${e.message}</span>`;
+    } catch (error) {
+      el.innerHTML = errorPill(error.message);
     }
   }
 
-  // ── Countdown + auto-refresh ──────────────────────────────────────
-  let countdown = 15;
+  // ── Countdown + auto-refresh (only while the tab is visible) ──────
+  let countdown = QUOTE_SECONDS;
+  let globalAge = 0;
+  let busy = false;
   const countEl = document.getElementById('refreshCountdown');
 
-  window.refreshAll = function() {
-    countdown = 15;
-    fetchStatus('NSE', 'statusNSE');
-    fetchStatus('BSE', 'statusBSE');
-    fetchStatus('MCX', 'statusMCX');
-    fetchOhlc(INDEX_SYMBOLS, 'indicesRow', true);
-    fetchOhlc(STOCK_SYMBOLS, 'stocksGrid', false);
-    fetchGlobal();
-  };
+  async function refreshAll({ global = true } = {}) {
+    countdown = QUOTE_SECONDS;
+    if (busy) return;
+    busy = true;
+    if (global) globalAge = 0;
+    try {
+      await Promise.all([refreshStatus(), refreshQuotes(), global ? refreshGlobal() : null]);
+    } finally {
+      busy = false;
+    }
+  }
+  // The "Now" button calls this with no arguments.
+  window.refreshAll = () => refreshAll();
 
   setInterval(() => {
+    if (document.hidden) return;
     countdown--;
+    globalAge++;
     if (countEl) countEl.textContent = countdown;
-    if (countdown <= 0) {
-      window.refreshAll();
-    }
+    if (countdown <= 0) refreshAll({ global: globalAge >= GLOBAL_SECONDS });
   }, 1000);
 
-  // Initial load
-  window.refreshAll();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refreshAll();
+  });
+
+  refreshAll();
 </script>
 </body>
 </html>

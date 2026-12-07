@@ -127,7 +127,7 @@ Eight timers publish files the homepage loads in the browser. Each runs `run-dat
 | `blogspro-markets.timer` | 5 min | `data/markets.json` | Yahoo chart API (17 instruments, quote plus today's 5-minute bars) |
 | `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
 | `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history |
-| `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India and Japan; Nasdaq screener for the US |
+| `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
 | `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
 | `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
 | `blogspro-data@stocks.timer` | 15 min | `data/stocks.json` | Wickline `/api/heatmap?market=IN` (the 100 largest NSE stocks: quote and 1W/1M/3M/1Y returns, every run) and `/api/yahoo/chart` per stock (130 daily closes, refetched once a day because the endpoint always returns the full history, about 1 MB a stock) |
@@ -135,7 +135,7 @@ Eight timers publish files the homepage loads in the browser. Each runs `run-dat
 
 Each source keeps its last good data when it fails. Forex Factory answers HTTP 429 to frequent requests,
 so do not shorten the policy timer or run it by hand repeatedly. The movers job asks Yahoo for one quote per
-stock (about 250 for India and Japan), three at a time, and stops at the first HTTP 429 so the markets feed on
+stock (about 300 for India and Japan), three at a time, and stops at the first HTTP 429 so the markets feed on
 the same endpoint is not rate-limited; it only refreshes a market while it trades. If a file is missing, the
 homepage keeps its built-in market snapshot and shows the other sections as unavailable.
 
