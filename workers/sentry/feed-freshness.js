@@ -42,6 +42,19 @@ function moversActive(now) {
   return true;
 }
 
+// Intraday bars refresh every 15 min while publish-home-movers.js isTrading('IN') holds: weekdays
+// 03:30-10:30 UTC. It has no holiday calendar, so it fetches (and restamps the file) on NSE holidays too.
+// The check starts an hour into that window, once a run has had time to land, and ends 15 min after it.
+const INTRADAY_FROM_UTC_MIN = 4 * 60 + 30;
+const INTRADAY_UNTIL_UTC_MIN = 10 * 60 + 45;
+
+function intradayActive(now) {
+  const date = new Date(now);
+  const day = date.getUTCDay();
+  const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+  return day !== 0 && day !== 6 && minutes >= INTRADAY_FROM_UTC_MIN && minutes <= INTRADAY_UNTIL_UTC_MIN;
+}
+
 /**
  * The files and the timestamps checked in each. `id` names the check in alerts and saved state;
  * `at(json)` returns epoch ms or null; `active(now)` (optional) limits when the check applies;
@@ -92,6 +105,13 @@ export const FEEDS = Object.freeze([
     checks: [
       { id: "quotes", label: "stock quotes", maxAgeMs: HOUR, at: (j) => finitePositive(j?.fetchedAt) },
       { id: "history", label: "stock closes", maxAgeMs: 26 * HOUR, at: (j) => finitePositive(j?.historyFetchedAt) },
+    ],
+  },
+  {
+    file: "intraday.json", // blogspro-data@intraday.timer, every 15 min while NSE trades; idle otherwise
+    quietUntilPublished: true,
+    checks: [
+      { id: "file", label: "intraday bars", maxAgeMs: HOUR, at: (j) => finitePositive(j?.fetchedAt), active: intradayActive },
     ],
   },
 ]);

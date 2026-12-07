@@ -1,20 +1,23 @@
 ---
 /**
- * StockExplorer — pick any of the 100 largest NSE stocks, see its daily closes over 1M/3M/6M with its
- * returns, range high/low and market cap, and compare it with a second stock (both rebased to 100).
- * Loaded in the browser, once the section is near the viewport, from /data/stocks.json (lib/stocks.js),
- * which the server builds from Wickline every 15 minutes. Everything runs on that file: no request leaves
- * the page per pick.
+ * StockExplorer — pick any of the 100 largest NSE stocks from a searchable dropdown, see its prices over
+ * 1H/1D/1W (intraday) or 1M/3M/6M (daily closes) with its returns, range high/low and market cap, and
+ * compare it with a second stock (both rebased to 100).
+ * Loaded in the browser, once the section is near the viewport, from /data/stocks.json (lib/stocks.js);
+ * /data/intraday.json (lib/stockIntraday.js) is fetched the first time an intraday range is picked. The
+ * server builds both from Wickline every 15 minutes, so no request leaves the page per pick.
  */
 import ChartPlot from './ChartPlot.astro';
+import { RANGE_ORDER, DEFAULT_RANGE } from '../lib/stocks.js';
 const HEIGHT = 240;
-const RANGE_LABELS = ['1M', '3M', '6M'];
-const DEFAULT_RANGE = '3M';
+const PICKERS = [
+  { id: 'stock', label: 'Stock', placeholder: 'Choose a stock' },
+  { id: 'compare', label: 'Compare with', placeholder: 'Optional second stock' },
+];
 const STATS = [
   ['price', 'Price'], ['change', 'Today'], ['w1', '1 week'], ['m1', '1 month'], ['m3', '3 months'], ['y1', '1 year'],
   ['high', 'Range high'], ['low', 'Range low'], ['cap', 'Market cap'],
 ];
-const inputClass = 'w-full bg-transparent border-0 border-b border-rule-strong/40 focus:border-accent px-0 py-1.5 text-sm placeholder:text-ink-3 focus:outline-none focus:ring-0';
 ---
 
 <section id="stocks" class="pt-16 scroll-mt-6" aria-labelledby="stocks-heading">
@@ -24,20 +27,23 @@ const inputClass = 'w-full bg-transparent border-0 border-b border-rule-strong/4
   </div>
 
   <form class="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end" data-stocks-form>
-    <label class="block">
-      <span class="text-xs uppercase tracking-[0.14em] text-ink-3">Stock</span>
-      <input type="search" list="stocks-options" autocomplete="off" spellcheck="false" placeholder="Symbol or company, e.g. TCS" class={inputClass} data-stocks-pick />
-    </label>
-    <label class="block">
-      <span class="text-xs uppercase tracking-[0.14em] text-ink-3">Compare with</span>
-      <input type="search" list="stocks-options" autocomplete="off" spellcheck="false" placeholder="Optional second stock" class={inputClass} data-stocks-compare />
-    </label>
-    <div class="flex gap-4 text-sm" role="group" aria-label="Chart range">
-      {RANGE_LABELS.map((range) => (
+    {PICKERS.map(({ id, label, placeholder }) => (
+      <div class="relative min-w-0" data-stocks-picker={id}>
+        <span id={`stocks-${id}-label`} class="text-xs uppercase tracking-[0.14em] text-ink-3">{label}</span>
+        <button type="button" class="sp-button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby={`stocks-${id}-label stocks-${id}-value`} disabled data-picker-button>
+          <span id={`stocks-${id}-value`} class="truncate text-ink-3" data-picker-value>{placeholder}</span>
+        </button>
+        <div class="sp-panel" hidden data-picker-panel>
+          <input type="text" role="combobox" aria-expanded="false" aria-controls={`stocks-${id}-list`} aria-autocomplete="list" aria-label={`Search: ${label}`} autocomplete="off" spellcheck="false" placeholder="Search symbol or company" class="sp-search" data-picker-search />
+          <ul id={`stocks-${id}-list`} role="listbox" aria-label={label} class="sp-list" data-picker-list></ul>
+        </div>
+      </div>
+    ))}
+    <div class="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="group" aria-label="Chart range">
+      {RANGE_ORDER.map((range) => (
         <button type="button" class="lc-tab" data-stocks-range={range} aria-pressed={String(range === DEFAULT_RANGE)}>{range}</button>
       ))}
     </div>
-    <datalist id="stocks-options" data-stocks-options></datalist>
   </form>
   <p class="mt-2 min-h-5 text-xs text-ink-3" role="status" aria-live="polite" data-stocks-message></p>
   <div class="mt-1 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm" role="group" aria-label="Largest stocks" data-stocks-quick hidden>
@@ -67,13 +73,16 @@ const inputClass = 'w-full bg-transparent border-0 border-b border-rule-strong/4
 
   <p class="mt-4 text-xs text-ink-3">
     Source: <a class="underline" href="https://wickline.blogspro.in/" rel="noopener">Wickline</a> (Yahoo Finance prices), the 100 largest
-    NSE stocks by market cap. 1 week to 3 months are measured from daily closes; 1 year is Wickline's. Not investment advice.
+    NSE stocks by market cap. 1H, 1D and 1W draw intraday prices in 1-, 5- and 15-minute steps, refreshed every 15 minutes
+    while NSE trades. 1 week to 3 months are measured from daily closes; 1 year is Wickline's. Times are IST. Not investment advice.
   </p>
   <noscript><p class="mt-4 text-sm text-ink-2">Turn on JavaScript to use the stock explorer.</p></noscript>
 </section>
 
 <script>
-  import { loadStocks, findStock, statsFor, explorerSpec, hasHistory, formatCap, formatInr, dayLabel, DEFAULT_RANGE } from '../lib/stocks.js';
+  import { loadStocks, statsFor, explorerSpec, hasHistory, isIntradayRange, formatCap, formatInr, dayLabel, DEFAULT_RANGE } from '../lib/stocks.js';
+  import { loadIntraday } from '../lib/stockIntraday.js';
+  import { createStockPicker } from '../lib/stockPicker.js';
   import { formatChange, moversLabel } from '../lib/movers.js';
   import { createLineChart } from '../lib/lineChartView.js';
 
@@ -91,16 +100,16 @@ const inputClass = 'w-full bg-transparent border-0 border-b border-rule-strong/4
   function start() {
     const q = (selector) => root.querySelector(selector);
     const chart = createLineChart(q('figure'), { height: HEIGHT });
-    const pickInput = q('[data-stocks-pick]');
-    const compareInput = q('[data-stocks-compare]');
     const message = q('[data-stocks-message]');
     const rangeButtons = [...root.querySelectorAll('[data-stocks-range]')];
     const stat = (key) => q(`[data-stat="${key}"]`);
-    const state = { data: null, stock: null, compare: null, range: DEFAULT_RANGE };
+    // intraday: undefined until first needed, then the parsed file or null when it could not be loaded.
+    const state = { data: null, intraday: undefined, intradayLoad: null, stock: null, compare: null, range: DEFAULT_RANGE };
+    const pickers = {};
 
     function renderStats() {
-      const { stock, range, data } = state;
-      const stats = statsFor(stock, data.dates, range);
+      const { stock, range, data, intraday } = state;
+      const stats = statsFor(stock, data.dates, range, intraday ?? null);
       stat('price').textContent = formatInr(stock.price);
       setChange(stat('change'), stock.change);
       ['w1', 'm1', 'm3', 'y1'].forEach((key) => setChange(stat(key), stats.returns[key]));
@@ -112,64 +121,73 @@ const inputClass = 'w-full bg-transparent border-0 border-b border-rule-strong/4
       return stats;
     }
 
+    function drawChart(spec) {
+      const { stock, range, intraday } = state;
+      if (hasHistory(spec)) chart.draw(spec);
+      else if (!isIntradayRange(range)) chart.unavailable(`No price history for ${stock.symbol} yet.`);
+      else if (intraday === null) chart.unavailable('Intraday prices are unavailable right now.');
+      else chart.unavailable(`No ${range} prices for ${stock.symbol} yet.`);
+    }
+
     function render() {
-      const { stock, compare, range, data } = state;
+      const { stock, compare, range, data, intraday } = state;
       rangeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stocksRange === range)));
       q('[data-stocks-name]').textContent = `${stock.name} (${stock.symbol})`;
       const stats = renderStats();
-      const spec = explorerSpec({ stock, compare, dates: data.dates, range });
+      const spec = explorerSpec({ stock, compare, dates: data.dates, range, intraday: intraday ?? null });
       const isComparing = spec.series.length === 2;
       const rangeText = stats.rangeChange === null ? '' : ` · ${formatChange(stats.rangeChange)} over ${range}`;
       q('[data-stocks-note]').textContent = `${stock.sector ?? 'NSE'}${rangeText}${isComparing ? ' · rebased to 100' : ''}`;
-      q('[data-stocks-key-main]').textContent = isComparing ? stock.symbol : 'Close';
+      q('[data-stocks-key-main]').textContent = isComparing ? stock.symbol : isIntradayRange(range) ? 'Price' : 'Close';
       const compareKey = q('[data-stocks-key-compare]');
       compareKey.hidden = !isComparing;
       compareKey.querySelector('span').textContent = compare?.symbol ?? '';
-      if (compare && !isComparing) message.textContent = `${compare.symbol} has no closes in common with ${stock.symbol} over ${range}.`;
-      if (hasHistory(spec)) chart.draw(spec);
-      else chart.unavailable(`No price history for ${stock.symbol} yet.`);
+      if (compare && !isComparing && hasHistory(spec)) message.textContent = `${compare.symbol} has no prices in common with ${stock.symbol} over ${range}.`;
+      drawChart(spec);
     }
 
-    /** Resolves a search box; returns the stock, null for an empty box, or undefined (and says so) for no match. */
-    function resolve(input) {
-      const value = input.value.trim();
-      if (!value) return null;
-      const found = findStock(state.data.stocks, value);
-      if (!found) {
-        message.textContent = `No match for “${value}” among the 100 largest NSE stocks.`;
-        return undefined;
-      }
-      input.value = found.symbol;
-      return found;
+    /** Fetches /data/intraday.json once; later calls share the same request. */
+    function ensureIntraday() {
+      state.intradayLoad ??= loadIntraday().then((intraday) => { state.intraday = intraday; });
+      return state.intradayLoad;
     }
 
     function pick(stock) {
       state.stock = stock;
-      pickInput.value = stock.symbol;
+      pickers.stock.set(stock);
       message.textContent = '';
       render();
     }
 
-    pickInput.addEventListener('change', () => {
-      const found = resolve(pickInput);
-      if (found) pick(found);
-    });
-    compareInput.addEventListener('change', () => {
-      const found = resolve(compareInput);
-      if (found === undefined) return;
-      state.compare = found;
+    function setCompare(stock) {
+      state.compare = stock;
+      pickers.compare.set(stock);
       message.textContent = '';
       render();
-    });
-    q('[data-stocks-form]').addEventListener('submit', (event) => event.preventDefault());
-    rangeButtons.forEach((button) => button.addEventListener('click', () => {
-      state.range = button.dataset.stocksRange;
+    }
+
+    async function setRange(range) {
+      state.range = range;
+      message.textContent = '';
+      if (isIntradayRange(range) && state.intraday === undefined) {
+        rangeButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stocksRange === range)));
+        message.textContent = 'Loading intraday prices…';
+        await ensureIntraday();
+        if (state.range !== range) return;
+        message.textContent = '';
+      }
       render();
-    }));
+    }
+
+    q('[data-stocks-form]').addEventListener('submit', (event) => event.preventDefault());
+    rangeButtons.forEach((button) => button.addEventListener('click', () => setRange(button.dataset.stocksRange)));
 
     function fill(data) {
-      const options = data.stocks.map((s) => Object.assign(document.createElement('option'), { value: s.symbol, label: s.name }));
-      q('[data-stocks-options]').replaceChildren(...options);
+      pickers.stock = createStockPicker(q('[data-stocks-picker="stock"]'), { stocks: data.stocks, onPick: (s) => s && pick(s) });
+      pickers.compare = createStockPicker(q('[data-stocks-picker="compare"]'), {
+        stocks: data.stocks, allowNone: true, placeholder: 'Optional second stock', onPick: setCompare,
+      });
+      root.querySelectorAll('[data-picker-button]').forEach((button) => { button.disabled = false; });
       const quick = q('[data-stocks-quick]');
       data.stocks.slice(0, QUICK_PICKS).forEach((s) => {
         const button = Object.assign(document.createElement('button'), { type: 'button', className: 'lc-tab', textContent: s.symbol, title: s.name });

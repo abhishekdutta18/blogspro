@@ -4,10 +4,12 @@
  *   { fetchedAt, historyFetchedAt, dates: ['YYYY-MM-DD'],
  *     stocks: [{ symbol, name, sector, price, change, cap, returns: { w1, m1, m3, y1 }, closes: [close | null] }] }
  * The file is network data: every field is validated here and the page renders it with textContent only.
+ * The 1H/1D/1W ranges draw from /data/intraday.json instead (lib/stockIntraday.js).
  * Chart specs follow lib/lineChartView.js. Pure functions apart from loadStocks: tested in
- * tests/home-stocks-client.test.mjs.
+ * tests/home-stocks-client.test.mjs and tests/home-stocks-intraday.test.mjs.
  */
 import { spreadTicks } from './insightCharts.js';
+import { INTRADAY_RANGE_IDS, istClock, istDayLabel } from './stockIntraday.js';
 
 const STOCKS_URL = '/data/stocks.json';
 const TEXT_MAX = 80;
@@ -22,6 +24,9 @@ const X_LABELS = 5;
 /** Points shown per range: the range's sessions plus the close it is measured from. */
 export const RANGES = Object.freeze({ '1M': 22, '3M': 64, '6M': Infinity });
 export const DEFAULT_RANGE = '3M';
+/** Range buttons, shortest first. */
+export const RANGE_ORDER = Object.freeze([...INTRADAY_RANGE_IDS, ...Object.keys(RANGES)]);
+export const isIntradayRange = (range) => INTRADAY_RANGE_IDS.includes(range);
 /** Sessions back for each computed return; 1Y needs more history than the file carries, so it is Wickline's. */
 const RETURN_SESSIONS = Object.freeze({ w1: 5, m1: 21, m3: 63 });
 
@@ -117,12 +122,48 @@ function trailingReturn(closes, sessions) {
 }
 
 /**
- * { returns: { w1, m1, m3, y1 } (%), low, high, rangeChange (%) } for a stock over a range. Returns are
- * measured from the closes when they reach back far enough, otherwise taken from the snapshot.
+ * What a range draws: `closesOf(stock)` gives the prices on its axis (null where missing), `at(x)` names
+ * a point for hover text, `ticks` label the x axis and `unit` names the prices in the chart's description.
  */
-export function statsFor(stock, dates, range) {
+function dailyWindow(dates, range) {
+  const { start, dates: shown } = rangeWindow(dates, range);
+  return {
+    closesOf: (stock) => stock.closes.slice(start),
+    at: (x) => dayLabel(shown[x], true),
+    since: (x) => `on ${dayLabel(shown[x], true)}`,
+    priceDetail: (x) => `Close ${dayLabel(shown[x], true)}`,
+    ticks: spreadTicks(shown.map((d) => dayLabel(d)), X_LABELS),
+    unit: 'daily closes',
+  };
+}
+
+/** One tick at the first point of each IST day. */
+const dayTicks = (times) => times.map((t, x) => ({ x, label: istDayLabel(t) })).filter((tick, x, all) => x === 0 || tick.label !== all[x - 1].label);
+
+function intradayWindow(intraday, range) {
+  const times = intraday?.ranges?.[range]?.times ?? [];
+  const spansDays = range === '1W';
+  const at = (x) => (spansDays ? `${istDayLabel(times[x])}, ${istClock(times[x])} IST` : `${istClock(times[x])} IST`);
+  return {
+    closesOf: (stock) => intraday?.series.get(stock.symbol)?.[range] ?? [],
+    at,
+    since: (x) => `at ${at(x)}`,
+    priceDetail: at,
+    ticks: spansDays ? dayTicks(times) : spreadTicks(times.map(istClock), X_LABELS),
+    unit: 'prices',
+  };
+}
+
+const chartWindow = ({ dates, range, intraday = null }) => (isIntradayRange(range) ? intradayWindow(intraday, range) : dailyWindow(dates, range));
+
+/**
+ * { returns: { w1, m1, m3, y1 } (%), low, high, rangeChange (%) } for a stock over a range. Returns are
+ * measured from the daily closes when they reach back far enough, otherwise taken from the snapshot; low,
+ * high and change cover the prices the range draws (intraday ones for 1H/1D/1W).
+ */
+export function statsFor(stock, dates, range, intraday = null) {
   const returns = Object.fromEntries(Object.entries(RETURN_SESSIONS).map(([key, sessions]) => [key, trailingReturn(stock.closes, sessions) ?? stock.returns[key]]));
-  const shown = stock.closes.slice(rangeWindow(dates, range).start).filter((c) => c !== null);
+  const shown = chartWindow({ dates, range, intraday }).closesOf(stock).filter((c) => c !== null);
   const first = shown[0];
   return {
     returns: { ...returns, y1: stock.returns.y1 },
@@ -132,51 +173,54 @@ export function statsFor(stock, dates, range) {
   };
 }
 
-/** [[x, close]] over the window, skipping missing closes; x is the position in the window. */
-function windowPoints(closes, start) {
-  return closes.slice(start).map((c, x) => [x, c]).filter(([, c]) => c !== null);
-}
+/** [[x, price]] along the window's axis, skipping missing prices. */
+const toPoints = (closes) => closes.map((c, x) => [x, c]).filter(([, c]) => c !== null);
 
 function priceSpec(stock, window) {
-  const points = windowPoints(stock.closes, window.start);
+  const points = toPoints(window.closesOf(stock));
   return {
     series: [{ cls: 'lc-accent', points, end: true }],
     yFormat: formatAxis,
-    hover: points.map(([x, close]) => ({ x, y: close, title: formatInr(close), detail: `Close ${dayLabel(window.dates[x], true)}` })),
-    label: `${stock.name}: ${points.length} daily closes from ${dayLabel(window.dates[points[0]?.[0] ?? 0], true)}, last ${formatInr(points.at(-1)?.[1] ?? stock.price)}.`,
+    hover: points.map(([x, close]) => ({ x, y: close, title: formatInr(close), detail: window.priceDetail(x) })),
+    label: points.length
+      ? `${stock.name}: ${points.length} ${window.unit} from ${window.at(points[0][0])}, last ${formatInr(points.at(-1)[1])}.`
+      : `${stock.name}: no prices for this range yet.`,
   };
 }
 
-/** Both stocks rebased to 100 from the first date in the window where both have a close, or null if none. */
+/** Both stocks rebased to 100 from the first point in the window where both have a price, or null if none. */
 function compareSpec(stock, other, window) {
-  const a = stock.closes.slice(window.start);
-  const b = other.closes.slice(window.start);
-  const from = a.findIndex((c, i) => c !== null && b[i] !== null);
+  const a = window.closesOf(stock);
+  const b = window.closesOf(other);
+  const from = a.findIndex((c, i) => c !== null && b[i] !== null && b[i] !== undefined);
   if (from < 0) return null;
   const rebased = (closes) => closes.map((c, i) => [i, c === null || i < from ? null : (c / closes[from]) * 100]).filter(([, v]) => v !== null);
   const pa = rebased(a);
   const pb = rebased(b);
   const atB = new Map(pb);
-  const since = dayLabel(window.dates[from], true);
+  const since = window.since(from);
   return {
     series: [{ cls: 'lc-accent', points: pa, end: true }, { cls: 'lc-compare', points: pb, end: true }],
     yFormat: formatIndex,
     hover: pa.map(([x, v]) => ({
       x, y: v,
       title: `${stock.symbol} ${formatIndex(v)} · ${other.symbol} ${atB.has(x) ? formatIndex(atB.get(x)) : '—'}`,
-      detail: `${dayLabel(window.dates[x], true)}, both rebased to 100 on ${since}`,
+      detail: `${window.at(x)}, both rebased to 100 ${since}`,
     })),
-    label: `${stock.name} against ${other.name}, both rebased to 100 on ${since}: `
+    label: `${stock.name} against ${other.name}, both rebased to 100 ${since}: `
       + `${stock.symbol} ends at ${formatIndex(pa.at(-1)[1])}, ${other.symbol} at ${formatIndex(pb.at(-1)[1])}.`,
   };
 }
 
-/** The chart spec for one stock's closes, or two stocks rebased to 100 when `compare` trades in the range too. */
-export function explorerSpec({ stock, compare = null, dates, range }) {
-  const window = rangeWindow(dates, range);
+/**
+ * The chart spec for one stock's prices, or two stocks rebased to 100 when `compare` trades in the range too.
+ * Intraday ranges need the parsed intraday file; without it the spec has no points (see hasHistory).
+ */
+export function explorerSpec({ stock, compare = null, dates, range, intraday = null }) {
+  const window = chartWindow({ dates, range, intraday });
   const spec = (compare && compare.symbol !== stock.symbol && compareSpec(stock, compare, window)) || priceSpec(stock, window);
-  return { ...spec, xTicks: spreadTicks(window.dates.map((d) => dayLabel(d)), X_LABELS) };
+  return { ...spec, xTicks: window.ticks };
 }
 
-/** True when the main series has at least two closes to draw (a stock whose chart fetch failed has none). */
+/** True when the main series has at least two prices to draw (a stock whose chart fetch failed has none). */
 export const hasHistory = (spec) => spec.series[0].points.length > 1;
