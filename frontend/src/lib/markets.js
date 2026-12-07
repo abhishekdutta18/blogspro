@@ -15,6 +15,13 @@ const IST_FORMAT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
+// Each row's own last-trade time: "Fri 15:30" in the table, "Fri 20 Nov, 15:30 IST" in its tooltip.
+const IST_SHORT = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+const IST_LONG = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+});
+const DIRECTIONS = new Set(['up', 'down', 'flat']);
+
 const text = (value) => (typeof value === 'string' && value.length > 0 && value.length <= TEXT_MAX ? value : null);
 const finiteOrNull = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -50,7 +57,9 @@ function toItem(raw) {
     symbol: raw.symbol,
     price,
     change: text(raw.change) || '—',
-    isPositive: raw.isPositive !== false,
+    // Files written before `direction` existed only say whether the move was negative.
+    direction: DIRECTIONS.has(raw.direction) ? raw.direction : (raw.isPositive === false ? 'down' : 'up'),
+    asOf: finiteOrNull(raw.asOf) !== null && raw.asOf > 0 ? raw.asOf : null,
     range: text(raw.range),
     open: text(raw.open),
     live: raw.live === true,
@@ -75,6 +84,21 @@ export function marketsLabel(updatedAt, now = Date.now()) {
   return now - updatedAt > STALE_AFTER_MS ? `Last updated ${when}` : `Updated ${when}`;
 }
 
+/**
+ * A row's own quote time: `short` for the table ("Live", "Fri 15:30"), `long` for its tooltip. The file's
+ * "Updated" label is when the publisher last ran; this is when the instrument last traded.
+ * @param {{ live: boolean, asOf: number | null }} item
+ * @returns {{ short: string, long: string }}
+ */
+export function quoteTime(item) {
+  const state = item.live ? 'Market open' : 'Market closed';
+  if (item.asOf === null || !Number.isFinite(item.asOf)) return { short: '—', long: `${state} · last trade time unknown` };
+  const when = new Date(item.asOf);
+  const short = IST_SHORT.format(when).replace(',', '');
+  const long = `${IST_LONG.format(when).replace(' at ', ', ')} IST`.replace(/^(\w{3}), /, '$1 ');
+  return { short: item.live ? 'Live' : short, long: `${state} · last trade ${long}` };
+}
+
 function setField(row, field, value) {
   const cell = row.querySelector(`[data-field="${field}"]`);
   if (cell) cell.textContent = value ?? '—';
@@ -91,10 +115,12 @@ export function applyMarkets(root, data, now = Date.now()) {
     const change = row.querySelector('[data-field="change"]');
     if (change) {
       change.textContent = item.change;
-      change.classList.toggle('text-up', item.isPositive);
-      change.classList.toggle('text-down', !item.isPositive);
+      change.classList.toggle('text-up', item.direction === 'up');
+      change.classList.toggle('text-down', item.direction === 'down');
     }
-    row.title = item.live ? 'Market open' : 'Market closed: last traded price';
+    const time = quoteTime(item);
+    setField(row, 'asof', time.short);
+    row.title = time.long;
   });
   const label = marketsLabel(data.updatedAt, now);
   root.querySelectorAll('[data-markets-label]').forEach((el) => { el.textContent = label; });
