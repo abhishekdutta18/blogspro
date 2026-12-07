@@ -16,29 +16,71 @@ const ROWS = {
     { year: '2026', month: 'October', sector: 'Combined', division: 'CPI (General)', group: null, inflation: '6.09' },
     { year: '2026', month: 'October', sector: 'Combined', division: 'Food and beverages', group: null, inflation: '8.51' },
     { year: '2026', month: 'October', sector: 'Combined', division: 'Food and beverages', group: 'Food', inflation: '9.90' },
+    { year: '2026', month: 'October', sector: 'Rural', division: 'CPI (General)', group: null, inflation: '6.63' },
+    { year: '2026', month: 'October', sector: 'Urban', division: 'CPI (General)', group: null, inflation: '5.41' },
   ],
   'wpi 2026-10': [{ year: 2026, month: 'October', major_group: 'Wholesale Price Index', group: null, index_value: '113.3' }, { major_group: 'Primary Articles', group: 'Food Articles', index_value: '126.9' }],
   'wpi 2025-10': [{ year: 2025, month: 'October', major_group: 'Wholesale Price Index', group: null, index_value: '100.9' }],
-  'iip 2026-9': [{ year: 2026, month: 'September', type: 'Sectoral', category: 'Mining', growth_rate: '2.1' }, { year: 2026, month: 'September', type: 'General', category: 'General', growth_rate: '6.7' }],
+  'iip 2026-9': [
+    { year: 2026, month: 'September', type: 'Sectoral', category: 'Mining & Quarrying', sub_category: 'Coal mining', growth_rate: '22.6' },
+    { year: 2026, month: 'September', type: 'Sectoral', category: 'Mining & Quarrying', sub_category: '', growth_rate: '-0.6' },
+    { year: 2026, month: 'September', type: 'Sectoral', category: 'Manufacturing', sub_category: '', growth_rate: '14.3' },
+    { year: 2026, month: 'September', type: 'Sectoral', category: 'Electricity & Gas Supply', sub_category: '', growth_rate: '21.0' },
+    { year: 2026, month: 'September', type: 'General', category: 'General', growth_rate: '6.7' },
+  ],
+  // WPI group aggregates arrive over 12 pages of 100 rows; the stub serves them on pages 1, 2 and 12.
+  'wpi-page 2026-10-1': [{ major_group: 'Wholesale Price Index', group: null, sub_group: null, item: null, index_value: '113.3' }],
+  'wpi-page 2026-10-2': [
+    { major_group: 'Primary Articles', group: null, sub_group: null, item: null, index_value: '120.6' },
+    { major_group: 'Fuel & Power', group: 'Electricity', sub_group: null, item: null, index_value: '96.5' },
+    { major_group: 'Fuel & Power', group: null, sub_group: null, item: null, index_value: '115.7' },
+  ],
+  'wpi-page 2026-10-12': [
+    { major_group: 'Manufactured Products', group: null, sub_group: null, item: null, index_value: '110.2' },
+    { major_group: 'Food Index', group: null, sub_group: null, item: null, index_value: '120.2' },
+  ],
+  'wpi-page 2025-10-1': [
+    { major_group: 'Primary Articles', group: null, sub_group: null, item: null, index_value: '110.0' },
+    { major_group: 'Fuel & Power', group: null, sub_group: null, item: null, index_value: '100.0' },
+    { major_group: 'Manufactured Products', group: null, sub_group: null, item: null, index_value: '100.0' },
+    { major_group: 'Food Index', group: null, sub_group: null, item: null, index_value: '110.0' },
+  ],
+  'plfs1 2026-10': [{ month: 'October', AgeGroup: '15 years and above', gender: 'person', sector: 'rural + urban', value: '55.7' }],
+  'plfs2 2026-10': [{ month: 'October', AgeGroup: '15 years and above', gender: 'person', sector: 'rural + urban', value: '53' }],
   'plfs 2026-10': [
     { month: 'October', AgeGroup: '15 years and above', gender: 'male', sector: 'rural + urban', value: '4.9' },
     { month: 'October', AgeGroup: '15 years and above', gender: 'person', sector: 'rural + urban', value: '5.2' },
   ],
   nas: [
-    { year: '2025-26', quarter: 'Q4', constant_price: '7.4' },
-    { year: '2026-27', quarter: 'Q1', constant_price: '7.8' },
-    { year: '2025-26', quarter: 'Q3', constant_price: '6.2' },
+    { year: '2025-26', quarter: 'Q4', constant_price: '7.4', current_price: '9.1' },
+    { year: '2026-27', quarter: 'Q1', constant_price: '7.8', current_price: '10.3' },
+    { year: '2025-26', quarter: 'Q3', constant_price: '6.2', current_price: '8.0' },
+  ],
+  gva: [
+    { year: '2026-27', quarter: 'Q1', industry: 'Manufacturing', constant_price: '9.3' },
+    { year: '2026-27', quarter: 'Q1', industry: 'Total Gross Value Added', constant_price: '7.6' },
+    { year: '2025-26', quarter: 'Q4', industry: 'Total Gross Value Added', constant_price: '7.0' },
   ],
 };
+
+const FILLER = { major_group: 'Manufactured Products', group: 'Manufacture Of Food Products', sub_group: 'x', item: 'y', index_value: '1' };
+const fillPage = (rows) => [...rows, ...Array.from({ length: 100 - rows.length }, () => FILLER)];
 
 /** Stub for MoSPI GETs: picks rows by dataset and year/month in the path; anything unknown has no data. */
 function stubGet(rows = ROWS, calls = []) {
   return async (path) => {
     calls.push(path);
     const p = new URLSearchParams(path.split('?')[1]);
-    if (path.startsWith('/api/nas/')) return rows.nas ?? [];
+    if (path.startsWith('/api/nas/')) return (p.get('indicator_code') === '21' ? rows.gva : rows.nas) ?? [];
     const dataset = path.match(/^\/api\/(\w+)\//)[1];
-    return rows[`${dataset} ${p.get('year')}-${p.get('month_code')}`] ?? [];
+    const period = `${p.get('year')}-${p.get('month_code')}`;
+    if (dataset === 'wpi' && p.get('page')) {
+      const page = rows[`wpi-page ${period}-${p.get('page')}`] ?? [];
+      // Every page before October 2026's last one is full, like the real 12-page month.
+      return period === '2026-10' && Number(p.get('page')) < 12 ? fillPage(page) : page;
+    }
+    if (dataset === 'plfs' && p.get('indicator_code') !== '3') return rows[`plfs${p.get('indicator_code')} ${period}`] ?? [];
+    return rows[`${dataset} ${period}`] ?? [];
   };
 }
 
@@ -62,6 +104,19 @@ test('fetchIndiaMacro returns each headline indicator for its latest period', as
     iip: [6.7, 'Sep 2026'],
     gdp: [7.8, 'Q1 2026-27'],
     unemployment: [5.2, 'Oct 2026'],
+    cpiRural: [6.63, 'Oct 2026'],
+    cpiUrban: [5.41, 'Oct 2026'],
+    iipManufacturing: [14.3, 'Sep 2026'],
+    iipMining: [-0.6, 'Sep 2026'],
+    iipElectricity: [21, 'Sep 2026'],
+    wpiPrimary: [9.64, 'Oct 2026'],
+    wpiFuel: [15.7, 'Oct 2026'],
+    wpiManufactured: [10.2, 'Oct 2026'],
+    wpiFood: [9.27, 'Oct 2026'],
+    gdpNominal: [10.3, 'Q1 2026-27'],
+    gva: [7.6, 'Q1 2026-27'],
+    lfpr: [55.7, 'Oct 2026'],
+    wpr: [53, 'Oct 2026'],
   });
   assert.deepEqual(failed, []);
   assert.ok(indicators.every((i) => i.label && i.unit === '%'));
@@ -69,7 +124,7 @@ test('fetchIndiaMacro returns each headline indicator for its latest period', as
 
 test('a series with no recent data is reported as failed, not guessed', async () => {
   const { indicators, failed } = await fetchIndiaMacro(stubGet({ ...ROWS, 'iip 2026-9': [], 'wpi 2025-10': [] }), NOW);
-  assert.deepEqual(failed.sort(), ['iip', 'wpi']);
+  assert.deepEqual(failed.sort(), ['iip', 'iipElectricity', 'iipManufacturing', 'iipMining', 'wpi']);
   assert.ok(!indicators.some((i) => i.key === 'iip' || i.key === 'wpi'));
 });
 
@@ -79,8 +134,8 @@ test('a MoSPI error on one series does not stop the others', async () => {
     return stubGet()(path);
   };
   const { indicators, failed } = await fetchIndiaMacro(get, NOW);
-  assert.deepEqual(failed, ['unemployment']);
-  assert.equal(indicators.length, 5);
+  assert.deepEqual(failed.sort(), ['lfpr', 'unemployment', 'wpr']);
+  assert.equal(indicators.length, 16);
 });
 
 test('monthly series look back at most four months', async () => {

@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the NSE sector heatmap and economic calendar from Wickline every 15 minutes
+
+[Timer]
+OnCalendar=*:02/15
+RandomizedDelaySec=30
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

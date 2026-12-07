@@ -1,6 +1,7 @@
 /**
  * Reserve Bank of India data for the homepage Policy section:
  *   - policy rates and the USD/INR rate from the "Current Rates" box on https://www.rbi.org.in/
+ *   - the rest of that box (parseRbiReference): FBIL reference rates, lending and deposit rates, call money
  *   - recent press releases from https://rbi.org.in/pressreleases_rss.xml, minus daily operations notices
  * Both are external pages, so values are range-checked and links must point back to rbi.org.in.
  */
@@ -11,6 +12,7 @@ const RATES = Object.freeze([
   { key: 'sdf', match: 'Standing Deposit Facility Rate', label: 'Standing deposit facility' },
   { key: 'msf', match: 'Marginal Standing Facility Rate', label: 'Marginal standing facility' },
   { key: 'bank', match: 'Bank Rate', label: 'Bank rate' },
+  { key: 'reverseRepo', match: 'Fixed Reverse Repo Rate', label: 'Fixed reverse repo rate' },
   { key: 'crr', match: 'CRR', label: 'Cash reserve ratio' },
   { key: 'slr', match: 'SLR', label: 'Statutory liquidity ratio' },
 ]);
@@ -55,6 +57,21 @@ export function parseRbiRates(html) {
   return { rates, usdInr: Number.isFinite(usd) ? usd : null };
 }
 
+// FBIL reference rates as the box lists them ("INR / 100 JPY : 57.8600"); RUB carries a "*" for its later time.
+const FX_LABELS = Object.freeze({
+  USD: 'US dollar', GBP: 'Pound sterling', EUR: 'Euro', JPY: 'Japanese yen', AED: 'UAE dirham', IDR: 'Indonesian rupiah', RUB: 'Russian rouble',
+});
+const FX = /INR \/ (1|100|10000) ([A-Z]{3})\*? : (\d{1,4}\.\d{1,4})/g;
+const MAX_FX = 1000; // rupees per quoted unit
+const FX_AS_ON = /As at [\d.]+ ?[ap]m of ([A-Z][a-z]+) (\d{1,2}), (\d{4})/;
+const LENDING = Object.freeze([
+  { key: 'baseRate', match: 'Base Rate', label: 'Base rate' },
+  { key: 'mclr', match: 'MCLR (Overnight)', label: 'MCLR (overnight)' },
+  { key: 'savings', match: 'Savings Deposit Rate', label: 'Savings deposit rate' },
+  { key: 'termDeposit', match: 'Term Deposit Rate > 1 Year', label: 'Term deposit rate, over 1 year' },
+]);
+const PCT = '(\\d{1,2}(?:\\.\\d{1,4})?) ?%';
+
 const GSEC = /(\d{1,2}\.\d{2})% GS (\d{4}) : (\d{1,2}\.\d{1,4}) ?%/g;
 const TBILL = /(91|182|364) day T-bills : (\d{1,2}\.\d{1,4}) ?%/g;
 const AS_ON = /as on ([A-Z][a-z]+) (\d{1,2}), (\d{4})/;
@@ -85,6 +102,51 @@ export function parseRbiMarkets(html) {
     .filter((t) => t.value !== null);
   if (gsecs.length === 0 && tbills.length === 0) return null;
   return { gsecs, tbills, asOn: asOnDate(text) };
+}
+
+/** UTC ms of "Month DD, YYYY" captured as [monthName, day, year], or null. */
+function dateOf([monthName, day, year] = []) {
+  const month = MONTH_NAMES.indexOf(monthName);
+  return month < 0 ? null : Date.UTC(Number(year), month, Number(day));
+}
+
+/** { low, high } for "a% - b%" or a single "a%" after `label :`, when plausible and in order; else null. */
+function readRange(text, label) {
+  const found = text.match(new RegExp(`(?:^| )${escapeRegExp(label)} : ${PCT}(?: - ${PCT})?`));
+  if (!found) return null;
+  const low = plausible(Number(found[1]));
+  const high = found[2] === undefined ? low : plausible(Number(found[2]));
+  return low !== null && high !== null && low <= high ? { low, high } : null;
+}
+
+function readFx(text) {
+  const rates = [...text.matchAll(FX)]
+    .map(([, per, currency, value]) => ({ currency, label: FX_LABELS[currency], per: Number(per), value: Number(value) }))
+    .filter((r) => r.label && r.value > 0 && r.value < MAX_FX);
+  return rates.length ? { rates, asOn: dateOf(text.match(FX_AS_ON)?.slice(1)) } : null;
+}
+
+function readCallMoney(text) {
+  const range = readRange(text, 'Money Market Call Rates');
+  if (!range) return null;
+  const after = text.slice(text.indexOf('Money Market Call Rates'));
+  return { ...range, asOn: dateOf(after.match(AS_ON)?.slice(1)) };
+}
+
+/**
+ * The rest of the RBI "Current Rates" box: { fx: { rates: [{ currency, label, per, value }], asOn } | null,
+ * lending: [{ key, label, low, high }], callMoney: { low, high, asOn } | null } (a single rate has low = high),
+ * or null when none of it is on the page.
+ */
+export function parseRbiReference(html) {
+  const text = htmlToText(html);
+  const fx = readFx(text);
+  const lending = LENDING.map(({ key, match, label }) => {
+    const range = readRange(text, match);
+    return range && { key, label, ...range };
+  }).filter(Boolean);
+  const callMoney = readCallMoney(text);
+  return fx || lending.length || callMoney ? { fx, lending, callMoney } : null;
 }
 
 function tag(item, name) {

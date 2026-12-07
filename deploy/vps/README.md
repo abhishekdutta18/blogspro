@@ -126,7 +126,7 @@ sudo npx playwright install-deps chromium                     # system libraries
 
 ## Homepage data files
 
-Six timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
+Seven timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
 `/var/www/blogspro/data/` atomically and copies the result to the web VPS. Only the forecasts job uses a model
 (Google TimesFM through BigQuery `AI.FORECAST`, billed to project `blogspro-ai`); the rest only fetch data.
 
@@ -135,13 +135,14 @@ Six timers publish files the homepage loads in the browser. Each runs `run-data.
 | `blogspro-markets.timer` | 5 min | `data/markets.json` | Yahoo chart API (17 instruments, quote plus today's 5-minute bars) |
 | `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
 | `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history |
-| `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India and Japan; Nasdaq screener for the US |
+| `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
 | `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
+| `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
 | `blogspro-data@charts.timer` | hourly | `data/charts/*.svg`, `data/charts/index.json` | `bonds.json`, `policy.json`, `forecasts.json` |
 
 Each source keeps its last good data when it fails. Forex Factory answers HTTP 429 to frequent requests,
 so do not shorten the policy timer or run it by hand repeatedly. The movers job asks Yahoo for one quote per
-stock (about 250 for India and Japan), three at a time, and stops at the first HTTP 429 so the markets feed on
+stock (about 300 for India and Japan), three at a time, and stops at the first HTTP 429 so the markets feed on
 the same endpoint is not rate-limited; it only refreshes a market while it trades. If a file is missing, the
 homepage keeps its built-in market snapshot and shows the other sections as unavailable.
 
@@ -150,9 +151,30 @@ sudo install -o root -g root -m 0755 deploy/vps/run-data.sh /opt/blogspro-pulse/
 sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* deploy/vps/blogspro-data@* /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
-  blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer
+  blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
+  blogspro-data@wickline.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager
 ```
+
+### Wickline access
+
+Wickline sits behind the Authentik proxy at auth.blogspro.in, so every path answers a sign-in redirect without
+a session. The wickline job needs one of these in `/etc/blogspro/data-wickline.env` (the unit loads
+`/etc/blogspro/data-<job>.env` when it exists):
+
+- `WICKLINE_URL=http://<private address>:<port>`: the app's own port on the private network, which skips the
+  proxy. Plain http is accepted only for a private address.
+- `WICKLINE_URL=https://wickline.blogspro.in` with `WICKLINE_TOKEN=<token>`: an Authentik service-account token,
+  sent as `Authorization: Bearer`. The proxy provider must allow HTTP Basic/Bearer authentication.
+
+```bash
+sudo install -d -m 0750 -o root -g root /etc/blogspro
+sudo install -m 0600 -o root -g root /dev/null /etc/blogspro/data-wickline.env
+sudoedit /etc/blogspro/data-wickline.env      # WICKLINE_URL=... and WICKLINE_TOKEN=...
+sudo systemctl start blogspro-data@wickline && journalctl -u blogspro-data@wickline -n 20 --no-pager
+```
+
+A redirect is reported as `redirected to the sign-in page` and leaves the previous file in place.
 
 ### Local TimesFM (forecast fallback)
 
