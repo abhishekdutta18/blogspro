@@ -7,8 +7,14 @@
 
 const EXCERPT_MAX = 240;
 const TITLE_MAX = 120;
-// Market editions (08:00, 16:00, 22:00 IST) tag their index entries; older hourly entries have no edition.
-const EDITION_LABELS = Object.freeze({ morning: 'Morning brief', close: 'Market close', evening: 'Evening wrap' });
+// Editions each frequency may carry. Market editions (08:00, 16:00, 22:00 IST) live in the hourly index and the
+// 05:30 IST strategy report in the daily index; older hourly entries have no edition.
+const EDITION_LABELS = Object.freeze({
+  hourly: Object.freeze({ morning: 'Morning brief', close: 'Market close', evening: 'Evening wrap' }),
+  daily: Object.freeze({ daily: 'Daily strategy' }),
+});
+/** Frequencies the site lists, each read from /briefings/<frequency>/index.json. */
+export const BRIEFING_FREQUENCIES = Object.freeze(['hourly', 'daily']);
 const STANCES = new Set(['bearish', 'cautious', 'neutral', 'constructive', 'bullish']);
 const FILE_NAME_PATTERN = /^swarm-(hourly|daily)-\d+\.html$/;
 const IST_FORMAT = new Intl.DateTimeFormat('en-GB', {
@@ -38,12 +44,13 @@ function toItem(entry, frequency) {
   if (!Number.isFinite(timestamp) || timestamp <= 0) return null;
   const fileName = String(entry.fileName || '');
   if (!FILE_NAME_PATTERN.test(fileName) || !fileName.startsWith(`swarm-${frequency}-`)) return null;
-  const edition = Object.hasOwn(EDITION_LABELS, entry.edition) ? entry.edition : null;
+  const labels = EDITION_LABELS[frequency] || {};
+  const edition = Object.hasOwn(labels, entry.edition) ? entry.edition : null;
   return {
     href: `/briefings/${frequency}/${fileName}`,
     timestamp,
     time: formatBriefingTime(timestamp),
-    label: edition ? EDITION_LABELS[edition] : 'Briefing',
+    label: edition ? labels[edition] : 'Briefing',
     // Only edition titles are written for readers; older hourly titles were internal labels.
     headline: edition ? trimText(entry.title, TITLE_MAX) : '',
     stance: edition && STANCES.has(entry.stance) ? entry.stance : null,
@@ -57,6 +64,19 @@ export function parseBriefingIndex(index, { frequency = 'hourly', limit = Infini
   return index
     .map((entry) => toItem(entry, frequency))
     .filter(Boolean)
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, limit);
+}
+
+/**
+ * Newest-first items from several frequency indexes, e.g. { hourly: [...], daily: [...] }.
+ * A frequency whose index failed to load can be passed as null; it simply contributes nothing.
+ * @param {Record<string, unknown>} indexes
+ * @param {{ limit?: number }} [options]
+ */
+export function mergeBriefingIndexes(indexes, { limit = Infinity } = {}) {
+  return BRIEFING_FREQUENCIES
+    .flatMap((frequency) => parseBriefingIndex(indexes?.[frequency], { frequency }))
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, limit);
 }

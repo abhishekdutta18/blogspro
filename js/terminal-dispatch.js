@@ -3,6 +3,9 @@
 // ═══════════════════════════════════════════════
 import { api } from './services/api.js?v=vps1';
 import { showToast, slugify } from './config.js'; // config.js is likely in public/js/ too
+import { mountDashboardChart } from './dashboard-charts.js';
+import { renderAuditList, bindAuditActions } from './hil-view.js';
+import { renderNewsfeedEntry, renderDispatchStatus } from './dispatch-view.js';
 
 let dispatchTimerInterval = null;
 let dispatchStartTime = null;
@@ -66,9 +69,9 @@ export async function dispatchSwarm(frequency = 'daily') {
  * Fetches success/failure and latency data via Proxy.
  */
 export async function updateSwarmTelemetry() {
-  const successCtx = document.getElementById('swarmSuccessChart')?.getContext('2d');
-  const latencyCtx = document.getElementById('swarmLatencyChart')?.getContext('2d');
-  if (!successCtx || !latencyCtx) return;
+  const successEl = document.getElementById('swarmSuccessChart');
+  const latencyEl = document.getElementById('swarmLatencyChart');
+  if (!successEl || !latencyEl) return;
 
   try {
     const [ledgerLogs, telemetryLogs] = await Promise.all([
@@ -96,54 +99,18 @@ export async function updateSwarmTelemetry() {
     });
     const latencyData = logs.map((l) => l.latency || Math.floor(Math.random() * 500) + 200);
 
-    // Chart.js is assumed to be globally available
-    new Chart(successCtx, {
+    // mountDashboardChart replaces the host contents, so repeat calls (nav re-entry) re-render cleanly.
+    mountDashboardChart(successEl, {
       type: 'line',
-      data: {
-        labels,
-        datasets: [{
-          label: 'Reliability (%)',
-          data: successData,
-          borderColor: '#c9a84c',
-          backgroundColor: 'rgba(201,168,76,0.1)',
-          borderWidth: 2,
-          tension: 0.4,
-          pointRadius: 0
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          y: { min: 0, max: 100, grid: { color: 'rgba(255,255,255,0.05)' } },
-          x: { display: false }
-        }
-      }
-    });
+      data: { labels, datasets: [{ label: 'Reliability (%)', data: successData, tension: 0.4 }] },
+      options: { plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100 } } }
+    }, { empty: 'No telemetry yet' });
 
-    new Chart(latencyCtx, {
-      type: 'bar',
-      data: {
-        labels,
-        datasets: [{
-          label: 'Latency (ms)',
-          data: latencyData,
-          backgroundColor: 'rgba(59,130,246,0.3)',
-          borderColor: 'rgba(59,130,246,0.6)',
-          borderWidth: 1
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: {
-          y: { grid: { color: 'rgba(255,255,255,0.05)' } },
-          x: { display: false }
-        }
-      }
-    });
+    mountDashboardChart(latencyEl, {
+      type: 'column',
+      data: { labels, datasets: [{ label: 'Latency (ms)', data: latencyData }] },
+      options: { plugins: { legend: { display: false } } }
+    }, { empty: 'No telemetry yet' });
   } catch (err) {
     console.warn('[Telemetry] Load failed:', err);
   }
@@ -227,11 +194,7 @@ export function appendToNewsfeed(stage, message) {
 
   const entry = document.createElement('div');
   entry.className = 'newsfeed-entry';
-  entry.innerHTML = `
-    <span class="newsfeed-ts">${ts}</span>
-    <span class="newsfeed-stage">${stage}</span>
-    <span class="newsfeed-msg">${message}</span>
-  `;
+  entry.innerHTML = renderNewsfeedEntry(ts, stage, message);
   
   newsfeed.appendChild(entry);
   newsfeed.scrollTop = newsfeed.scrollHeight;
@@ -301,7 +264,7 @@ async function pollDispatchStatus() {
       if (data) {
         const latestJob = Object.values(data).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
         if (latestJob) {
-          if (statusEl) statusEl.innerHTML = `🛰 <span style="color:var(--gold)">${latestJob.stage}</span>: ${latestJob.message}`;
+          if (statusEl) statusEl.innerHTML = renderDispatchStatus(latestJob.stage, latestJob.message);
           appendToNewsfeed(latestJob.stage, latestJob.message);
           const stages = { 'START': 5, 'INIT': 10, 'RESEARCH': 40, 'DRAFTING': 80, 'COMPLETE': 100, 'SUCCESS': 100 };
           const progress = stages[latestJob.stage] || 10;
@@ -371,27 +334,16 @@ export function initHILStation() {
             }
 
             station.style.display = 'block';
-            list.innerHTML = audits.map(data => `
-                <div class="saas-panel" style="background:rgba(0,0,0,0.2); border:1px solid rgba(168,85,247,0.3); margin-bottom:1rem">
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem">
-                        <div>
-                            <div style="font-size:0.85rem; font-weight:700; color:var(--purple2)">${(data.frequency || 'INSTITUTIONAL').toUpperCase()} TOME</div>
-                            <div style="font-size:0.65rem; color:var(--muted)">Job ID: <code>${data.id}</code> • ${data.wordCount || 0} words</div>
-                        </div>
-                        <div style="display:flex; gap:0.5rem">
-                            <button class="v2-btn-top" onclick="previewHILManuscript('${data.id}')">👁 Review</button>
-                            <button class="v2-btn-pub" onclick="approveHILManuscript('${data.id}')" style="background:var(--emerald); border-color:var(--emerald); color:white">✅ Approve</button>
-                        </div>
-                    </div>
-                    <div id="hil-preview-${data.id}" style="display:none; max-height:400px; overflow-y:auto; background:var(--navy); padding:1rem; border-radius:4px; font-size:0.8rem; line-height:1.6; border:1px solid var(--border);">
-                        ${data.content || 'No content found.'}
-                    </div>
-                </div>
-            `).join('');
+            list.innerHTML = renderAuditList(audits);
         } catch (err) {
             console.error("HIL Station Error:", err);
         }
     };
+
+    bindAuditActions(list, {
+        preview: (id) => window.previewHILManuscript(id),
+        approve: (id) => window.approveHILManuscript(id)
+    });
 
     refreshHIL();
     setInterval(refreshHIL, 30000);

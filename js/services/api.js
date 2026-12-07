@@ -137,6 +137,13 @@ async function patch(url, data) {
   });
 }
 
+/** A record id as exactly one URL segment: ids are stored text and may hold /, ?, # or %. */
+function idSegment(id) {
+  const text = String(id);
+  if (text === '.' || text === '..') throw new Error('Invalid id.');
+  return encodeURIComponent(text);
+}
+
 // ── Data Service (Proxy for Dynamic Collections) ──────────────────────────────
 const dataProxy = (publicMode = false) => {
   const base = publicMode ? "/api/public/data" : "/api/data";
@@ -152,7 +159,7 @@ const dataProxy = (publicMode = false) => {
           let options = {};
 
           if (prop === 'get') {
-            if (idOrData) url += `/${idOrData}`;
+            if (idOrData) url += `/${idSegment(idOrData)}`;
             if (paramsOrData) url += '?' + new URLSearchParams(paramsOrData).toString();
             return fetchJson(url);
           }
@@ -165,13 +172,13 @@ const dataProxy = (publicMode = false) => {
           if (prop === 'save' || prop === 'update') {
              // Handle save(coll, id, data) or save(coll, data)
              const hasId = typeof idOrData === 'string';
-             const finalUrl = hasId ? `${url}/${idOrData}` : url;
+             const finalUrl = hasId ? `${url}/${idSegment(idOrData)}` : url;
              const finalData = hasId ? paramsOrData : idOrData;
              return post(finalUrl, finalData, { method: hasId ? 'PUT' : 'POST' });
           }
 
           if (prop === 'delete') {
-            return fetchJson(`${url}/${idOrData}`, { method: 'DELETE' });
+            return fetchJson(`${url}/${idSegment(idOrData)}`, { method: 'DELETE' });
           }
         };
       }
@@ -180,7 +187,7 @@ const dataProxy = (publicMode = false) => {
       const collectionMethods = {
         get: (id, params) => {
           let url = `${base}/${prop}`;
-          if (id) url += `/${id}`;
+          if (id) url += `/${idSegment(id)}`;
           if (params) url += '?' + new URLSearchParams(params).toString();
           return fetchJson(url);
         },
@@ -190,7 +197,7 @@ const dataProxy = (publicMode = false) => {
         },
         save: (id, payload) => {
           const hasId = typeof id === 'string';
-          const url = hasId ? `${base}/${prop}/${id}` : `${base}/${prop}`;
+          const url = hasId ? `${base}/${prop}/${idSegment(id)}` : `${base}/${prop}`;
           const data = hasId ? payload : id;
           return post(url, data, { method: hasId ? 'PUT' : 'POST' });
         },
@@ -219,7 +226,7 @@ const publicApi = {
   // Shorthand used by index.html: await api.public.data('posts')
   data: (col, id) => {
     const base = `/api/public/data/${col}`;
-    return id ? fetchJson(`${base}/${id}`) : fetchJson(base);
+    return id ? fetchJson(`${base}/${idSegment(id)}`) : fetchJson(base);
   },
   subscribe: (email) => post("/api/subscribe", { 
     email, 

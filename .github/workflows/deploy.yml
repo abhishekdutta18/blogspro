@@ -7,10 +7,13 @@
 # serves the site, and the commit-back rewrote the same files on every run, so every open PR hit
 # merge conflicts. This workflow never writes to the repository.
 #
-# Deploy runs only on pushes to main, and only once both repository secrets exist:
-#   VPS_SSH_KEY     private key for a deploy user that can write /var/www/blogspro
-#   VPS_KNOWN_HOSTS the server's host key line (ssh-keyscan -t ed25519 <host>), so the
-#                   connection is pinned instead of trusting whatever answers first
+# Deploy runs only on pushes to main. It signs in with the ORACLE_SSH_KEY repository secret
+# (VPS_SSH_KEY wins if it is ever added) as a user that can write /var/www/blogspro.
+# The server's host key is pinned below in VPS_HOST_KEY (a VPS_KNOWN_HOSTS secret overrides it),
+# so the connection never trusts whatever answers first. If the server is rebuilt, refresh it with:
+#   ssh-keyscan -t ed25519 130.210.53.134
+# A push to main with no deploy key fails the run instead of passing silently: for weeks the old
+# "skip" passed green while blogspro.in kept serving a November copy of js/.
 name: BlogsPro CI
 
 on:
@@ -25,14 +28,16 @@ permissions:
 
 concurrency:
   group: blogspro-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but never cut a main deploy off halfway through its rsync.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   VPS_HOST: 130.210.53.134
   VPS_USER: ubuntu
+  VPS_HOST_KEY: 130.210.53.134 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDwu+/OAlgFf4AfefAqTCsb3IcqGLarzexO+DqzChiLg
   WEB_ROOT: /var/www/blogspro
   # Legacy pages still served beside the Astro build (admin, account, dashboard and their scripts).
-  LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js js css
+  LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js logo-crop.png js css
 
 jobs:
   build:
@@ -86,34 +91,33 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    env:
-      HAS_DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_KNOWN_HOSTS != '' }}
     steps:
-      - name: Skip when deploy secrets are missing
-        if: env.HAS_DEPLOY_KEY != 'true'
-        run: echo "::notice::VPS_SSH_KEY / VPS_KNOWN_HOSTS not set; build passed, deploy skipped."
+      - name: Require a deploy key
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY != '' || secrets.ORACLE_SSH_KEY != '' }}
+        run: |
+          if [ "$HAS_DEPLOY_KEY" != 'true' ]; then
+            echo "::error::No deploy key: set the ORACLE_SSH_KEY (or VPS_SSH_KEY) repository secret. blogspro.in was NOT updated."
+            exit 1
+          fi
 
       - uses: actions/checkout@v4
-        if: env.HAS_DEPLOY_KEY == 'true'
 
       - uses: actions/download-artifact@v4
-        if: env.HAS_DEPLOY_KEY == 'true'
         with:
           name: site
           path: frontend/dist
 
       - name: Configure SSH
-        if: env.HAS_DEPLOY_KEY == 'true'
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY || secrets.ORACLE_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          printf '%s\n' "${KNOWN_HOSTS:-$VPS_HOST_KEY}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
 
       - name: Sync site
-        if: env.HAS_DEPLOY_KEY == 'true'
         run: |
           SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
           # No --delete: the web root also holds briefings the VPS pulse writes every hour.
@@ -122,10 +126,21 @@ jobs:
           rsync -azR -e "$SSH" $LEGACY_PATHS "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
 
       - name: Smoke check
-        if: env.HAS_DEPLOY_KEY == 'true'
         run: |
-          for path in / /login.html /admin.html; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://blogspro.in$path")
+          # Public pages, plus admin modules that 404'd while deploys were silently skipped:
+          # if these load, the legacy js/ tree really was synced. The per-run query string skips
+          # any 404 Cloudflare cached for these files while they were missing.
+          for path in / /login.html /js/main.js /js/hil-view.js /js/chart-engine/index.js; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://blogspro.in$path?smoke=$GITHUB_RUN_ID")
             echo "$path -> $code"
             [ "$code" = 200 ] || { echo "::error::$path returned $code"; exit 1; }
           done
+          # nginx puts /admin.html behind an Authentik sign-in, so an anonymous request gets a
+          # 302 to the outpost. Accept that or a plain 200; anything else is a broken page.
+          read -r code location < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 https://blogspro.in/admin.html)
+          echo "/admin.html -> $code $location"
+          case "$code" in
+            200) ;;
+            302) [[ "$location" == https://blogspro.in/outpost.goauthentik.io/* ]] || { echo "::error::/admin.html redirects to an unexpected place: $location"; exit 1; } ;;
+            *) echo "::error::/admin.html returned $code"; exit 1 ;;
+          esac

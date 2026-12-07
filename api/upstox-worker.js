@@ -12,17 +12,42 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-const UPSTOX_V2 = "https://api.upstox.com/v2";
-const UPSTOX_V3 = "https://api.upstox.com/v3";
+const UPSTOX_ORIGIN = "https://api.upstox.com";
+const UPSTOX_V2 = `${UPSTOX_ORIGIN}/v2`;
+const UPSTOX_V3 = `${UPSTOX_ORIGIN}/v3`;
 
-async function fetchUpstox(endpoint, token) {
-    const url = `${UPSTOX_V2}${endpoint}`;
-    return fetch(url, {
-        headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/json"
-        }
-    });
+const HISTORICAL_INTERVALS = new Set(["1minute", "30minute", "day", "week", "month"]);
+const OHLC_INTERVALS = new Set(["1d", "I1", "I30"]);
+const INSTRUMENT_KEY = /^(?:NSE_(?:EQ|FO|INDEX|COM)|BSE_(?:EQ|FO|INDEX)|MCX_(?:FO|INDEX)|(?:NCD|BCD)_FO)\|[A-Za-z0-9][A-Za-z0-9 &().-]{0,63}$/;
+
+// Every Upstox path the account token may be sent to. All are read-only market data.
+// Matched against the resolved pathname, i.e. after "." and ".." have been collapsed.
+const READ_ONLY_PATHS = [
+  /^\/v2\/market-quote\/ltp$/,
+  /^\/v2\/market\/status$/,
+  /^\/v2\/historical-candle\/[A-Z]+_[A-Z]+%7C(?:[A-Za-z0-9().-]|%20|%26)+\/(?:1minute|30minute|day|week|month)\/\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/,
+  /^\/v3\/market-quote\/ohlc$/,
+];
+
+// The only place the token is attached to a request.
+export async function fetchUpstox(url, token) {
+  const target = new URL(url);
+  const isAllowed = target.origin === UPSTOX_ORIGIN
+    && READ_ONLY_PATHS.some((path) => path.test(target.pathname));
+  if (!isAllowed) throw new Error(`Refused Upstox request outside read-only paths: ${target.pathname}`);
+  return fetch(target.href, {
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/json",
+    },
+  });
+}
+
+function isIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // Round-trip so that rolled-over dates such as 2026-02-30 are rejected.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 
@@ -185,7 +210,7 @@ export default {
 
         // Fetch Upstox Quotes via REST + Yahoo Finance in parallel
         const [upstoxRes, ...yfResults] = await Promise.allSettled([
-          fetchUpstox(`/market-quote/ltp?instrument_key=${encodeURIComponent(nseIndexSymbols.join(","))}`, token),
+          fetchUpstox(`${UPSTOX_V2}/market-quote/ltp?instrument_key=${encodeURIComponent(nseIndexSymbols.join(","))}`, token),
           ...yfMap.map(fetchYfChart),
         ]);
 
@@ -259,7 +284,17 @@ export default {
         const toDate = url.searchParams.get("toDate") || new Date().toISOString().split('T')[0];
         const fromDate = url.searchParams.get("fromDate") || new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
 
-        const res = await fetchUpstox(`/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`, token);
+        const invalid = [
+          !INSTRUMENT_KEY.test(instrumentKey) && "instrumentKey",
+          !HISTORICAL_INTERVALS.has(interval) && "interval",
+          !isIsoDate(toDate) && "toDate",
+          !isIsoDate(fromDate) && "fromDate",
+        ].filter(Boolean);
+        if (invalid.length) {
+          return jsonResponse({ status: "error", message: `Invalid parameter: ${invalid.join(", ")}` }, 400);
+        }
+
+        const res = await fetchUpstox(`${UPSTOX_V2}/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`, token);
         if (!res.ok) {
             return jsonResponse({ status: "error", message: `Upstox API Error: ${res.status}` }, res.status);
         }
@@ -273,14 +308,13 @@ export default {
         const symbols  = url.searchParams.get("symbols") || defaultSymbols;
         const interval = url.searchParams.get("interval") || "1d";
 
-        const response = await fetch(
+        if (!OHLC_INTERVALS.has(interval)) {
+          return jsonResponse({ status: "error", message: "Invalid parameter: interval" }, 400);
+        }
+
+        const response = await fetchUpstox(
           `${UPSTOX_V3}/market-quote/ohlc?symbol=${encodeURIComponent(symbols)}&interval=${interval}`,
-          {
-            headers: {
-              "Accept": "application/json",
-              "Authorization": `Bearer ${token}`
-            }
-          }
+          token
         );
         const data = await response.json();
 
@@ -293,14 +327,9 @@ export default {
       if (url.pathname === "/market-status") {
         const exchange = url.searchParams.get("exchange") || "NSE";
 
-        const response = await fetch(
+        const response = await fetchUpstox(
           `${UPSTOX_V2}/market/status?exchange=${encodeURIComponent(exchange)}`,
-          {
-            headers: {
-              "Accept": "application/json",
-              "Authorization": `Bearer ${token}`
-            }
-          }
+          token
         );
         const data = await response.json();
 
@@ -347,11 +376,10 @@ export default {
       return jsonResponse({ error: "Not found" }, 404);
 
     } catch (err) {
-      // Any unhandled error still gets CORS headers
-      return new Response(JSON.stringify({ error: err.message }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
+      // Any unhandled error still gets CORS headers.
+      // Details go to the Worker log only; callers get nothing about internals.
+      console.error("upstox-worker:", err);
+      return jsonResponse({ error: "Internal error" }, 500);
     }
   }
 };
