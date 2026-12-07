@@ -118,7 +118,7 @@ sudo npx playwright install-deps chromium                     # system libraries
 
 ## Homepage data files
 
-Seven timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
+Eight timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
 `/var/www/blogspro/data/` atomically and copies the result to the web VPS. Only the forecasts job uses a model
 (Google TimesFM through BigQuery `AI.FORECAST`, billed to project `blogspro-ai`); the rest only fetch data.
 
@@ -130,6 +130,7 @@ Seven timers publish files the homepage loads in the browser. Each runs `run-dat
 | `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India and Japan; Nasdaq screener for the US |
 | `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
 | `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
+| `blogspro-data@stocks.timer` | 15 min | `data/stocks.json` | Wickline `/api/heatmap?market=IN` (the 100 largest NSE stocks: quote and 1W/1M/3M/1Y returns, every run) and `/api/yahoo/chart` per stock (130 daily closes, refetched once a day because the endpoint always returns the full history, about 1 MB a stock) |
 | `blogspro-data@charts.timer` | hourly | `data/charts/*.svg`, `data/charts/index.json` | `bonds.json`, `policy.json`, `forecasts.json` |
 
 Each source keeps its last good data when it fails. Forex Factory answers HTTP 429 to frequent requests,
@@ -144,7 +145,7 @@ sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* 
 sudo systemctl daemon-reload
 sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
   blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
-  blogspro-data@wickline.timer
+  blogspro-data@wickline.timer blogspro-data@stocks.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager
 ```
 
@@ -166,7 +167,16 @@ sudoedit /etc/blogspro/data-wickline.env      # WICKLINE_URL=... and WICKLINE_TO
 sudo systemctl start blogspro-data@wickline && journalctl -u blogspro-data@wickline -n 20 --no-pager
 ```
 
-A redirect is reported as `redirected to the sign-in page` and leaves the previous file in place.
+The stocks job reads the same settings from `/etc/blogspro/data-stocks.env`; a link keeps the two in step:
+
+```bash
+sudo ln -s data-wickline.env /etc/blogspro/data-stocks.env
+sudo systemctl start blogspro-data@stocks && journalctl -u blogspro-data@stocks -n 20 --no-pager
+```
+
+A redirect is reported as `redirected to the sign-in page` and leaves the previous file in place. The stocks
+job's first run of the day fetches about 100 charts, three at a time (roughly a minute); later runs fetch only
+stocks new to the top 100.
 
 ### Local TimesFM (forecast fallback)
 

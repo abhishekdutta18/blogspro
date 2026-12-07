@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the homepage stock explorer (100 largest NSE stocks) from Wickline every 15 minutes
+
+[Timer]
+OnCalendar=*:07/15
+RandomizedDelaySec=30
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

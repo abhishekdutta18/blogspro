@@ -6,6 +6,7 @@
 #   movers     blogspro-data@movers.timer,       every 15 min -> data/movers.json    (index best/worst 5; idles while markets are shut)
 #   forecasts  blogspro-data@forecasts.timer,    daily        -> data/forecasts.json (TimesFM via BigQuery)
 #   wickline   blogspro-data@wickline.timer,     every 15 min -> data/wickline.json  (NSE sector heatmap, economic calendar)
+#   stocks     blogspro-data@stocks.timer,       every 15 min -> data/stocks.json    (100 largest NSE stocks: quotes, 6 months of closes)
 #   charts     blogspro-data@charts.timer,       hourly       -> data/charts/*.svg   (standalone SVG charts from the files above)
 # Each run writes its output atomically under <web root>/data and copies it to blogspro-web-vps, which serves it
 # at https://blogspro.in/data/. The pulse runner's full rsync also carries these files.
@@ -19,10 +20,10 @@ readonly STATE_DIR=/var/lib/blogspro-pulse
 name="${1:-}"
 extra=()
 case "$name" in
-  markets | policy | bonds | forecasts | wickline) OUT="data/${name}.json" ;;
+  markets | policy | bonds | forecasts | wickline | stocks) OUT="data/${name}.json" ;;
   movers) OUT="data/movers.json"; extra=(--state "$STATE_DIR/constituents.json") ;;
   charts) OUT="data/charts" ;;
-  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|charts" >&2; exit 2 ;;
+  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|stocks|charts" >&2; exit 2 ;;
 esac
 readonly OUT
 
