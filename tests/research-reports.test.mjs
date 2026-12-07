@@ -34,7 +34,8 @@ test('fetchMarketSnapshot asks for the period range and snapshotToText names the
     return { ok: true, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: 105, chartPreviousClose: 100, currency: 'INR' } }] } }) };
   };
   const groups = await fetchMarketSnapshot({ fetchImpl, period: PERIODS.week });
-  assert.ok(urls.length > 0 && urls.every((u) => u.includes('range=5d')));
+  // Indian groups read the week-over-week change from a month of daily bars (sessionChange); the rest use range=5d.
+  assert.ok(urls.length > 0 && urls.every((u) => u.includes(/%5E(NSE|BSE|CNX|INDIAVIX)/.test(u) ? 'interval=1d&range=1mo' : 'interval=1d&range=5d')));
   const text = snapshotToText(groups, NOW.getTime(), PERIODS.week);
   assert.match(text, /\+5\.00% over the last 5 sessions/);
   assert.doesNotMatch(text, /vs previous close/);
