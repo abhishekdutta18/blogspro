@@ -1,5 +1,6 @@
 import { getDocument, listDocuments, saveDocument, isStoreConfigured } from '../../scripts/lib/vps-store.js';
 import { runFreshnessCheck, findProblems, fetchFeeds } from './feed-freshness.js';
+import { isDailySummarySlot } from './schedule.js';
 /**
  * BlogsPro Sentry + GitHub + Telegram Bot Worker
  *
@@ -88,18 +89,18 @@ export default {
     );
   },
 
-  // ── Cron: daily summary (09:00 UTC) and feed freshness (every 10 minutes) ──
+  // ── Cron (every 10 minutes): feed freshness, plus the daily summary on the 09:00 UTC run ──
   async scheduled(event, env, _ctx) {
-    if (event.cron === DAILY_SUMMARY_CRON) {
-      await sendDailySummary(env);
-      return;
+    if (isDailySummarySlot(event.scheduledTime)) {
+      try {
+        await sendDailySummary(env);
+      } catch (error) {
+        console.error('[cron] daily summary failed:', error);
+      }
     }
     await checkFeedFreshness(env, event.scheduledTime);
   }
 };
-
-// Must match the crons in wrangler.toml.
-const DAILY_SUMMARY_CRON = '0 9 * * *';
 
 // ══════════════════════════════════════════════════════════════════════════════
 // HOMEPAGE FEED FRESHNESS
