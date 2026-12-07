@@ -11,5 +11,6 @@ binding = "KV"
 id = "KV_NAMESPACE_ID"
 
 [triggers]
-# Daily summary at 09:00 UTC; homepage feed freshness every 10 minutes (index.js dispatches on event.cron).
-crons = ["0 9 * * *", "*/10 * * * *"]
+# One cron only: the account is on the Workers free plan (five cron triggers per account). Every 10 minutes
+# for the homepage feed freshness check; the 09:00 UTC run also sends the daily summary (schedule.js).
+crons = ["*/10 * * * *"]

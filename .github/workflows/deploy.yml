@@ -137,7 +137,7 @@ jobs:
           done
           # nginx puts /admin.html behind an Authentik sign-in, so an anonymous request gets a
           # 302 to the outpost. Accept that or a plain 200; anything else is a broken page.
-          read -r code location < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 20 https://blogspro.in/admin.html)
+          read -r code location < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' --max-time 20 https://blogspro.in/admin.html)
           echo "/admin.html -> $code $location"
           case "$code" in
             200) ;;
