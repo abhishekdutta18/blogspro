@@ -1,5 +1,6 @@
 version: "2"
-authtoken: 3BqLduM9MgIJGYawd84LdEHGeFq_21FmXVX46fbFH77kSzkfB
+# No authtoken here: this repo is public. The token lives in ngrok's per-user config
+# (`ngrok config add-authtoken <token>`); the LaunchAgent passes that file after this one.
 web_addr: localhost:4040
 tunnels:
   sw-terminal:

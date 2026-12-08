@@ -36,6 +36,10 @@ jobs:
       - name: Article content tests
         run: node --test tests/articleContent.test.mjs
 
+      # The repo is public: a tunnel config must not carry an ngrok authtoken.
+      - name: No credential in the ngrok config
+        run: node --test tests/ngrok-config.test.mjs
+
       # The chart pipeline tests import pipeline code that needs root packages.
       # --ignore-scripts: no install-time code runs (package.json has no install hooks).
       - name: Install root packages
