@@ -9,14 +9,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 import {
-  parseFomcCalendar, parseBlsSchedule, parseNseHolidayCircular, assertFomcYearComplete,
+  parseFomcCalendar, parseBlsSchedule, parseNseHolidayCircular, assertFomcYearComplete, findHolidayCirculars,
 } from '../scripts/lib/market-edition/calendar-sources.js';
 import {
   mergeEventList, mergeHolidayYears, readFetchedEvents, readFetchedHolidays,
 } from '../scripts/lib/market-edition/calendar-store.js';
 import { NSE_HOLIDAYS } from '../scripts/lib/market-edition/market-holidays.js';
 import { publishHomeCalendar } from '../scripts/publish-home-calendar.js';
-import { publishNseHolidays, isArchiveCircularUrl } from '../scripts/publish-home-nse-holidays.js';
+import { publishNseHolidays, isArchiveCircularUrl, discoverNseHolidays, yearsToFind, CIRCULARS_FEED } from '../scripts/publish-home-nse-holidays.js';
 
 const fixture = (name) => fs.readFileSync(new URL(`./fixtures/market-calendar/${name}`, import.meta.url), 'utf8');
 const tempFile = (name) => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mkt-cal-')), name);
@@ -171,4 +171,66 @@ test('NSE job: saves a parsed circular by year and refuses one for a past year',
   await assert.rejects(publishNseHolidays({ out, circularUrl: url, fetchImpl: pdf, extractText, now: Date.parse('2027-06-01T00:00:00Z') }),
     /2026 is in the past/);
   await assert.rejects(publishNseHolidays({ out, circularUrl: 'https://evil.test/x.pdf', fetchImpl: pdf, extractText }), /not an NSE archive circular/);
+});
+
+/** The real circulars feed with a holiday circular for `year` added as its newest item. */
+const feedWith = (year, link) => fixture('nse-circulars.xml').replace('<item>',
+  `<item>\n<title>Trading holidays for the calendar year ${year}\n</title><link>${link}</link>\n<description></description>\n`
+  + '<pubDate>Fri, 11 Dec 2026 00:00:00 +0530</pubDate>\n</item>\n<item>');
+const CIRCULAR_2026 = 'https://nsearchives.nseindia.com/content/circulars/FAOP71777.pdf';
+
+test('NSE feed: finds a holiday circular by its title, only as an archive PDF', () => {
+  assert.deepEqual(findHolidayCirculars(fixture('nse-circulars.xml')), []);
+  assert.deepEqual(findHolidayCirculars(feedWith(2027, 'https://nsearchives.nseindia.com/content/circulars/FAOP79001.pdf')),
+    [{ year: 2027, url: 'https://nsearchives.nseindia.com/content/circulars/FAOP79001.pdf' }]);
+  assert.deepEqual(findHolidayCirculars(feedWith(2027, 'https://nsearchives.nseindia.com/content/circulars/FAOP79001.zip')), []);
+  assert.deepEqual(findHolidayCirculars(feedWith(2027, 'https://evil.test/content/circulars/FAOP79001.pdf')), []);
+});
+
+test('NSE watch: looks for the current year if missing, and for next year from October', () => {
+  const at = (iso) => Date.parse(iso);
+  assert.deepEqual(yearsToFind(at('2026-12-08T10:00:00Z'), ['2026']), [2027]);
+  assert.deepEqual(yearsToFind(at('2026-06-01T10:00:00Z'), ['2026']), []);
+  assert.deepEqual(yearsToFind(at('2027-01-02T10:00:00Z'), ['2026']), [2027]);
+  assert.deepEqual(yearsToFind(at('2026-10-01T10:00:00Z'), ['2026', '2027']), []);
+});
+
+/** A fetch serving the feed and the circular PDF; records every URL asked for. */
+function watchFetch(feed) {
+  const asked = [];
+  const fetchImpl = async (url) => {
+    asked.push(url);
+    if (url === CIRCULARS_FEED) return new Response(feed, { status: 200, headers: { 'content-type': 'application/xml' } });
+    return new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), { status: 200, headers: { 'content-type': 'application/pdf' } });
+  };
+  return { asked, fetchImpl };
+}
+
+test('NSE watch: makes no request when every year it needs is already loaded', async () => {
+  const { asked, fetchImpl } = watchFetch(fixture('nse-circulars.xml'));
+  const result = await discoverNseHolidays({ out: tempFile('nse-holidays.json'), fetchImpl, now: Date.parse('2026-06-01T10:00:00Z'), knownYears: ['2026'] });
+  assert.equal(result.status, 'up-to-date');
+  assert.deepEqual(asked, []);
+});
+
+test('NSE watch: loads a missing year as soon as its circular is in the feed', async () => {
+  const out = tempFile('nse-holidays.json');
+  const { asked, fetchImpl } = watchFetch(feedWith(2026, CIRCULAR_2026));
+  const result = await discoverNseHolidays({
+    out, fetchImpl, extractText: async () => fixture('nse-faop71777.txt'), now: Date.parse('2026-01-02T10:00:00Z'), knownYears: [],
+  });
+  assert.equal(result.status, 'loaded');
+  assert.deepEqual(result.loaded.map((r) => [r.year, r.count]), [[2026, 15]]);
+  assert.deepEqual(asked, [CIRCULARS_FEED, CIRCULAR_2026]);
+  assert.equal(JSON.parse(fs.readFileSync(out, 'utf8')).years['2026'].source, CIRCULAR_2026);
+});
+
+test('NSE watch: says "not yet" and writes nothing while the circular is not out', async () => {
+  const out = tempFile('nse-holidays.json');
+  const { asked, fetchImpl } = watchFetch(fixture('nse-circulars.xml'));
+  const result = await discoverNseHolidays({ out, fetchImpl, now: Date.parse('2026-12-08T10:00:00Z'), knownYears: ['2026'] });
+  assert.equal(result.status, 'not-yet');
+  assert.deepEqual(result.wanted, [2027]);
+  assert.deepEqual(asked, [CIRCULARS_FEED]);
+  assert.equal(fs.existsSync(out), false);
 });

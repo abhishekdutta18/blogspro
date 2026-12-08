@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch NSE's circulars feed for a missing year's trading-holiday circular every 30 minutes
+
+[Timer]
+# The feed only lists the latest ~20 circulars, so it is polled; once the year is loaded a run makes no request.
+OnCalendar=*:11/30
+RandomizedDelaySec=60
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

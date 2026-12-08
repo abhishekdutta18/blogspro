@@ -27,10 +27,11 @@ merges both files in; dates are only ever added, and a missing or invalid file l
 | List | How it is refreshed | File |
 |------|---------------------|------|
 | FOMC, BLS jobs report, BLS CPI | `blogspro-data@calendar.timer`, Mondays 02:10 UTC: the Fed's FOMC calendar page and the BLS release-schedule feed | `data/market-calendar.json` |
-| NSE trading holidays | on demand, once NSE publishes the year's circular (usually December): GitHub Actions > **NSE holiday circular** with the circular's `nsearchives.nseindia.com` PDF link, or `/opt/blogspro-pulse/run-data.sh nse-holidays <link>` on the VPS | `data/nse-holidays.json` |
+| NSE trading holidays | `blogspro-data@nse-holidays.timer`, every 30 min while a year is missing (the current one, and next year from October): reads NSE's circulars RSS feed and loads the "Trading holidays for the calendar year" circular the day it appears; no request once loaded. Fallback for a circular that left the feed unseen: GitHub Actions > **NSE holiday circular** with its PDF link, or `/opt/blogspro-pulse/run-data.sh nse-holidays <link>` | `data/nse-holidays.json` |
 | RBI MPC | by hand in `market-events.js` (RBI publishes no machine-readable schedule) | n/a |
 
-The NSE job downloads that one PDF from NSE's archive (www.nseindia.com's live APIs refuse this VPS), reads it with
+The feed (`nsearchives.nseindia.com/content/RSS/Circulars.xml`) lists only the latest ~20 circulars, which is why
+the watch polls rather than checking once a day. The NSE job downloads the circular PDF from NSE's archive (www.nseindia.com's live APIs refuse this VPS), reads it with
 `pdftotext` (`sudo apt-get install -y poppler-utils`), checks each row's weekday against its date and writes nothing
 unless the whole table reads cleanly. A year loaded this way replaces a hand-copied one (NSE re-issues the circular
 when it amends a holiday). If the archive refuses the VPS, download the PDF by hand and run
@@ -169,7 +170,7 @@ sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* 
 sudo systemctl daemon-reload
 sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
   blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
-  blogspro-data@wickline.timer blogspro-data@calendar.timer
+  blogspro-data@wickline.timer blogspro-data@calendar.timer blogspro-data@nse-holidays.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager
 ```
 

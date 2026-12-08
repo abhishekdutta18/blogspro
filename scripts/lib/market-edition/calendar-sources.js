@@ -2,7 +2,8 @@
  * Parsers for the official schedules the daily brief's calendar is refreshed from:
  *   - the Federal Reserve's FOMC calendar page (HTML),
  *   - the BLS release schedule (iCalendar), for the jobs report and CPI,
- *   - an NSE "Trading holidays for the calendar year" circular, as text extracted with `pdftotext -layout`.
+ *   - an NSE "Trading holidays for the calendar year" circular, as text extracted with `pdftotext -layout`,
+ *     found in NSE's circulars RSS feed (nsearchives.nseindia.com/content/RSS/Circulars.xml).
  * Each returns plain dates (YYYY-MM-DD, in the publisher's own time zone) or throws when the document does not look
  * like the schedule it should be, so a redesigned page fails loudly instead of emptying the calendar.
  */
@@ -128,4 +129,35 @@ export function parseNseHolidayCircular(text) {
   }
   const circular = /Download Ref No:\s*(NSE\/[A-Z]+\/\d+)/.exec(body)?.[1] ?? null;
   return { year, circular, holidays: holidays.sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+const ARCHIVE_HOST = 'nsearchives.nseindia.com';
+const CIRCULAR_PATH = /^\/content\/circulars\/[A-Za-z]{2,10}\d{2,8}\.pdf$/;
+const HOLIDAY_TITLE = /^Trading holidays for the calendar year (\d{4})$/i;
+
+/** Whether `url` is an https PDF in NSE's circular archive, written plainly (no query, credentials or dot segments). */
+export function isArchiveCircularUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  return parsed.href === url && parsed.protocol === 'https:' && parsed.hostname === ARCHIVE_HOST && !parsed.port
+    && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && CIRCULAR_PATH.test(parsed.pathname);
+}
+
+const tagText = (xml, tag) => new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(xml)?.[1].replace(/\s+/g, ' ').trim() ?? '';
+
+/**
+ * Trading-holiday circulars listed in NSE's circulars RSS feed: `[{ year, url }]`, newest first as the feed lists them.
+ * Only items titled exactly "Trading holidays for the calendar year YYYY" whose link is an archive circular PDF count.
+ */
+export function findHolidayCirculars(rssXml) {
+  const items = [...String(rssXml ?? '').matchAll(/<item>([\s\S]*?)<\/item>/g)].map((m) => m[1]);
+  return items.flatMap((item) => {
+    const title = HOLIDAY_TITLE.exec(tagText(item, 'title'));
+    const url = tagText(item, 'link');
+    return title && isArchiveCircularUrl(url) ? [{ year: Number(title[1]), url }] : [];
+  });
 }

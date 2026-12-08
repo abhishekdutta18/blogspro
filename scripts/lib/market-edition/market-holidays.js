@@ -4,11 +4,11 @@
  * derivatives; cash market holidays are the same. Only weekday closures are listed (weekends are skipped anyway).
  * Not the currency-derivatives list (NSE/CD/71962): it adds closures such as Annual Bank Closing that equities trade through.
  *
- * Next year's list comes from NSE's circular, fetched on demand: when NSE publishes "Trading holidays for the calendar
- * year" (usually in December), run the nse-holidays job with the circular's nsearchives.nseindia.com PDF link (GitHub
- * Actions > "NSE holiday circular", or `run-data.sh nse-holidays <url>` on the VPS). It parses the PDF into
- * data/nse-holidays.json, whose years are merged in below and replace a hand-copied year. A year with no list fails
- * open: the report runs.
+ * Next year's list comes from NSE's circular without anyone copying it: blogspro-data@nse-holidays.timer watches NSE's
+ * circulars feed every 30 minutes while a year is missing, and loads "Trading holidays for the calendar year" (usually
+ * issued in December) into data/nse-holidays.json, whose years are merged in below and replace a hand-copied year.
+ * If the circular left the feed unseen, run the nse-holidays job with its PDF link (GitHub Actions > "NSE holiday
+ * circular", or `run-data.sh nse-holidays <url>` on the VPS). A year with no list fails open: the report runs.
  */
 import { readFetchedHolidays, mergeHolidayYears } from './calendar-store.js';
 

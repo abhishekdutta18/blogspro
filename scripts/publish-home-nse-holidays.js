@@ -1,13 +1,17 @@
 /**
- * Reads one NSE "Trading holidays for the calendar year" circular and saves its weekday closures to
+ * Reads NSE "Trading holidays for the calendar year" circulars and saves their weekday closures to
  * data/nse-holidays.json, which market-holidays.js merges into the daily report's trading-day check and calendar.
- * Usage (run on demand when NSE publishes the circular, usually in December):
+ * Usage:
+ *   node scripts/publish-home-nse-holidays.js            (watch: blogspro-data@nse-holidays.timer, every 30 min)
+ *     Works out which years are missing (the current one, and next year from October). With none missing it makes
+ *     no request. Otherwise it reads NSE's circulars RSS feed once and loads any holiday circular listed for a
+ *     missing year. The feed only holds the latest ~20 circulars, so it is polled while a year is missing.
  *   node scripts/publish-home-nse-holidays.js --circular https://nsearchives.nseindia.com/content/circulars/FAOP71777.pdf
  *   node scripts/publish-home-nse-holidays.js --file ./FAOP71777.pdf [--circular <its link>]   (a PDF downloaded by hand)
  *   [--out <path>]   (default: data/nse-holidays.json under the cwd)
- * Wrapped by `run-data.sh nse-holidays <url>` and the "NSE holiday circular" GitHub Actions workflow.
- * Only PDFs on NSE's archive host are fetched (www.nseindia.com's live APIs refuse the VPS), with one request per
- * run. The text comes from `pdftotext -layout` (poppler-utils). Each row's weekday is checked against its date, and
+ * Wrapped by `run-data.sh nse-holidays [<url>]` and the "NSE holiday circular" GitHub Actions workflow (the manual
+ * path, for a circular that left the feed before the watch saw it). Only NSE's archive host is contacted
+ * (www.nseindia.com's live APIs refuse the VPS). The text comes from `pdftotext -layout` (poppler-utils). Each row's weekday is checked against its date, and
  * nothing is written unless the whole table reads cleanly. Other years in the file are kept.
  */
 import { execFile } from 'node:child_process';
@@ -16,31 +20,25 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { parseNseHolidayCircular } from './lib/market-edition/calendar-sources.js';
+import { parseNseHolidayCircular, findHolidayCirculars, isArchiveCircularUrl } from './lib/market-edition/calendar-sources.js';
+import { NSE_HOLIDAYS } from './lib/market-edition/market-holidays.js';
 import { ARCHIVE_REQUEST } from './lib/market-edition/nse-internals.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
 
+export { isArchiveCircularUrl };
 const ARCHIVE_HOST = 'nsearchives.nseindia.com';
-const CIRCULAR_PATH = /^\/content\/circulars\/[A-Za-z]{2,10}\d{2,8}\.pdf$/;
+export const CIRCULARS_FEED = `https://${ARCHIVE_HOST}/content/RSS/Circulars.xml`;
+const MAX_FEED_BYTES = 1024 * 1024;
+/** NSE issues next year's circular in December; looking from October leaves room for an early one. */
+const NEXT_YEAR_FROM_MONTH = 10;
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const PDF_MAGIC = '%PDF';
 /** Recorded as the source when a hand-downloaded PDF is given without its link. */
 const HOLIDAYS_PAGE = 'https://www.nseindia.com/resources/exchange-communication-holidays';
 const IST_YEAR = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' });
-
-/** Whether `url` is an https PDF in NSE's circular archive, written plainly (no query, credentials or dot segments). */
-export function isArchiveCircularUrl(url) {
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  return parsed.href === url && parsed.protocol === 'https:' && parsed.hostname === ARCHIVE_HOST && !parsed.port
-    && !parsed.username && !parsed.password && !parsed.search && !parsed.hash && CIRCULAR_PATH.test(parsed.pathname);
-}
+const IST_MONTH = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', month: 'numeric' });
 
 /** The circular PDF's bytes: one request, no redirects, size-capped and checked to really be a PDF. */
 async function downloadCircular(url, fetchImpl) {
@@ -93,20 +91,61 @@ export async function publishNseHolidays({ out, circularUrl = null, pdfFile = nu
   return { year: parsed.year, count: parsed.holidays.length, circular: parsed.circular, out };
 }
 
+/** Years still without a holiday list: the current IST year, and from October the next one. */
+export function yearsToFind(now, knownYears) {
+  const year = Number(IST_YEAR.format(new Date(now)));
+  const candidates = Number(IST_MONTH.format(new Date(now))) >= NEXT_YEAR_FROM_MONTH ? [year, year + 1] : [year];
+  const known = new Set(knownYears.map(String));
+  return candidates.filter((y) => !known.has(String(y)));
+}
+
+async function readFeed(fetchImpl) {
+  const res = await fetchImpl(CIRCULARS_FEED, { ...ARCHIVE_REQUEST, redirect: 'error', signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  if (!res.ok) throw new Error(`NSE circulars feed answered HTTP ${res.status}`);
+  const text = await res.text();
+  if (text.length > MAX_FEED_BYTES) throw new Error('NSE circulars feed is unexpectedly large');
+  return text;
+}
+
+/**
+ * The watch: loads the holiday circular for any missing year that NSE's feed lists.
+ * Returns { status: 'up-to-date' | 'not-yet' | 'loaded', wanted, loaded }. `knownYears` defaults to the years
+ * market-holidays.js already has plus those in `out`.
+ */
+export async function discoverNseHolidays({ out, fetchImpl = fetch, extractText = pdfToText, now = Date.now(), knownYears = null }) {
+  const known = knownYears ?? [...Object.keys(NSE_HOLIDAYS), ...Object.keys(readJsonFile(out)?.years ?? {})];
+  const wanted = yearsToFind(now, known);
+  if (wanted.length === 0) return { status: 'up-to-date', wanted, loaded: [] };
+  const listed = findHolidayCirculars(await readFeed(fetchImpl)).filter((c) => wanted.includes(c.year));
+  const firstPerYear = [...new Map(listed.map((c) => [c.year, c])).values()];
+  const loaded = [];
+  for (const circular of firstPerYear) {
+    loaded.push(await publishNseHolidays({ out, circularUrl: circular.url, fetchImpl, extractText, now }));
+  }
+  return { status: loaded.length ? 'loaded' : 'not-yet', wanted, loaded };
+}
+
 const argValue = (argv, flag) => {
   const at = argv.indexOf(flag);
   return at > -1 ? argv[at + 1] ?? null : null;
 };
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const report = (r) => console.log(`✅ [NSE holidays] ${r.year}: ${r.count} weekday closures from ${r.circular ?? 'the circular'} -> ${r.out}`);
+
 if (isMain) {
+  const out = outPath(process.argv, 'data/nse-holidays.json');
+  const circularUrl = argValue(process.argv, '--circular');
+  const pdfFile = argValue(process.argv, '--file');
   try {
-    const result = await publishNseHolidays({
-      out: outPath(process.argv, 'data/nse-holidays.json'),
-      circularUrl: argValue(process.argv, '--circular'),
-      pdfFile: argValue(process.argv, '--file'),
-    });
-    console.log(`✅ [NSE holidays] ${result.year}: ${result.count} weekday closures from ${result.circular ?? 'the circular'} -> ${result.out}`);
+    if (circularUrl || pdfFile) {
+      report(await publishNseHolidays({ out, circularUrl, pdfFile }));
+    } else {
+      const result = await discoverNseHolidays({ out });
+      if (result.status === 'loaded') result.loaded.forEach(report);
+      else if (result.status === 'not-yet') console.log(`[NSE holidays] No circular for ${result.wanted.join(', ')} in NSE's feed yet.`);
+      else console.log('[NSE holidays] Every year needed is loaded; nothing to fetch.');
+    }
   } catch (error) {
     console.error(`❌ [NSE holidays] ${error.message}; nothing written.`);
     process.exit(1);

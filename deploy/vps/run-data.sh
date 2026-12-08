@@ -9,7 +9,9 @@
 #   charts     blogspro-data@charts.timer,       hourly       -> data/charts/*.svg   (standalone SVG charts from the files above)
 #   calendar   blogspro-data@calendar.timer,     weekly       -> data/market-calendar.json (Fed FOMC + BLS release dates;
 #                                                                 read by the daily report on this VPS, not copied)
-#   nse-holidays <circular-url>  on demand       -> data/nse-holidays.json   (one NSE holiday circular PDF; not copied)
+#   nse-holidays blogspro-data@nse-holidays.timer, every 30 min -> data/nse-holidays.json (watches NSE's circulars feed
+#                for a missing year's holiday circular; no request once loaded; not copied)
+#   nse-holidays <circular-url>  on demand       -> the same, from one given circular PDF
 # Each run writes its output atomically under <web root>/data and copies it to blogspro-web-vps, which serves it
 # at https://blogspro.in/data/. The pulse runner's full rsync also carries these files.
 # A run where every source failed leaves the previous output in place and exits non-zero.
@@ -28,12 +30,15 @@ case "$name" in
   charts) OUT="data/charts" ;;
   calendar) OUT="data/market-calendar.json"; copy_to_web=0 ;;
   nse-holidays)
-    # The circular link is checked again in the script; this only stops an empty or option-like argument.
+    # No link: watch NSE's feed. A link is checked again in the script; this only stops an option-like argument.
+    OUT="data/nse-holidays.json"; copy_to_web=0
     circular="${2:-}"
-    [[ "$circular" == https://nsearchives.nseindia.com/content/circulars/*.pdf ]] || {
-      echo "usage: $0 nse-holidays https://nsearchives.nseindia.com/content/circulars/<ref>.pdf" >&2; exit 2; }
-    OUT="data/nse-holidays.json"; extra=(--circular "$circular"); copy_to_web=0 ;;
-  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|charts|calendar|nse-holidays <url>" >&2; exit 2 ;;
+    if [[ -n "$circular" ]]; then
+      [[ "$circular" == https://nsearchives.nseindia.com/content/circulars/*.pdf ]] || {
+        echo "usage: $0 nse-holidays [https://nsearchives.nseindia.com/content/circulars/<ref>.pdf]" >&2; exit 2; }
+      extra=(--circular "$circular")
+    fi ;;
+  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|charts|calendar|nse-holidays [url]" >&2; exit 2 ;;
 esac
 readonly OUT
 
