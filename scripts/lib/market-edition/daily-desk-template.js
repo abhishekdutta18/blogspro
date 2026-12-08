@@ -9,6 +9,7 @@
 import { PERIODS, quotesBySymbol } from './market-data.js';
 import { boardDetails, escapeHtml, section } from './edition-template.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
+import { flowsRows, flowsDateLabel } from './fpi-flows.js';
 import { DESK_MOMENTS, keyLevels } from './daily-desk.js';
 
 const NUM = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -105,6 +106,16 @@ function internalsSection(internals) {
   return section('NSE internals', `${bar}${chips ? `<div class="chips">${chips}</div>` : ''}<p class="fine">Figures for the ${escapeHtml(internalsSessionLabel(internals))}.</p>`);
 }
 
+// ── FPI flows: NSDL's net investment and futures trading as stat chips ───────────────────
+
+function flowsSection(fpi) {
+  const chips = flowsRows(fpi)
+    .map(([label, value]) => `<div class="chip"><span class="chip-label">${escapeHtml(label)}</span><span class="chip-value">${escapeHtml(value)}</span></div>`).join('');
+  if (!chips) return '';
+  // NSDL compiles custodian-confirmed trades up to the previous session, so the date is NSDL's, not today's.
+  return section('FPI flows', `<div class="chips">${chips}</div><p class="fine">${escapeHtml(flowsDateLabel(fpi))}; custodian-confirmed trades up to the previous session.</p>`);
+}
+
 // ── Key levels: one-month range bars with a sparkline ────────────────────────────────────
 
 function sparkline(closes) {
@@ -186,12 +197,13 @@ function headlinesSection(desk, headlines) {
 }
 
 /** The daily report body (everything below the header); also stored as the report's content. */
-export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session, internals = null, moment = DESK_MOMENTS.preopen }) {
+export function renderDeskBody({ markets, headlines, board, histories = [], desk = null, period = PERIODS.session, internals = null, fpi = null, moment = DESK_MOMENTS.preopen }) {
   return [
     desk ? '' : '<p class="note">Commentary is unavailable for this report; prices and headlines are live.</p>',
     callHero(desk, board),
     marketsSection(markets, desk, period, moment),
     internalsSection(internals),
+    flowsSection(fpi),
     levelsSection(histories, markets),
     sectorSection(markets, desk),
     ideasSection(desk),

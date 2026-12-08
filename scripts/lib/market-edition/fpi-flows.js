@@ -121,13 +121,19 @@ export function parseNsdlLatest(html) {
 
 /** NSDL's latest FPI figures, or null when the page cannot be fetched or read. */
 export async function fetchFpiFlows({ fetchImpl = fetch } = {}) {
+  // Every failure is logged with its reason and gives null: the edition goes on without the figures.
+  const skip = (reason) => {
+    console.warn(`⚠️ [FPI] NSDL monitor skipped: ${reason}`);
+    return null;
+  };
   try {
     const res = await fetchImpl(NSDL_LATEST, { ...REQUEST, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!res?.ok) return null;
+    if (!res?.ok) return skip(`HTTP ${res?.status ?? 'no response'}`);
     const html = await res.text();
-    return html.length > MAX_BYTES ? null : parseNsdlLatest(html);
-  } catch {
-    return null;
+    if (html.length > MAX_BYTES) return skip(`page over ${MAX_BYTES} bytes`);
+    return parseNsdlLatest(html) ?? skip('page did not parse (layout changed?)');
+  } catch (error) {
+    return skip(error.message);
   }
 }
 
