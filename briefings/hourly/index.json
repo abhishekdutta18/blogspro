@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty steadies, IT leads; volatility eases as rupee strengthens",
+    "date": "2026-12-08",
+    "timestamp": 1796725952526,
+    "excerpt": "The Nifty 50 edged up 0.05% to 25,935.35 while the Sensex slipped 0.08% to 84,406.94. Bank Nifty fell 0.17% and IT rallied 0.62%, with the India VIX down 3.53%. A modest rise in the rupee and lower oil prices set a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796725951627.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "Global cues set a cautious tone for India's open",
     "date": "2026-12-08",
     "timestamp": 1796697194257,
@@ -601,34 +613,6 @@
     "frequency": "hourly",
     "liveNews": {
       "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | Will Anthropic’s IPO buck the tech sell-off? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | REUTERS | Correction or deeper reckoning? Investors seek signs US stock selling will abate - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795363430802,
-    "excerpt": "2026‑2027 Structural Fragility Assessment – Institutional Lens SOFR closed at 4.12% in Q4 2025, a 0.45 pp rise from 3.67% in Q4 2024. Repo spreads widened to 35 bps against the 2025 baseline of 22 bps, reflecting heightened collateral scarcity and a ...",
-    "fileName": "swarm-hourly-1795363430795.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Lenders aim to bar SpaceX from launching $40bn of chips into orbit - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
       "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
       "sebi": "",
       "docs": [
