@@ -5,7 +5,12 @@
  * Each list records the last day it covers. `staleEventLists` (event-calendar.js) warns a month before that day, so
  * the next schedule can be copied in from the source before the calendar goes quiet. Times are the publisher's own:
  * IST for RBI, US Eastern for the Fed and BLS (converted to IST at render time, so daylight saving is handled).
+ *
+ * The Fed and BLS lists are also extended automatically: blogspro-data@calendar.timer re-reads both schedules weekly
+ * into data/market-calendar.json (scripts/publish-home-calendar.js), and the dates found there are added to the ones
+ * below. RBI publishes no machine-readable schedule, so RBI_MPC is still copied by hand each financial year.
  */
+import { readFetchedEvents, mergeEventList } from './calendar-store.js';
 
 /** RBI Monetary Policy Committee: decision announced on the last day of each meeting at 10:00 IST. */
 export const RBI_MPC = Object.freeze({
@@ -17,7 +22,7 @@ export const RBI_MPC = Object.freeze({
 });
 
 /** FOMC: statement on the second day of each meeting at 14:00 US Eastern. */
-export const FOMC = Object.freeze({
+const FOMC_LISTED = Object.freeze({
   name: 'FOMC decisions',
   source: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
   coveredThrough: '2027-12-31',
@@ -29,7 +34,7 @@ export const FOMC = Object.freeze({
 });
 
 /** BLS Employment Situation (US jobs report): 08:30 US Eastern. */
-export const BLS_JOBS = Object.freeze({
+const BLS_JOBS_LISTED = Object.freeze({
   name: 'BLS jobs report dates',
   source: 'https://www.bls.gov/schedule/news_release/empsit.htm',
   coveredThrough: '2027-12-31',
@@ -41,7 +46,7 @@ export const BLS_JOBS = Object.freeze({
 });
 
 /** BLS Consumer Price Index: 08:30 US Eastern. */
-export const BLS_CPI = Object.freeze({
+const BLS_CPI_LISTED = Object.freeze({
   name: 'BLS CPI dates',
   source: 'https://www.bls.gov/schedule/news_release/cpi.htm',
   coveredThrough: '2027-12-31',
@@ -57,3 +62,8 @@ export const NSE_EXPIRY = Object.freeze({
   time: '15:30',
   source: 'https://www.nseindia.com/resources/exchange-communication-circulars',
 });
+
+const FETCHED = readFetchedEvents();
+export const FOMC = mergeEventList(FOMC_LISTED, FETCHED.fomc);
+export const BLS_JOBS = mergeEventList(BLS_JOBS_LISTED, FETCHED.blsJobs);
+export const BLS_CPI = mergeEventList(BLS_CPI_LISTED, FETCHED.blsCpi);

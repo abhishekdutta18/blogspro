@@ -7,6 +7,9 @@
 #   forecasts  blogspro-data@forecasts.timer,    daily        -> data/forecasts.json (TimesFM via BigQuery)
 #   wickline   blogspro-data@wickline.timer,     every 15 min -> data/wickline.json  (NSE sector heatmap, economic calendar)
 #   charts     blogspro-data@charts.timer,       hourly       -> data/charts/*.svg   (standalone SVG charts from the files above)
+#   calendar   blogspro-data@calendar.timer,     weekly       -> data/market-calendar.json (Fed FOMC + BLS release dates;
+#                                                                 read by the daily report on this VPS, not copied)
+#   nse-holidays <circular-url>  on demand       -> data/nse-holidays.json   (one NSE holiday circular PDF; not copied)
 # Each run writes its output atomically under <web root>/data and copies it to blogspro-web-vps, which serves it
 # at https://blogspro.in/data/. The pulse runner's full rsync also carries these files.
 # A run where every source failed leaves the previous output in place and exits non-zero.
@@ -18,16 +21,26 @@ readonly STATE_DIR=/var/lib/blogspro-pulse
 
 name="${1:-}"
 extra=()
+copy_to_web=1
 case "$name" in
   markets | policy | bonds | forecasts | wickline) OUT="data/${name}.json" ;;
   movers) OUT="data/movers.json"; extra=(--state "$STATE_DIR/constituents.json") ;;
   charts) OUT="data/charts" ;;
-  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|charts" >&2; exit 2 ;;
+  calendar) OUT="data/market-calendar.json"; copy_to_web=0 ;;
+  nse-holidays)
+    # The circular link is checked again in the script; this only stops an empty or option-like argument.
+    circular="${2:-}"
+    [[ "$circular" == https://nsearchives.nseindia.com/content/circulars/*.pdf ]] || {
+      echo "usage: $0 nse-holidays https://nsearchives.nseindia.com/content/circulars/<ref>.pdf" >&2; exit 2; }
+    OUT="data/nse-holidays.json"; extra=(--circular "$circular"); copy_to_web=0 ;;
+  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|charts|calendar|nse-holidays <url>" >&2; exit 2 ;;
 esac
 readonly OUT
 
 cd "$WEB_ROOT"
 node "scripts/publish-home-${name}.js" --out "$OUT" "${extra[@]}"
+# The calendar files only feed the daily report on this VPS; the homepage does not read them.
+(( copy_to_web )) || exit 0
 # rsync writes to a temp file and renames it, so the web server never serves a partial file. A directory is
 # copied by its contents (trailing slash) so charts land in data/charts/, not data/charts/charts/.
 if [[ -d "$OUT" ]]; then

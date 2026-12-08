@@ -10,7 +10,8 @@
 import zlib from 'node:zlib';
 
 const ARCHIVE = 'https://nsearchives.nseindia.com';
-const REQUEST = Object.freeze({
+/** Headers nsearchives.nseindia.com accepts: its CDN resets connections from clients that do not look like a browser. */
+export const ARCHIVE_REQUEST = Object.freeze({
   headers: {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
     Accept: 'text/csv,application/zip,*/*',
@@ -135,7 +136,7 @@ export function readZipEntry(input) {
 /** A GET from the archive: the response, or null for a missing file, an error status or a network failure. */
 async function archiveGet(fetchImpl, url) {
   try {
-    const res = await fetchImpl(url, { ...REQUEST, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await fetchImpl(url, { ...ARCHIVE_REQUEST, signal: AbortSignal.timeout(TIMEOUT_MS) });
     return res?.ok ? res : null;
   } catch {
     return null;
