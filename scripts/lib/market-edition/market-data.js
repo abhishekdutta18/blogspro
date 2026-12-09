@@ -165,6 +165,28 @@ export function parseHistory(json) {
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
 }
 
+// A quote this much newer than the last daily candle belongs to a later session (a session lasts under 7 hours).
+const NEW_SESSION_MS = 18 * 3_600_000;
+
+/**
+ * History points ending on the live quote. Yahoo's one-month series can stop a session before the quote (on
+ * 2 Dec the daily's levels and the 08:00 IST Nifty chart said 26,150.55 while the quote said 25,893.25), so a
+ * quote from a later session is appended and one from the same session replaces that session's close. An older
+ * or failed quote, or a missing series, changes nothing. Shared by the daily's levels and the editions' line charts.
+ */
+export function withLatestClose(points, quote) {
+  if (!Array.isArray(points)) return points;
+  const last = points[points.length - 1];
+  if (!last || !quote?.ok || !Number.isFinite(quote.price) || !Number.isFinite(quote.asOf) || quote.asOf <= last.t) return points;
+  const latest = { t: quote.asOf, close: quote.price };
+  return quote.asOf - last.t >= NEW_SESSION_MS ? [...points, latest] : [...points.slice(0, -1), latest];
+}
+
+/** Symbol → quote for every quote that loaded, across all groups. */
+export function quotesBySymbol(markets) {
+  return new Map((markets || []).flatMap((g) => g.quotes || []).filter((q) => q?.ok).map((q) => [q.symbol, q]));
+}
+
 /**
  * Every bar of a chart response as [{ t (ms), open, high, low, close }], skipping bars without a close.
  * A bar missing its open, high or low takes its close, so a bar always has all four.

@@ -1,8 +1,9 @@
 /**
  * Market edition pipeline — replaces the hourly swarm with three daily editions (08:00, 16:00, 22:00 IST).
  * Order: live quotes, one-month histories and headlines (no AI), the view board (3 persona calls), then three
- * writer section calls (overview, news, view) for a ~3,500-word edition. About 6 AI calls per edition.
- * The overview is required: without it the run throws EditionIncompleteError (with the snapshot attached) rather
+ * writer section calls (overview, news, view) for a ~3,500-word edition. About 6 AI calls per edition. The daily
+ * strategy report (layout 'desk') makes one brief call instead of the three sections: ~900 words, 4 AI calls.
+ * The overview (or the daily brief) is required: without it the run throws EditionIncompleteError (with the snapshot attached) rather
  * than publish a data-only page, as the 25 Nov 2026 22:00 IST edition did. If the data fetches fail it throws too.
  * Missing news or view sections still publish, with headlines standing in.
  */
@@ -10,11 +11,12 @@
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, snapshotToText } from './market-data.js';
 import { fetchHeadlines } from './news-feed.js';
+import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
 import { renderSitePage } from './site-page.js';
-import { DESK_HISTORY_INSTRUMENTS, writeDesk } from './daily-desk.js';
+import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
@@ -26,13 +28,25 @@ function pageRenderer(edition) {
   return renderEditionPage;
 }
 
-/** The desk section for the daily report (null for every other piece, or when its call fails). */
-async function deskSection(edition, { askAI, env, ...context }) {
-  if (!isDesk(edition)) return { desk: null, replies: [] };
+/**
+ * The text for one piece. The daily desk brief is ONE writer call (daily-desk.js); every other piece uses the
+ * three shared sections. `text` is null when the required part failed: the overview, or the desk brief, whose
+ * title and call stand in as the snapshot's text so the weekly digest can still list the report.
+ */
+async function writeText(edition, args) {
+  if (isDesk(edition)) {
+    try {
+      const { desk, replies } = await writeDesk(args);
+      return { text: desk ? { title: desk.title, summary: desk.call } : null, desk, replies };
+    } catch (error) {
+      return { text: null, desk: null, replies: [{ section: 'desk', attempt: 0, error: `desk writer crashed: ${error.message}` }] };
+    }
+  }
+  // writeEdition reports section failures in its result; this catch is for anything unexpected (a prompt bug).
   try {
-    return await writeDesk({ askAI, env, ...context });
+    return { ...(await writeEdition(args)), desk: null };
   } catch (error) {
-    return { desk: null, replies: [{ section: 'desk', attempt: 0, error: `desk writer crashed: ${error.message}` }] };
+    return { text: null, desk: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
   }
 }
 
@@ -44,19 +58,19 @@ export function formatIst(date) {
   return `${TIME_LABEL.format(date).replace(' at ', ', ')} IST`;
 }
 
-// Below this the edition is noticeably thin (a section failed or the model under-wrote); logged, still published.
+// Below this a piece is noticeably thin (a section failed or the model under-wrote); logged, still published.
 const MIN_EXPECTED_WORDS = 2500;
+const MIN_DESK_WORDS = 500;
 
 function countWords(...parts) {
   return parts.flat(Infinity).filter((p) => typeof p === 'string').join(' ').split(/\s+/).filter(Boolean).length;
 }
 
 /** Every model-written string in the edition, for the word count. */
-function editionText(text, desk = null) {
+function editionText(text) {
   if (!text) return [];
   const view = text.view;
   return [
-    desk ? [desk.call, desk.ideas.map((i) => [i.title, i.thesis, i.invalidation])] : [],
     text.summary, text.india, text.global, text.macro,
     (text.news || []).map((s) => s.analysis),
     view ? [view.thesis, view.sectors.map((s) => s.reason), view.risks, view.watch] : [],
@@ -95,37 +109,36 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
 
-  const [markets, histories, headlines] = await Promise.all([
+  // NSE internals are optional: a failure leaves them out of the data, it never stops the edition.
+  const [markets, histories, headlines, internals] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period }),
     fetchHistories({ fetchImpl, ...(isDesk(edition) ? { instruments: DESK_HISTORY_INSTRUMENTS } : {}) }),
     fetchHeadlines({ fetchImpl }),
+    fetchNseInternals({ fetchImpl, now }).catch((error) => {
+      console.warn(`⚠️ [Edition] NSE internals unavailable: ${error.message}`);
+      return null;
+    }),
   ]);
+  if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
   console.log(`📈 [Edition] ${quotesOk} quotes, ${headlines.length} headlines`);
   if (quotesOk === 0 && headlines.length === 0) throw new Error('EDITION_NO_DATA: every quote and news feed failed');
 
   // extraContext (the weekly review's digest of the week's editions) rides with the data every prompt sees.
-  const marketText = [snapshotToText(markets, now.getTime(), edition.period), extraContext].filter(Boolean).join('\n\n');
+  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), extraContext]
+    .filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
-  // writeEdition reports section failures in its result; this catch is for anything unexpected (a prompt bug).
-  let written = { text: null, replies: [] };
-  try {
-    written = await writeEdition({
-      askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets),
-    });
-  } catch (error) {
-    written = { text: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
-  }
-  const { text } = written;
-  // The desk section only runs once the overview exists: a report without commentary is not published anyway.
-  const desked = text ? await deskSection(edition, { askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board }) : { desk: null, replies: [] };
-  const { desk } = desked;
-  const snapshot = {
-    edition: edition.id, timeLabel, text, board, markets, headlines, histories, desk, replies: [...written.replies, ...desked.replies],
-  };
+  // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
+  const moment = deskMoment(now);
+  const written = await writeText(edition, {
+    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment, now,
+  });
+  const { text, desk } = written;
+  const snapshot = { edition: edition.id, timeLabel, text, board, markets, internals, headlines, histories, desk, replies: written.replies };
   if (!text) {
+    const failed = isDesk(edition) ? 'brief' : 'overview';
     throw new EditionIncompleteError(
-      `EDITION_NO_COMMENTARY: ${edition.label} overview failed, not publishing a data-only page (${describeAttempts(written.replies)})`,
+      `EDITION_NO_COMMENTARY: ${edition.label} ${failed} failed, not publishing a data-only page (${describeAttempts(written.replies)})`,
       snapshot,
     );
   }
@@ -133,10 +146,12 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
   const body = isDesk(edition)
-    ? renderDeskBody({ markets, headlines, text, board, histories, desk, period: edition.period })
-    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period });
-  const wordCount = countWords(editionText(text, desk));
-  if (text && wordCount < MIN_EXPECTED_WORDS) {
+    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period, internals, moment })
+    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period, internals });
+  const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
+  if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
+    console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);
+  } else if (!isDesk(edition) && wordCount < MIN_EXPECTED_WORDS) {
     console.warn(`⚠️ [Edition] Only ${wordCount} words (expected ~3,500): news ${text.news ? 'ok' : 'missing'}, view ${text.view ? 'ok' : 'missing'}`);
   }
   return {

@@ -5,16 +5,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveEdition } from '../scripts/lib/market-edition/editions.js';
-import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText } from '../scripts/lib/market-edition/market-data.js';
+import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
 import { parseRss, selectHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { buildConsensus, parsePersonaReply } from '../scripts/lib/market-edition/view-board.js';
 import { newsPrompt, overviewPrompt, parseNews, parseOverview, parseView, viewPrompt } from '../scripts/lib/market-edition/edition-writer.js';
-import { cleanText, truncateAtSentence } from '../scripts/lib/market-edition/json-reply.js';
+import { cleanText, splitParagraph, truncateAtSentence } from '../scripts/lib/market-edition/json-reply.js';
 import { divergingBarChart, lineChart, niceTicks } from '../scripts/lib/market-edition/charts.js';
 import { renderEditionBody } from '../scripts/lib/market-edition/edition-template.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 
 const ist = (hh, mm = 0) => new Date(Date.UTC(2026, 10, 23, hh, mm) - 330 * 60 * 1000);
+/** A lead sentence padded to `words` words, so a fixture paragraph meets the writer's word floors. */
+const prose = (lead, words = 130) => [lead, ...Array.from({ length: Math.max(0, words - lead.split(' ').length) }, () => 'detail')].join(' ');
+/** `count` fixture paragraphs that meet their floors, the first led by `lead`. */
+const paras = (count, lead, words = 130) => Array.from({ length: count }, (_, i) => prose(i === 0 ? lead : `More ${i}.`, words));
+const WRITER_CONTEXT = Object.freeze({
+  edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [{ title: 'H', source: 'S', url: 'u' }], board: null,
+});
 
 test('resolveEdition picks the nearest edition in IST', () => {
   assert.equal(resolveEdition(ist(8, 0)).id, 'morning');
@@ -172,6 +179,98 @@ test('parseOverview logs when it repairs sections or drops paragraphs over a cap
   assert.equal(warn.mock.callCount(), 0, 'a clean reply logs nothing');
 });
 
+test('parseOverview keeps paragraphs the model filed under numbered keys such as "india_2"', () => {
+  // Shape of the regenerated 26 Nov evening overview: one paragraph per key, spread over numbered keys.
+  // Reading only india/global/macro published one paragraph each and dropped ~900 words.
+  const reply = JSON.stringify({
+    title: 'T', summary: 's', india: ['i1'], global: ['g1'], macro: ['m1'], global_2: ['g2'], macro_2: ['m2'],
+    india_2: ['i2', 'i3'], global_3: ['g3'], macro_3: ['m3'], india_4: ['i4'],
+  });
+  const overview = parseOverview(reply);
+  assert.deepEqual(overview.india, ['i1', 'i2', 'i3', 'i4']);
+  assert.deepEqual(overview.global, ['g1', 'g2', 'g3']);
+  assert.deepEqual(overview.macro, ['m1', 'm2', 'm3']);
+
+  const spelled = parseOverview(JSON.stringify({ title: 'T', 'india 2': 'second', india: ['first'], India3: ['third'] }));
+  assert.deepEqual(spelled.india, ['first', 'second', 'third'], 'spaced, joined and string-valued keys, in number order');
+
+  // The same reply also wrote a key as a list item ("india_3" inside india_2): never publish it as a paragraph.
+  const stray = parseOverview(JSON.stringify({ title: 'T', india: ['i1'], india_2: ['i2', 'india_3', 'i3'], global: ['g1', 'macro_2: ["m2"]'] }));
+  assert.deepEqual(stray.india, ['i1', 'i2', 'i3']);
+  assert.deepEqual(stray.global, ['g1']);
+  assert.deepEqual(stray.macro, ['m2']);
+
+  const onlyNumbered = parseOverview(JSON.stringify({ title: 'T', india_1: ['i1'], india_2: ['i2'] }));
+  assert.deepEqual(onlyNumbered.india, ['i1', 'i2'], 'a reply with no plain "india" key still has an India section');
+});
+
+test('parseOverview splits an India list that holds every paragraph back into India, global and macro', () => {
+  // Shape of Sarvam's 27 Nov evening and 29 Nov weekly overviews: all 10 paragraphs (4+3+3) under "india".
+  // The cap kept 5 and dropped 5; global and macro came out empty.
+  const india = Array.from({ length: 10 }, (_, i) => `p${i + 1}`);
+  const overview = parseOverview(JSON.stringify({ title: 'T', summary: 's', india, global: [], macro: [] }));
+  assert.deepEqual(overview.india, ['p1', 'p2', 'p3', 'p4']);
+  assert.deepEqual(overview.global, ['p5', 'p6', 'p7']);
+  assert.deepEqual(overview.macro, ['p8', 'p9', 'p10']);
+
+  const seven = parseOverview(JSON.stringify({ title: 'T', india: Array.from({ length: 7 }, (_, i) => `p${i + 1}`) }));
+  assert.deepEqual([seven.india.length, seven.global.length, seven.macro.length], [4, 3, 0]);
+
+  const five = parseOverview(JSON.stringify({ title: 'T', india: ['a', 'b', 'c', 'd', 'e'] }));
+  assert.deepEqual(five.india, ['a', 'b', 'c', 'd', 'e'], 'within the cap: a long India section, not a flattened reply');
+  assert.deepEqual(five.global, []);
+
+  const withGlobal = parseOverview(JSON.stringify({ title: 'T', india: Array.from({ length: 7 }, (_, i) => `p${i + 1}`), global: ['g'] }));
+  assert.deepEqual(withGlobal.global, ['g'], 'only split when both other sections are empty');
+});
+
+test('writer prompts show several paragraph slots per list, so models do not copy a one-item array', () => {
+  const context = {
+    edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [], board: null,
+  };
+  const shape = (text) => JSON.parse(text.slice(text.lastIndexOf('\n{') + 1));
+  const overview = shape(overviewPrompt(context));
+  assert.equal(overview.india.length, 4);
+  assert.equal(overview.global.length, 3);
+  assert.equal(overview.macro.length, 3);
+  const view = shape(viewPrompt(context));
+  assert.equal(view.thesis.length, 4);
+  assert.equal(view.risks.length, 3);
+  assert.equal(view.watch.length, 5);
+  assert.match(overviewPrompt(context), /one paragraph per string/i);
+});
+
+test('writer prompts give each paragraph a word floor, not a range models drift below', () => {
+  const context = {
+    edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [], board: null,
+  };
+  const shape = (text) => JSON.parse(text.slice(text.lastIndexOf('\n{') + 1));
+  const floor = (slot) => Number(/at least (\d+) words/.exec(slot)?.[1]);
+  const overview = shape(overviewPrompt(context));
+  for (const slot of [...overview.india, ...overview.global, ...overview.macro]) assert.ok(floor(slot) >= 110, slot);
+  const view = shape(viewPrompt(context));
+  for (const slot of view.thesis) assert.ok(floor(slot) >= 120, slot);
+  for (const slot of view.risks) assert.ok(floor(slot) >= 75, slot);
+  assert.ok(floor(shape(newsPrompt(context)).stories[0].analysis) >= 150);
+  for (const text of [overviewPrompt(context), newsPrompt(context), viewPrompt(context)]) {
+    assert.doesNotMatch(text, /\d+-\d+ words/, 'ranges invite the low end');
+    assert.match(text, /short paragraph/i);
+  }
+});
+
+test('the writer tells the router how long each section reply will be', async () => {
+  const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
+  const seen = [];
+  const askAI = async (prompt, options) => {
+    seen.push(options.outputTokens);
+    return fakeWriter(prompt);
+  };
+  const context = { edition: { label: 'Close', focus: 'f' }, dateLabel: 'd', marketText: 'm', headlines: [{ title: 'H', source: 'S' }], board: null };
+  await writeEdition({ askAI, env: {}, ...context });
+  assert.equal(seen.length, 3);
+  for (const tokens of seen) assert.ok(tokens >= 1800, `a ~1,100-1,300 word section needs room for its reply, got ${tokens}`);
+});
+
 test('parseView keeps only known sectors and calls, and needs a thesis', () => {
   const reply = JSON.stringify({
     thesis: ['t1'],
@@ -187,6 +286,88 @@ test('parseView keeps only known sectors and calls, and needs a thesis', () => {
   assert.deepEqual(view.sectors, [{ name: 'Auto', call: 'overweight', reason: 'demand' }]);
   assert.deepEqual(view.watch, ['w1']);
   assert.equal(parseView('{"thesis":[]}', ['Auto']), null);
+});
+
+test('parseView reads a thesis under numbered keys, as a plain string, or inside a wrapper object', () => {
+  const numbered = parseView(JSON.stringify({ thesis_2: ['Second.'], thesis_1: ['First.'], risks_1: 'Oil.', watch: ['CPI'] }), []);
+  assert.deepEqual(numbered.thesis, ['First.', 'Second.']);
+  assert.deepEqual(numbered.risks, ['Oil.']);
+  assert.deepEqual(parseView(JSON.stringify({ thesis: 'One stance.' }), []).thesis, ['One stance.']);
+  const wrapped = parseView(JSON.stringify({ view: { thesis: ['Wrapped.'], risks: ['R.'] } }), []);
+  assert.deepEqual(wrapped.thesis, ['Wrapped.']);
+  assert.deepEqual(wrapped.risks, ['R.']);
+});
+
+// The 30 Nov 05:30 IST daily overview came back at 729 words against ~1,100 asked: valid JSON, so it was published.
+test('a section far under its word floors is asked for again, and the longer reply is kept', async () => {
+  const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
+  const thin = JSON.stringify({ title: 'Thin', summary: 's', india: paras(4, 'Thin.', 40), global: paras(3, 'G.', 40), macro: paras(3, 'M.', 40) });
+  const full = JSON.stringify({ title: 'Full', summary: 's', india: paras(4, 'Full.', 120), global: paras(3, 'G.', 120), macro: paras(3, 'M.', 120) });
+  const run = async (overviewReplies) => {
+    const prompts = [];
+    const askAI = async (prompt) => {
+      if (!prompt.includes('market description')) return fakeWriter(prompt);
+      prompts.push(prompt);
+      return overviewReplies.shift();
+    };
+    const { text } = await writeEdition({ askAI, env: {}, sectorNames: ['Auto'], ...WRITER_CONTEXT });
+    return { text, prompts };
+  };
+  const retried = await run([thin, full]);
+  assert.equal(retried.prompts.length, 2);
+  assert.match(retried.prompts[1], /previous reply was too short: its paragraphs came to \d+ words against a minimum of 1100/i);
+  assert.equal(retried.text.title, 'Full');
+  const keptFirst = await run([thin, 'not json']);
+  assert.equal(keptFirst.text.title, 'Thin', 'a failed retry never loses a usable first reply');
+  const shorterRetry = await run([thin, JSON.stringify({ title: 'Shorter', india: ['x'] })]);
+  assert.equal(shorterRetry.text.title, 'Thin', 'the longer of the two replies wins');
+  const enough = await run([full]);
+  assert.equal(enough.prompts.length, 1, 'a section near its floors is not asked for again');
+});
+
+// The 30 Nov 22:00 IST edition: Sarvam wrote one 217-317 word paragraph per list, and cleanText cut each at 1,500
+// characters, keeping 195 of India's 317 words. A long paragraph is now split at sentence ends instead.
+test('an over-long paragraph is split at sentence ends, losing no words, never at a decimal point', () => {
+  const sentence = (i) => `The Nifty 50 closed at 26150.55 points in session ${i}, and breadth across the NSE sectors was firm.`;
+  const long = Array.from({ length: 24 }, (_, i) => sentence(i + 1)).join(' ');
+  assert.ok(long.length > 1500);
+  const parts = splitParagraph(long, 1500);
+  assert.ok(parts.length >= 2, `split into ${parts.length}`);
+  for (const part of parts) {
+    assert.ok(part.length <= 1500, `part of ${part.length} chars`);
+    assert.match(part, /^The Nifty 50 closed at 26150\.55 points/);
+    assert.match(part, /firm\.$/);
+  }
+  assert.equal(parts.join(' '), long, 'no words lost');
+  assert.deepEqual(splitParagraph('Short. Text.', 1500), ['Short. Text.']);
+});
+
+test('parseOverview and parseView split one long paragraph per list instead of cutting it', () => {
+  const para = (lead, sentences) => Array.from({ length: sentences }, (_, i) => `${lead} point ${i + 1} is backed by the data in this session.`).join(' ');
+  const overview = parseOverview(JSON.stringify({
+    title: 'T', summary: 's', india: [para('India', 30)], global: [para('Global', 25)], macro: [para('Macro', 20)],
+  }));
+  const words = (list) => list.join(' ').split(/\s+/).length;
+  assert.ok(overview.india.length >= 2);
+  assert.equal(words(overview.india), 30 * 11, 'every India word kept');
+  assert.equal(words(overview.macro), 20 * 11);
+  const view = parseView(JSON.stringify({ thesis: [para('Thesis', 35)], risks: [para('Risk', 15)] }), []);
+  assert.ok(view.thesis.length >= 2);
+  assert.equal(words(view.thesis), 35 * 11);
+});
+
+test('word floors count the paragraphs asked for, so merging paragraphs cannot lower them', async () => {
+  const { writeEdition } = await import('../scripts/lib/market-edition/edition-writer.js');
+  const merged = JSON.stringify({ title: 'Merged', summary: 's', india: [prose('One.', 200)], global: [prose('G.', 180)], macro: [prose('M.', 160)] });
+  const prompts = [];
+  const askAI = async (prompt) => {
+    if (!prompt.includes('market description')) return fakeWriter(prompt);
+    prompts.push(prompt);
+    return merged;
+  };
+  await writeEdition({ askAI, env: {}, sectorNames: ['Auto'], ...WRITER_CONTEXT });
+  assert.equal(prompts.length, 2, '540 words against 10 paragraphs of 110 is far short, however many paragraphs came back');
+  assert.match(prompts[1], /minimum of 1100/);
 });
 
 test('long text is cut at a sentence, never mid-word with a stray ellipsis', () => {
@@ -243,9 +424,38 @@ test('renderEditionBody escapes model and feed text', () => {
   assert.match(dated, /as of Sat 21 Nov, 02:30 IST/);
 });
 
-function fakeFetch({ failAll = false } = {}) {
+// 2 Dec 2026 08:00 IST edition: Yahoo's one-month Nifty series stopped at the 30 Nov candle (26,150.55) while the
+// quote table beside the chart showed the 1 Dec close (25,893.25), so the chart ran a session behind its own page.
+test('renderEditionBody line charts end on the live quote when the one-month series stops a session early', () => {
+  const candle = (day, close) => ({ t: Date.UTC(2026, 10, day, 3, 45), close });
+  const nifty = { symbol: '^NSEI', name: 'Nifty 50', points: [candle(3, 23440.8), candle(27, 25607.2), candle(30, 26150.55)] };
+  const quote = { symbol: '^NSEI', name: 'Nifty 50', ok: true, price: 25893.25, change: -257.3, changePct: -0.98, asOf: Date.UTC(2026, 11, 1, 10, 0) };
+  const html = renderEditionBody({ markets: [{ id: 'india', title: 'India', quotes: [quote] }], headlines: [], text: null, board: null, histories: [nifty] });
+  assert.match(html, /aria-label="Nifty 50, one month: 23,440\.8 to 25,893\.25 \(\+10\.46%\)"/);
+  assert.match(html, /<title>1 Dec: 25,893\.25<\/title><\/circle><\/svg>/);
+  assert.match(html, /<title>30 Nov: 26,150\.55<\/title>/, 'the 30 Nov close stays on the line');
+});
+
+test('withLatestClose appends a later session, replaces the same session and ignores an older or failed quote', () => {
+  const HOUR = 3_600_000;
+  const points = [{ t: 0, close: 100 }, { t: 24 * HOUR, close: 102 }];
+  const quote = (asOf, price = 105) => ({ ok: true, price, asOf });
+  assert.deepEqual(withLatestClose(points, quote(48 * HOUR)), [...points, { t: 48 * HOUR, close: 105 }]);
+  assert.deepEqual(withLatestClose(points, quote(30 * HOUR)), [points[0], { t: 30 * HOUR, close: 105 }]);
+  assert.equal(withLatestClose(points, quote(12 * HOUR)), points);
+  assert.equal(withLatestClose(points, { ok: false, price: 105, asOf: 48 * HOUR }), points);
+  assert.equal(withLatestClose(points, undefined), points);
+  assert.deepEqual(withLatestClose([], quote(48 * HOUR)), []);
+  assert.equal(withLatestClose(undefined, quote(48 * HOUR)), undefined, 'a missing series is left for the chart to skip');
+});
+
+function fakeFetch({ failAll = false, nseFiles = {} } = {}) {
   return async (url) => {
     if (failAll) return { ok: false, status: 503 };
+    if (url.includes('nsearchives.nseindia.com')) {
+      const body = Object.entries(nseFiles).find(([name]) => url.endsWith(name))?.[1];
+      return body === undefined ? { ok: false, status: 404 } : { ok: true, status: 200, text: async () => body };
+    }
     if (url.includes('finance.yahoo.com')) {
       const result = { meta: { regularMarketPrice: 101, chartPreviousClose: 100, currency: 'INR' }, timestamp: [1, 2], indicators: { quote: [{ close: [100, 101] }] } };
       return { ok: true, json: async () => ({ chart: { result: [result] } }) };
@@ -258,10 +468,10 @@ function fakeFetch({ failAll = false } = {}) {
 // Answers each section prompt with its own JSON shape, keyed on a phrase only that prompt contains.
 function fakeWriter(prompt) {
   if (prompt.includes('Write the market description')) {
-    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: ['Nifty rose 1.00%.'], global: ['US firm.'], macro: ['Rupee firmer.'] });
+    return JSON.stringify({ title: 'Nifty edges up', summary: 'Gains held.', india: paras(4, 'Nifty rose 1.00%.'), global: paras(3, 'US firm.'), macro: paras(3, 'Rupee firmer.') });
   }
-  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: 'Oil relief.' }] });
-  return JSON.stringify({ thesis: ['Stay invested.'], sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: ['A VIX spike.'], watch: ['US CPI'] });
+  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: prose('Oil relief.', 160) }] });
+  return JSON.stringify({ thesis: paras(4, 'Stay invested.'), sectors: [{ name: 'Auto', call: 'overweight', reason: 'Demand.' }], risks: paras(3, 'A VIX spike.', 95), watch: ['US CPI'] });
 }
 
 test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer sections', async () => {
@@ -282,11 +492,38 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   assert.ok(result.wordCount > 10);
   const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
   assert.match(page, /Market close · 23 Nov 2026, 16:01 IST/);
-  assert.match(page, /Oil relief\./);
+  assert.match(page, /Oil relief\. detail/);
   assert.match(page, /<td><span class="call overweight">overweight<\/span><\/td><td>Demand\.<\/td>/);
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);
+});
+
+test('NSE internals reach the writer as MARKET DATA and the page as a table, labelled with their session', async () => {
+  const cm = [
+    'SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER',
+    'AAA, EQ, 20-Nov-2026, 100.00, 100, 105, 99, 104, 104.00, 100.00, 1000, 1.00, 10, 600, 60.00',
+    'BBB, EQ, 20-Nov-2026, 50.00, 50, 51, 48, 49, 49.00, 50.00, 1000, 0.50, 10, 400, 40.00',
+  ].join('\n');
+  const prompts = [];
+  const askAI = async (prompt, { role }) => {
+    prompts.push(prompt);
+    return role === 'research' ? '{"stance":"neutral","conviction":2,"points":["flat"]}' : fakeWriter(prompt);
+  };
+  // 23 Nov 2026 is a Monday: at 16:01 IST its files are not out, so the edition uses Friday 20 Nov.
+  const result = await generateMarketEdition({
+    askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch({ nseFiles: { 'sec_bhavdata_full_20112026.csv': cm } }),
+  });
+  assert.ok(prompts.every((p) => p.includes('NSE market internals (end of day, session Fri 20 Nov 2026)')));
+  assert.ok(prompts.some((p) => p.includes('Advances 1, declines 1, unchanged 0')));
+  assert.equal(result.snapshot.internals.session, '2026-11-20');
+  const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
+  assert.match(page, /<caption>NSE internals <span class="asof">session Fri 20 Nov 2026<\/span><\/caption>/);
+  assert.match(page, /<th scope="row">Advances \/ declines<\/th><td>1 \/ 1 \(ratio 1\.00\)<\/td>/);
+
+  const without = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
+  assert.equal(without.snapshot.internals, null);
+  assert.doesNotMatch(without.renderPage('https://blogspro.in/x.html'), /NSE internals/);
 });
 
 test('generateMarketEdition keeps the overview when the news and view sections fail', async () => {
