@@ -1,5 +1,17 @@
 [
   {
+    "title": "US gains, Europe slips, Asia teeters – Indian markets brace for Fed decision",
+    "date": "2026-12-09",
+    "timestamp": 1796783606149,
+    "excerpt": "US equity indices closed higher while Europe fell, and Asian markets are mixed as the Fed decision looms. Indian indices opened flat, with modest breadth and a slight tilt toward defensive sectors, while FPI flows remain net positive in equities but negative in debt.",
+    "fileName": "swarm-hourly-1796783602478.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
     "title": "Evening Wrap 8 Dec 2026 Global Cues and India Open Outlook",
     "date": "2026-12-08",
     "timestamp": 1796747691813,
@@ -586,33 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "cautious"
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-23",
-    "timestamp": 1795374142150,
-    "excerpt": "As of November 22, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global markets, with a pronounced emphasis on tail risks and liquidity friction. The current SOFR (Secured Overnight Financing Rate) stan...",
-    "fileName": "swarm-hourly-1795374142142.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Lenders aim to bar SpaceX from launching $40bn of chips into orbit - Financial Times | REUTERS | Correction or deeper reckoning? Investors seek signs US stock selling will abate - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | Top Wall Street analysts favor these 3 dividend stocks for strong returns - CNBC | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
   }
 ]
