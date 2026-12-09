@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the daily report's Fed (FOMC) and BLS release dates from the official schedules every week
+
+[Timer]
+# Mondays 07:40 IST: before the 08:00 IST edition, and the Fed and BLS post next year's dates well ahead.
+OnCalendar=Mon *-*-* 02:10:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

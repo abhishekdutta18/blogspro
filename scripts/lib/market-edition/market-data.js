@@ -115,17 +115,70 @@ const DAILY = 'interval=1d&range=1d';
 /**
  * The span a quote's change covers. Editions compare with the previous close; the weekly report asks Yahoo for
  * five daily bars, whose chartPreviousClose is the close before the first bar, so the change is week over week.
+ * Groups in BAR_CHANGE_GROUPS instead fetch `barsQuery` and measure from the close `sessions` sessions before the
+ * quote's own session (sessionChange).
  * `text` is the prompt wording, `column` the table header, `caption` the bar-chart caption.
  */
 export const PERIODS = Object.freeze({
-  session: Object.freeze({ id: 'session', query: DAILY, text: 'vs previous close', column: 'Day', caption: 'last session vs previous close' }),
-  week: Object.freeze({ id: 'week', query: 'interval=1d&range=5d', text: 'over the last 5 sessions', column: 'Week', caption: 'last 5 sessions' }),
+  session: Object.freeze({
+    id: 'session', query: DAILY, barsQuery: 'interval=1d&range=5d', sessions: 1,
+    text: 'vs previous close', column: 'Day', caption: 'last session vs previous close',
+  }),
+  week: Object.freeze({
+    id: 'week', query: 'interval=1d&range=5d', barsQuery: 'interval=1d&range=1mo', sessions: 5,
+    text: 'over the last 5 sessions', column: 'Week', caption: 'last 5 sessions',
+  }),
 });
+
+/**
+ * Groups whose change is read from daily bars rather than Yahoo's chartPreviousClose. For NSE/BSE symbols, after
+ * the close Yahoo's previous close slipped a session back: 9 of 15 editions from 2 to 5 Dec 2026 printed the
+ * wrong day move (2 Dec: Nifty -480.60 for a -223.25 day). US, Asian and commodity quotes matched every time,
+ * and Yahoo's FX daily bars are unreliable (USD/INR 4 Dec: open 93.54, close 92.25), so the rest keep Yahoo's.
+ */
+const BAR_CHANGE_GROUPS = new Set(['india', 'sectors']);
+
 export const INTRADAY = 'interval=5m&range=1d'; // same quote fields as DAILY, plus today's 5-minute bars
+
+/** A timestamp's calendar date ("2026-12-02") in the exchange's timezone, falling back to UTC. */
+function exchangeDate(ms, timeZone) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(ms));
+  } catch {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date(ms));
+  }
+}
+
+/**
+ * The quote with its change measured from daily `bars`: against the close `sessions` sessions before the quote's
+ * own session. The last bar is the quote's session when its date (exchange timezone) is the quote's date or later
+ * (a futures evening session is filed under the next day's bar); a last bar dated earlier means the series stopped
+ * a session early, so that bar is already the previous session. `open` comes from the quote's session bar (null
+ * when the series lacks it). With no quote time or too few bars the change and open are unknown (null): Yahoo's
+ * chartPreviousClose for a multi-day window is the close before that window, not a fallback worth showing
+ * (^CNXFIN had one bar in a month on 7 Dec 2026, which made its "week" equal its day).
+ * The bar's close is not compared with the price: for FX, crypto and VIX the daily bar lags the live price.
+ * @param {{ price: number, asOf: number|null, exchangeTz?: string }} quote
+ * @param {Array<{ t: number, open: number, close: number }>} bars daily bars in time order (parseBars)
+ * @param {number} [sessions]
+ */
+export function sessionChange(quote, bars, sessions = 1) {
+  const unknown = { ...quote, prevClose: null, change: null, changePct: null, open: null };
+  if (!Array.isArray(bars) || bars.length === 0 || !Number.isFinite(quote.asOf)) return unknown;
+  const timeZone = quote.exchangeTz || 'UTC';
+  const last = bars[bars.length - 1];
+  const holdsQuote = exchangeDate(last.t, timeZone) >= exchangeDate(quote.asOf, timeZone);
+  const prior = holdsQuote ? bars.slice(0, -1) : bars;
+  if (prior.length < sessions) return unknown;
+  const prevClose = prior[prior.length - sessions].close;
+  const change = quote.price - prevClose;
+  return { ...quote, prevClose, change, changePct: (change / prevClose) * 100, open: holdsQuote ? last.open : null };
+}
 
 // `points` are the response's bars ([{ t, close }]): one for DAILY, the session so far for INTRADAY.
 // `withBars` also attaches the full OHLC bars (parseBars) for callers that work out a session's figures.
-async function fetchQuote(instrument, fetchImpl, query = DAILY, withBars = false) {
+// `sessions` (a PERIODS entry's) measures the change from the daily bars instead of Yahoo's previous close.
+async function fetchQuote(instrument, fetchImpl, query = DAILY, withBars = false, sessions = 0) {
   const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?${query}`;
   try {
     const res = await fetchImpl(url, {
@@ -134,8 +187,9 @@ async function fetchQuote(instrument, fetchImpl, query = DAILY, withBars = false
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
-    const quote = parseChart(json);
-    if (!quote) throw new Error('no price in response');
+    const parsed = parseChart(json);
+    if (!parsed) throw new Error('no price in response');
+    const quote = sessions > 0 ? sessionChange(parsed, parseBars(json), sessions) : parsed;
     const bars = withBars ? { bars: parseBars(json) } : {};
     return { ...instrument, ...quote, points: parseHistory(json), ...bars, ok: true };
   } catch (error) {
@@ -163,6 +217,28 @@ export function parseHistory(json) {
   return stamps
     .map((t, i) => ({ t: t * 1000, close: Number(closes[i]) }))
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.close) && p.close > 0);
+}
+
+// A quote this much newer than the last daily candle belongs to a later session (a session lasts under 7 hours).
+const NEW_SESSION_MS = 18 * 3_600_000;
+
+/**
+ * History points ending on the live quote. Yahoo's one-month series can stop a session before the quote (on
+ * 2 Dec the daily's levels and the 08:00 IST Nifty chart said 26,150.55 while the quote said 25,893.25), so a
+ * quote from a later session is appended and one from the same session replaces that session's close. An older
+ * or failed quote, or a missing series, changes nothing. Shared by the daily's levels and the editions' line charts.
+ */
+export function withLatestClose(points, quote) {
+  if (!Array.isArray(points)) return points;
+  const last = points[points.length - 1];
+  if (!last || !quote?.ok || !Number.isFinite(quote.price) || !Number.isFinite(quote.asOf) || quote.asOf <= last.t) return points;
+  const latest = { t: quote.asOf, close: quote.price };
+  return quote.asOf - last.t >= NEW_SESSION_MS ? [...points, latest] : [...points.slice(0, -1), latest];
+}
+
+/** Symbol → quote for every quote that loaded, across all groups. */
+export function quotesBySymbol(markets) {
+  return new Map((markets || []).flatMap((g) => g.quotes || []).filter((q) => q?.ok).map((q) => [q.symbol, q]));
 }
 
 /**
@@ -204,7 +280,9 @@ export async function fetchMarketSnapshot({ fetchImpl = fetch, period = PERIODS.
     INSTRUMENT_GROUPS.map(async (group) => ({
       id: group.id,
       title: group.title,
-      quotes: await Promise.all(group.instruments.map((i) => fetchQuote(i, fetchImpl, period.query))),
+      quotes: await Promise.all(group.instruments.map((i) => (BAR_CHANGE_GROUPS.has(group.id)
+        ? fetchQuote(i, fetchImpl, period.barsQuery, false, period.sessions)
+        : fetchQuote(i, fetchImpl, period.query)))),
     })),
   );
 }

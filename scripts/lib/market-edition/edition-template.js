@@ -4,9 +4,11 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { PERIODS, formatLastTrade, latestQuoteTime } from './market-data.js';
+import { PERIODS, formatLastTrade, latestQuoteTime, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
+import { internalsRows, internalsSessionLabel } from './nse-internals.js';
+import { flowsRows, flowsDateLabel } from './fpi-flows.js';
 
 const NUMBER = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -45,6 +47,30 @@ function marketTables(groups, period) {
     </table>`).join('');
 }
 
+/** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
+function internalsTable(internals) {
+  const rows = internalsRows(internals);
+  if (rows.length === 0) return '';
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  return `
+    <table class="quotes internals">
+      <caption>NSE internals <span class="asof">${escapeHtml(internalsSessionLabel(internals))}</span></caption>
+      <tbody>${body}</tbody>
+    </table>`;
+}
+
+/** NSDL's net FPI investment and futures trading for its reporting date, or '' when there are none. */
+function flowsTable(fpi) {
+  const rows = flowsRows(fpi);
+  if (rows.length === 0) return '';
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  return `
+    <table class="quotes internals">
+      <caption>FPI flows <span class="asof">${escapeHtml(flowsDateLabel(fpi))}</span></caption>
+      <tbody>${body}</tbody>
+    </table>`;
+}
+
 function section(title, inner) {
   return inner ? `<section><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
 }
@@ -68,7 +94,11 @@ function dayMoves(markets, ids) {
 function marketCharts(markets, histories, period) {
   const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
-  const lines = histories.map((h) => lineChart({ title: h.name, points: h.points })).filter(Boolean).join('');
+  // Each line ends on the quote in the table below it: the one-month series can stop a session early.
+  const quotes = quotesBySymbol(markets);
+  const lines = histories
+    .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
+    .filter(Boolean).join('');
   const bars = [indices, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
@@ -114,12 +144,12 @@ function viewSection(view, board) {
 }
 
 /** The article body (everything below the header); also stored as the edition's content. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session }) {
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null }) {
   const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
   const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
   return [
     missing,
-    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}`),
+    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}${internalsTable(internals)}${flowsTable(fpi)}`),
     section('What happened', whatHappened(text)),
     section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
     viewSection(text?.view || null, board),
@@ -191,4 +221,4 @@ ${body}
 }
 
 // Building blocks shared with the daily desk layout (daily-desk-template.js).
-export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails };
+export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable, flowsTable };
