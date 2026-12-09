@@ -12,6 +12,7 @@ import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, snapshotToText } from './market-data.js';
 import { fetchHeadlines } from './news-feed.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
+import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
 import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
@@ -109,8 +110,8 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
 
-  // NSE internals are optional: a failure leaves them out of the data, it never stops the edition.
-  const [markets, histories, headlines, internals] = await Promise.all([
+  // NSE internals and NSDL FPI flows are optional: a failure leaves them out of the data, it never stops the edition.
+  const [markets, histories, headlines, internals, fpi] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period }),
     fetchHistories({ fetchImpl, ...(isDesk(edition) ? { instruments: DESK_HISTORY_INSTRUMENTS } : {}) }),
     fetchHeadlines({ fetchImpl }),
@@ -118,14 +119,16 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
       console.warn(`⚠️ [Edition] NSE internals unavailable: ${error.message}`);
       return null;
     }),
+    fetchFpiFlows({ fetchImpl }), // never rejects: logs its reason and gives null
   ]);
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
+  if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
   console.log(`📈 [Edition] ${quotesOk} quotes, ${headlines.length} headlines`);
   if (quotesOk === 0 && headlines.length === 0) throw new Error('EDITION_NO_DATA: every quote and news feed failed');
 
   // extraContext (the weekly review's digest of the week's editions) rides with the data every prompt sees.
-  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), extraContext]
+  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), extraContext]
     .filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
@@ -134,7 +137,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
     askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment, now,
   });
   const { text, desk } = written;
-  const snapshot = { edition: edition.id, timeLabel, text, board, markets, internals, headlines, histories, desk, replies: written.replies };
+  const snapshot = { edition: edition.id, timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies };
   if (!text) {
     const failed = isDesk(edition) ? 'brief' : 'overview';
     throw new EditionIncompleteError(
@@ -146,8 +149,8 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
   const body = isDesk(edition)
-    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period, internals, moment })
-    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period, internals });
+    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period, internals, fpi, moment })
+    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period, internals, fpi });
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
     console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);
