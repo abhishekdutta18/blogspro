@@ -20,6 +20,9 @@ const SHARED_RULES = [
   'USD/INR falling means the rupee strengthened against the dollar; rising means it weakened.',
   'Index levels are points ("the Nifty 50 closed at 25,819.25"), never rupees, dollars or any currency. Use the ' +
     'unit MARKET DATA gives for every other instrument.',
+  'Write rupee amounts with the ₹ sign and Indian digit grouping: "₹3,141.62 crore", "₹1.5 lakh crore", "₹92.53 per ' +
+    'US$". Never "Rs", "INR 500" or "500 crore INR". For flows write "a net inflow of ₹3,141.62 crore" or "a net ' +
+    'outflow of ₹272.53 crore", never "plus" or "minus".',
   'Write complete paragraphs of plain text. No markdown, no bullet characters, no headings inside strings.',
   'Every list holds one paragraph per string: fill each slot the shape shows, and keep each key exactly as shown.',
   'Word counts are minimums, not targets: a short paragraph fails the edition. Develop each point with the data, ' +
