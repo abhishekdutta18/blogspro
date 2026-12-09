@@ -665,7 +665,7 @@ export function pickAnchorNode(pool, failed = new Set()) {
 const TERMINAL_ERROR_PATTERNS = [
     '401', '402', '403', '404', 'Unauthorized', 'API key', 'Authentication', 'permission', 'NOT_FOUND', 'Not Found',
     'PERMISSION_DENIED', 'Invalid Key', 'Invalid API Key', 'invalid_api_key', 'CREDIT_EXHAUSTED', 'DAILY_QUOTA_EXCEEDED',
-    'QUOTA_EXCEEDED', '4018', // ERR_NGROK_4018
+    'QUOTA_EXCEEDED',
     'does not exist', 'archived', 'Payment required', 'payment_required', 'User not found', 'billing account',
 ];
 

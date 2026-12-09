@@ -103,9 +103,6 @@ jobs:
           GOOGLE_CLOUD_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
           MIRO_SYNC_URL: ${{ vars.MIRO_SYNC_URL }}
           MIRO_SYNC_TOKEN: ${{ secrets.MIRO_SYNC_TOKEN }}
-          # [V12.3] Hybrid "Best of Both Worlds" Tunnel
-          OLLAMA_PROD_URL: ${{ secrets.NGROK_REMOTE_URL }}
-          OLLAMA_PROD_KEY: ${{ secrets.OLLAMA_PROD_KEY }}
           # [V16.1] Institutional Multi-Agent Sync
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_KEY }}
@@ -183,9 +180,6 @@ jobs:
           UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
           QWEB_API_KEY: ${{ secrets.QWEB_API_KEY }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          # Failover Tunnel for Consolidator (Audit pass)
-          OLLAMA_PROD_URL: ${{ secrets.NGROK_REMOTE_URL }}
-          OLLAMA_PROD_KEY: ${{ secrets.OLLAMA_PROD_KEY }}
           # [V16.1] Consolidated Archival Telemetry
           SWARM_JOB_ID: "swarm-${{ github.event.inputs.frequency || 'daily' }}-${{ github.run_id }}"
         run: |

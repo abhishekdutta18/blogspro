@@ -1,26 +1,30 @@
-// Guards the tracked ngrok tunnel config against carrying a credential.
-// The repo is public: an authtoken committed here is usable by anyone. The token belongs in
-// ngrok's own per-user config (`ngrok config add-authtoken`), which the LaunchAgent loads
-// after this file so the user's token applies.
+// ngrok is retired (public access goes through Pangolin behind Authentik), and the repo is public:
+// an ngrok authtoken committed here once was usable by anyone. These tests fail if a tracked
+// ngrok config or a tracked authtoken comes back. Failures name files only, never their contents,
+// so a leaked token cannot be echoed into the public CI log.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const CONFIG_PATH = fileURLToPath(new URL('../scripts/ngrok-swarm.yml', import.meta.url));
-const CREDENTIAL_KEY = /^\s*(authtoken|api_key)\s*:\s*\S/m;
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+const CONFIG_GLOBS = ['*.yml', '*.yaml', '*.toml'];
+const NGROK_CONFIG_NAME = /(^|\/)ngrok[^/]*\.ya?ml$/i;
+const AUTHTOKEN_KEY = /^\s*authtoken\s*[:=]\s*["']?\S/m;
 
-test('the tracked ngrok config carries no authtoken or API key', () => {
-  const config = readFileSync(CONFIG_PATH, 'utf8');
-  // assert.ok with a fixed message: a match assertion would echo the file, token included,
-  // into the public CI log.
-  assert.ok(!CREDENTIAL_KEY.test(config),
-    'scripts/ngrok-swarm.yml contains a credential key; move it to `ngrok config add-authtoken`');
+function trackedConfigFiles() {
+  const out = execFileSync('git', ['ls-files', '-z', '--', ...CONFIG_GLOBS], { cwd: REPO_ROOT });
+  return out.toString('utf8').split('\0').filter(Boolean);
+}
+
+test('no ngrok config file is tracked', () => {
+  const ngrokConfigs = trackedConfigFiles().filter((path) => NGROK_CONFIG_NAME.test(path));
+  assert.deepEqual(ngrokConfigs, [], 'ngrok is retired; use a Pangolin resource behind Authentik');
 });
 
-test('the tracked ngrok config still defines the swarm terminal tunnel', () => {
-  const config = readFileSync(CONFIG_PATH, 'utf8');
-  assert.match(config, /^version:\s*"?2"?/m);
-  assert.match(config, /^\s{2}sw-terminal:/m);
-  assert.match(config, /^\s+addr:\s*3000\b/m);
+test('no tracked YAML or TOML file carries an authtoken', () => {
+  const offenders = trackedConfigFiles().filter((path) =>
+    AUTHTOKEN_KEY.test(readFileSync(new URL(path, `file://${REPO_ROOT}`), 'utf8')));
+  assert.deepEqual(offenders, [], 'authtoken keys found; keep tokens out of the public repo');
 });
