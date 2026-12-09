@@ -30,7 +30,8 @@ async function closedToday(now, fetchImpl) {
 function staleListAlert(stale) {
   const rows = stale.map((l) => `• ${l.name}: covered through ${l.coveredThrough}. Source: ${l.source}`);
   return ['Daily report calendar: dated lists need next year\'s dates.', ...rows,
-    'Add them to scripts/lib/market-edition/market-holidays.js (NSE) or market-events.js (RBI, Fed, BLS).'].join('\n');
+    'NSE: loaded automatically by blogspro-data@nse-holidays once the circular is in NSE\'s feed; if it was missed, run the nse-holidays job with the new circular\'s PDF link (GitHub Actions > "NSE holiday circular").',
+    'Fed/BLS: refreshed weekly by blogspro-data@calendar; if they still lag, check its log. RBI: add to market-events.js.'].join('\n');
 }
 
 /**

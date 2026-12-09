@@ -49,7 +49,7 @@ test('pre-open: alerts once with every list that is about to run out, and still 
   assert.equal(sent.length, 1);
   assert.match(sent[0], /NSE trading holidays: covered through 2026-12-31/);
   assert.match(sent[0], /FAOP71777/);
-  assert.match(sent[0], /market-holidays\.js/);
+  assert.match(sent[0], /loaded automatically by blogspro-data@nse-holidays/, 'the alert says how to load the next year');
 });
 
 test('midday never alerts, and a failing alert does not stop the run', async () => {

@@ -19,6 +19,24 @@ plus the RBI, Fed and BLS dates in `market-events.js`; at the 08:30 run a Telegr
 any of these lists has under a month left, naming the source to copy the next dates from. Install with
 `sudo cp -r blogspro-pulse@daily.service.d /etc/systemd/system/ && sudo systemctl daemon-reload`.
 
+### Keeping the calendar current
+
+The hand-copied lists are extended from the publishers' own schedules (`scripts/lib/market-edition/calendar-store.js`
+merges both files in; dates are only ever added, and a missing or invalid file leaves the hand-copied lists as they are):
+
+| List | How it is refreshed | File |
+|------|---------------------|------|
+| FOMC, BLS jobs report, BLS CPI | `blogspro-data@calendar.timer`, Mondays 02:10 UTC: the Fed's FOMC calendar page and the BLS release-schedule feed | `data/market-calendar.json` |
+| NSE trading holidays | `blogspro-data@nse-holidays.timer`, every 30 min while a year is missing (the current one, and next year from October): reads NSE's circulars RSS feed and loads the "Trading holidays for the calendar year" circular the day it appears; no request once loaded. Fallback for a circular that left the feed unseen: GitHub Actions > **NSE holiday circular** with its PDF link, or `/opt/blogspro-pulse/run-data.sh nse-holidays <link>` | `data/nse-holidays.json` |
+| RBI MPC | by hand in `market-events.js` (RBI publishes no machine-readable schedule) | n/a |
+
+The feed (`nsearchives.nseindia.com/content/RSS/Circulars.xml`) lists only the latest ~20 circulars, which is why
+the watch polls rather than checking once a day. The NSE job downloads the circular PDF from NSE's archive (www.nseindia.com's live APIs refuse this VPS), reads it with
+`pdftotext` (`sudo apt-get install -y poppler-utils`), checks each row's weekday against its date and writes nothing
+unless the whole table reads cleanly. A year loaded this way replaces a hand-copied one (NSE re-issues the circular
+when it amends a holiday). If the archive refuses the VPS, download the PDF by hand and run
+`node scripts/publish-home-nse-holidays.js --file <pdf> --circular <link>` from `/var/www/blogspro`.
+
 Page builds read Firestore, whose free quota resets at midnight Pacific (07:00/08:00 UTC); every build
 between 00Z and 07Z fails, so `pages` rebuilds the night's pages once the quota is back.
 
@@ -154,7 +172,8 @@ sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* 
 sudo systemctl daemon-reload
 sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
   blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
-  blogspro-data@wickline.timer blogspro-data@stocks.timer blogspro-data@intraday.timer
+  blogspro-data@wickline.timer blogspro-data@stocks.timer blogspro-data@intraday.timer \
+  blogspro-data@calendar.timer blogspro-data@nse-holidays.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager
 ```
 

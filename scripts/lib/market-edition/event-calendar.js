@@ -3,7 +3,7 @@
  * closures and the RBI, FOMC and BLS dates in market-events.js, all expressed in IST. Also reports which dated lists
  * are about to run out, so they are refreshed from their sources before the calendar goes quiet.
  */
-import { NSE_HOLIDAYS, NSE_HOLIDAYS_SOURCE, istDate } from './market-holidays.js';
+import { NSE_HOLIDAYS, NSE_HOLIDAYS_SOURCE, NSE_HOLIDAY_SOURCES, istDate } from './market-holidays.js';
 import { RBI_MPC, FOMC, BLS_JOBS, BLS_CPI, NSE_EXPIRY } from './market-events.js';
 
 const DAY_MS = 86_400_000;
@@ -68,9 +68,10 @@ function expiryEvents(fromDate, toDate) {
 }
 
 function holidayEvents() {
-  return Object.values(NSE_HOLIDAYS).flat().map((h) => ({
-    id: `holiday-${h.date}`, kind: 'holiday', event: `NSE closed: ${h.name}`, at: istAt(h.date, '00:00'), timed: false, source: NSE_HOLIDAYS_SOURCE,
-  }));
+  return Object.entries(NSE_HOLIDAYS).flatMap(([year, list]) => list.map((h) => ({
+    id: `holiday-${h.date}`, kind: 'holiday', event: `NSE closed: ${h.name}`, at: istAt(h.date, '00:00'), timed: false,
+    source: NSE_HOLIDAY_SOURCES[year],
+  })));
 }
 
 function listEvents(list, { kind, idPrefix, event, eastern }) {
