@@ -6,7 +6,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolveEdition } from '../scripts/lib/market-edition/editions.js';
-import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
+import { fetchMarketSnapshot, INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, PERIODS, quoteUnit, sessionChange, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
 import { parseRss, selectHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { buildConsensus, parsePersonaReply } from '../scripts/lib/market-edition/view-board.js';
 import { newsPrompt, overviewPrompt, parseNews, parseOverview, parseView, viewPrompt } from '../scripts/lib/market-edition/edition-writer.js';
@@ -394,6 +394,82 @@ test('charts: bars sort, sign and escape; line chart needs two points', () => {
   assert.match(line, /<svg viewBox="0 0 360 190" role="img" aria-label="Nifty 50, one month: 100 to 110 \(\+10\.00%\)">/);
   assert.match(line, /<title>20 Nov: 110<\/title>/);
   assert.deepEqual(niceTicks(0, 100), [0, 50, 100]);
+});
+
+// Real case, the 16:00 IST edition of Wed 2 Dec 2026: after the NSE close Yahoo's range=1d chartPreviousClose for
+// ^NSEI was 26,150.60 (Mon 30 Nov) instead of Tue 1 Dec's 25,893.25, so the page said -480.60 for a -223.25 day.
+// Daily bars stamped 09:15 IST: Mon 30 Nov, Tue 1 Dec, Wed 2 Dec.
+const NSE_BAR = (day) => Date.UTC(2026, 10, day, 3, 45) / 1000;
+function niftyChart({ stamps, closes, price = 25670, chartPreviousClose = 26150.6 }) {
+  return {
+    chart: { result: [{
+      meta: { regularMarketPrice: price, chartPreviousClose, currency: 'INR', regularMarketTime: Date.UTC(2026, 11, 2, 10, 1) / 1000, exchangeTimezoneName: 'Asia/Kolkata' },
+      timestamp: stamps, indicators: { quote: [{ close: closes, open: closes, high: closes, low: closes }] },
+    }] },
+  };
+}
+
+test('sessionChange takes the previous close from the bars, not Yahoo\'s previous close', () => {
+  const bars = (days, closes) => days.map((day, i) => ({ t: NSE_BAR(day) * 1000, open: closes[i] + 1, high: closes[i], low: closes[i], close: closes[i] }));
+  const quote = { price: 25670, prevClose: 26150.6, change: -480.6, changePct: -1.84, asOf: Date.UTC(2026, 11, 2, 10, 1), exchangeTz: 'Asia/Kolkata' };
+  // The last bar is the quote's session (2 Dec): the bar before it is the previous session.
+  const same = sessionChange(quote, bars([30, 31, 32], [26150.55, 25893.25, 25670]));
+  assert.equal(same.prevClose, 25893.25);
+  assert.equal(same.change.toFixed(2), '-223.25');
+  assert.equal(same.changePct.toFixed(2), '-0.86');
+  assert.equal(same.open, 25671, 'open is the quote session bar\'s, not the first bar\'s');
+  // The series stops a session early (no 2 Dec bar): its last bar is already the previous session.
+  const early = sessionChange(quote, bars([30, 31], [26150.55, 25893.25]));
+  assert.equal(early.prevClose, 25893.25);
+  assert.equal(early.open, null, 'no bar for the session: open unknown');
+  // A weekend edition: Friday's close (asOf Fri 4 Dec 15:30 IST) is Friday's bar; Thursday's is the previous close.
+  const weekend = sessionChange({ ...quote, price: 25698.9, asOf: Date.UTC(2026, 11, 4, 10, 0) }, bars([33, 34], [25648.5, 25698.9]));
+  assert.equal(weekend.change.toFixed(2), '50.40');
+  // Week over week: the close five sessions before the quote's session.
+  const week = sessionChange(quote, bars([25, 26, 27, 30, 31, 32], [100, 26150.55, 25893.25, 25670.1, 25648.5, 25670]), 5);
+  assert.equal(week.prevClose, 100);
+  // A live price that differs from its own bar's close (FX, crypto, VIX) still uses that bar as the session.
+  const fx = sessionChange({ ...quote, price: 92.8575 }, bars([31, 32], [92.96, 92.25]));
+  assert.equal(fx.prevClose, 92.96);
+  // A futures evening trade filed under the next day's bar is still that bar's session.
+  const futures = sessionChange({ price: 3792.3, asOf: Date.UTC(2026, 11, 7, 1, 0), exchangeTz: 'America/New_York' },
+    [{ t: Date.UTC(2026, 11, 4, 5), open: 3780, close: 3783.3 }, { t: Date.UTC(2026, 11, 7, 5), open: 3784, close: 3792.3 }]);
+  assert.equal(futures.prevClose, 3783.3);
+  // Not enough bars (^CNXFIN had one in a month), none, or no quote time: the change is unknown, never Yahoo's
+  // multi-day chartPreviousClose passed off as a day or week move.
+  const unknown = { prevClose: null, change: null, changePct: null, open: null };
+  for (const result of [
+    sessionChange(quote, bars([32], [25670])),
+    sessionChange(quote, []),
+    sessionChange(quote, bars([31, 32], [100, 25670]), 5),
+    sessionChange({ ...quote, asOf: null }, bars([31, 32], [100, 25670])),
+  ]) {
+    assert.deepEqual({ prevClose: result.prevClose, change: result.change, changePct: result.changePct, open: result.open }, unknown);
+    assert.equal(result.price, 25670);
+  }
+});
+
+test('fetchMarketSnapshot computes the day change from daily bars, so an after-close edition is right', async () => {
+  const urls = [];
+  const fetchImpl = async (url) => {
+    urls.push(url);
+    return { ok: true, json: async () => niftyChart({ stamps: [NSE_BAR(30), NSE_BAR(31), NSE_BAR(32)], closes: [26150.55, 25893.25, 25670] }) };
+  };
+  const groups = await fetchMarketSnapshot({ fetchImpl });
+  const nifty = groups.flatMap((g) => g.quotes).find((q) => q.symbol === '^NSEI');
+  assert.equal(nifty.prevClose, 25893.25);
+  assert.equal(nifty.change.toFixed(2), '-223.25');
+  assert.ok(!('bars' in nifty), 'bars are not carried into the snapshot');
+  // Only the Indian groups read bars; the rest keep Yahoo's previous close (FX daily bars are unreliable).
+  const spx = groups.flatMap((g) => g.quotes).find((q) => q.symbol === '^GSPC');
+  assert.equal(spx.prevClose, 26150.6);
+  const indian = (u) => /%5E(NSE|BSE|CNX|INDIAVIX)/.test(u);
+  assert.ok(urls.filter(indian).every((u) => u.includes('interval=1d&range=5d')), 'Indian session quotes ask for daily bars');
+  assert.ok(urls.filter((u) => !indian(u)).every((u) => u.includes('interval=1d&range=1d')), 'other quotes keep range=1d');
+
+  urls.length = 0;
+  await fetchMarketSnapshot({ fetchImpl, period: PERIODS.week });
+  assert.ok(urls.filter(indian).every((u) => u.includes('interval=1d&range=1mo')), 'the weekly change needs six sessions of bars');
 });
 
 test('parseHistory keeps daily closes and skips null bars', () => {
