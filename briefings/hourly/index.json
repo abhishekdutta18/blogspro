@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues tighten Indian markets as US yields dip and rupee steadies",
+    "date": "2026-12-09",
+    "timestamp": 1796833997341,
+    "excerpt": "European equities closed higher while US indices traded mixed, nudging the Nifty up modestly. A net outflow of foreign equity funds and a slight dip in US 10‑year yields set the tone for a cautious opening tomorrow.",
+    "fileName": "swarm-hourly-1796833996546.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty nudges up, IT leads; banks and PSU banks rally as volatility steadies",
     "date": "2026-12-09",
     "timestamp": 1796812405577,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides 1.8% as financials tumble, IT defies the sell‑off",
-    "date": "2026-11-23",
-    "timestamp": 1795429835953,
-    "excerpt": "The Nifty 50 and Sensex fell close to 1.8% on profit‑taking in financials and a cash‑deficit warning from banks, while the Nifty IT index rose 1.7%. Rising volatility and a weakening rupee set a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1795429835947.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "bearish"
   }
 ]
