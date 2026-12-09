@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty nudges up, IT leads; banks and PSU banks rally as volatility steadies",
+    "date": "2026-12-09",
+    "timestamp": 1796812405577,
+    "excerpt": "The Nifty 50 edged higher to 25,963.35 points, driven by strong gains in IT and banking stocks. Broad market breadth, modest FII inflows and a stable rupee set a cautiously optimistic tone for tomorrow.",
+    "fileName": "swarm-hourly-1796812404781.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "constructive"
+  },
+  {
     "title": "US gains, Europe slips, Asia teeters – Indian markets brace for Fed decision",
     "date": "2026-12-09",
     "timestamp": 1796783606149,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "bearish"
-  },
-  {
-    "title": "Pre-market setup for India on 23 Nov 2026",
-    "date": "2026-11-23",
-    "timestamp": 1795409417353,
-    "excerpt": "Global risk assets sold off sharply on Friday as the S&P 500 fell 3.70% and the Nasdaq dropped 5.28% in the closed, Fri 20 Nov session, while the Dow Jones declined 1.93%, dragging sentiment into the Asian session where the Hang Seng is currently live. For India, the Nifty 50 is trading at 25634.90 INR, down 0.64% versus the previous close, and the Sensex stands at 83410.21 INR, down 0.61%, indicating a cautious open after the weekend gap.",
-    "fileName": "swarm-hourly-1795409417349.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
