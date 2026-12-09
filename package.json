@@ -9,7 +9,7 @@
     "generate": "node scripts/generate-article.js",
     "test": "node --test \"scripts/lib/__tests__/*.test.js\"",
     "test:ai-fleet": "node --test --test-force-exit tests/ai-service-fleet.test.mjs tests/ai-service-errors.test.mjs tests/ai-service-providers.test.mjs tests/ai-service-edition-routing.test.mjs",
-    "test:market-edition": "node --test --test-force-exit tests/market-edition.test.mjs tests/nse-internals.test.mjs tests/event-calendar.test.mjs tests/run-gate.test.mjs tests/market-calendar.test.mjs tests/fpi-flows.test.mjs",
+    "test:market-edition": "node --test --test-force-exit tests/market-edition.test.mjs tests/nse-internals.test.mjs tests/event-calendar.test.mjs tests/run-gate.test.mjs tests/market-calendar.test.mjs tests/fpi-flows.test.mjs tests/rupee.test.mjs",
     "test:smoke": "playwright test",
     "test:briefings": "node --test tests/briefings-feed.test.mjs",
     "test:charts": "node --test tests/chart-engine.test.mjs tests/chart-engine-features.test.mjs tests/chart-pipeline.test.mjs tests/chart-engine-finance.test.mjs tests/chart-engine-mobile.test.mjs tests/chart-engine-forms.test.mjs tests/chart-engine-resilience.test.mjs tests/dashboard-charts.test.mjs tests/miro-terminal-charts.test.mjs",

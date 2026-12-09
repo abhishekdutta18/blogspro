@@ -5,6 +5,8 @@
  * a cap is cut at its last full sentence, never mid-word.
  */
 
+import { withRupeeSign } from './rupee.js';
+
 const SENTENCE_END = /[.!?]["')\]]?$/;
 
 const asObject = (value) => (value && typeof value === 'object' && !Array.isArray(value) ? value : null);
@@ -179,12 +181,15 @@ export function splitParagraph(text, max) {
   return parts.map((part) => truncateAtSentence(part, max));
 }
 
-/** A whitespace-collapsed, markdown-free string of at most `max` characters ('' for non-strings). */
+/**
+ * A whitespace-collapsed, markdown-free string of at most `max` characters ('' for non-strings), with rupee
+ * amounts written as ₹ (withRupeeSign). Every caller passes model-written text.
+ */
 export function cleanText(value, max = 1500) {
   if (typeof value !== 'string') return '';
   // Trailing brackets and commas are JSON debris from a malformed reply (`exposure.},{`); prose never ends with them.
   const text = value.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().replace(/[\s,[\]{}]+$/, '');
-  return truncateAtSentence(text, max);
+  return truncateAtSentence(withRupeeSign(text), max);
 }
 
 // A list item needs at least one letter or digit; "]", "],", '"}' and the like are JSON debris, not text.
