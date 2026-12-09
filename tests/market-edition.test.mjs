@@ -3,6 +3,7 @@
  * writer sections, sentence-safe truncation, charts, HTML escaping, and full edition runs with fake fetch and AI.
  */
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { resolveEdition } from '../scripts/lib/market-edition/editions.js';
 import { INSTRUMENT_GROUPS, marketStatus, parseChart, parseHistory, quoteUnit, snapshotToText, withLatestClose } from '../scripts/lib/market-edition/market-data.js';
@@ -449,9 +450,10 @@ test('withLatestClose appends a later session, replaces the same session and ign
   assert.equal(withLatestClose(undefined, quote(48 * HOUR)), undefined, 'a missing series is left for the chart to skip');
 });
 
-function fakeFetch({ failAll = false, nseFiles = {} } = {}) {
+function fakeFetch({ failAll = false, nseFiles = {}, nsdl = null } = {}) {
   return async (url) => {
     if (failAll) return { ok: false, status: 503 };
+    if (url.includes('fpi.nsdl.co.in') && nsdl) return { ok: true, status: 200, text: async () => nsdl };
     if (url.includes('nsearchives.nseindia.com')) {
       const body = Object.entries(nseFiles).find(([name]) => url.endsWith(name))?.[1];
       return body === undefined ? { ok: false, status: 404 } : { ok: true, status: 200, text: async () => body };
@@ -524,6 +526,25 @@ test('NSE internals reach the writer as MARKET DATA and the page as a table, lab
   const without = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
   assert.equal(without.snapshot.internals, null);
   assert.doesNotMatch(without.renderPage('https://blogspro.in/x.html'), /NSE internals/);
+});
+
+test('FPI flows from NSDL reach the writer and the page, each labelled with its reporting date', async () => {
+  const nsdl = fs.readFileSync(new URL('./fixtures/fpi/nsdl-latest.html', import.meta.url), 'utf8');
+  const prompts = [];
+  const askAI = async (prompt, { role }) => {
+    prompts.push(prompt);
+    return role === 'research' ? '{"stance":"neutral","conviction":2,"points":["flat"]}' : fakeWriter(prompt);
+  };
+  const result = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch({ nsdl }) });
+  assert.ok(prompts.every((p) => p.includes('FPI investment (NSDL, reported Tue 8 Dec 2026')));
+  assert.equal(result.snapshot.fpi.reportingDate, '2026-12-08');
+  const pageHtml = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
+  assert.match(pageHtml, /<caption>FPI flows <span class="asof">NSDL, reported Tue 8 Dec 2026<\/span><\/caption>/);
+  assert.match(pageHtml, /<th scope="row">FPI equity, net<\/th><td>\+₹3,141\.62 cr \(exchanges \+₹697\.62 cr\)<\/td>/);
+
+  const without = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
+  assert.equal(without.snapshot.fpi, null);
+  assert.doesNotMatch(without.renderPage('https://blogspro.in/x.html'), /FPI flows/);
 });
 
 test('generateMarketEdition keeps the overview when the news and view sections fail', async () => {

@@ -9,6 +9,8 @@ import { DESK_STYLES, renderDeskBody } from '../scripts/lib/market-edition/daily
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
 import { upcomingEvents } from '../scripts/lib/market-edition/event-calendar.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
+import { readFileSync } from 'node:fs';
+import { parseNsdlLatest } from '../scripts/lib/market-edition/fpi-flows.js';
 
 const DAY = 86_400_000;
 const DEC_2 = new Date('2026-12-02T08:30:00+05:30');
@@ -157,6 +159,16 @@ test('sector map: every sector sorted by move with its call badge; calls listed 
   assert.match(map, /Metal <span class="call-pill underweight" title="underweight">UW<\/span>/);
   const list = html.slice(html.indexOf('class="positions"'));
   assert.ok(list.indexOf('>Auto<') < list.indexOf('>Metal<'));
+});
+
+test('FPI flows: NSDL figures as chips under their reporting date; no section without them', () => {
+  const fpi = parseNsdlLatest(readFileSync(new URL('./fixtures/fpi/nsdl-latest.html', import.meta.url), 'utf8'));
+  const html = renderDeskBody({ markets: MARKETS, headlines: [], board: BOARD, histories: [], desk: DESK, fpi });
+  assert.match(html, /<h2>FPI flows<\/h2>/);
+  assert.match(html, /<span class="chip-label">FPI equity, net<\/span><span class="chip-value">\+₹3,141\.62 cr \(exchanges \+₹697\.62 cr\)<\/span>/);
+  assert.match(html, /NSDL, reported Tue 8 Dec 2026; custodian-confirmed trades up to the previous session/);
+  const without = renderDeskBody({ markets: MARKETS, headlines: [], board: BOARD, histories: [], desk: DESK });
+  assert.doesNotMatch(without, /FPI flows/);
 });
 
 test('headlines: only http(s) links are linked; the feed stands in when the brief chose none', () => {
