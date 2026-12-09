@@ -14,7 +14,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // --- RESILIENT ENV NORMALIZATION ---
 const normalizeEnv = () => {
     const cleanKeys = [
-        'GROQ_API_KEY', 'GROQ_KEY',
+        'GROQ_API_KEY', 'GROQ_KEY', 'GROQ_API_KEY_2',
         'MISTRAL_API_KEY', 'MISTRAL_KEY',
         'OPENROUTER_KEY', 'OPENROUTER_API_KEY',
         'SAMBANOVA_API_KEY', 'SAMBANOVA_KEY',
@@ -133,6 +133,22 @@ const GROQ_QWEN_MODEL = process.env.GROQ_QWEN_MODEL || "qwen/qwen3.8-27b";
 export const GROQ_QWEN_MAX_OUTPUT_TOKENS = 1000;
 /** Groq quotas are per organization and model; nodes that share one also share its daily limit. */
 const groqQuota = (model) => `groq:${model}`;
+
+/**
+ * A copy of a Groq node for a second Groq organization (GROQ_API_KEY_2): it calls with that key, even when the
+ * caller's context carries GROQ_API_KEY, and counts against that organization's quota ("groq-2:<model>").
+ * @param {object} node a Groq pool node
+ * @param {string} key the second organization's key
+ * @returns {object}
+ */
+export function secondGroqNode(node, key) {
+    return {
+        ...node,
+        name: `${node.name}-2`,
+        quota: node.quota ? node.quota.replace(/^groq:/, 'groq-2:') : node.quota,
+        fn: (p, m, c) => node.fn(p, m, { ...c, GROQ_API_KEY: key }),
+    };
+}
 
 /**
  * Extra request fields for a gpt-oss JSON call. By default Groq caps a reply at 3,072 completion tokens and gpt-oss
@@ -809,6 +825,7 @@ export const ResourceManager = {
 
         const activeKeys = {
             Groq: sanitize(env.GROQ_API_KEY || process.env.GROQ_API_KEY || process.env.GROQ_KEY, 'Groq', true),
+            Groq2: sanitize(env.GROQ_API_KEY_2 || process.env.GROQ_API_KEY_2, 'Groq-2', false),
             Gemini: sanitize(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY, 'Gemini', true),
             Cerebras: sanitize(rawCerebras, 'Cerebras', true),
             HF_TOKEN: sanitize(env.HF_TOKEN || process.env.HF_TOKEN, 'HuggingFace', true),
@@ -857,6 +874,12 @@ export const ResourceManager = {
             // this.pool.push({ name: 'Groq-Compound', fn: (p, m, c) => generateGroqContent(p, "groq/compound", c), tier: 2, roles: ['draft', 'research'], match: /compound/i });
         }
 
+        // A second Groq organization's key runs copies of the Groq nodes on that organization's quota. The same key
+        // pasted twice would only double-count one quota, so it is ignored.
+        if (activeKeys.Groq2 && activeKeys.Groq2 !== activeKeys.Groq) {
+            const firstOrg = this.pool.filter((n) => n.name === 'Groq' || n.name === 'Groq-Qwen');
+            for (const node of firstOrg) this.pool.push(secondGroqNode(node, activeKeys.Groq2));
+        }
         if (activeKeys.Gemini) {
             this.pool.push({ name: 'Gemini-3.1-Pro', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-pro-preview", c), tier: 0, roles: ['research', 'edit', 'draft', 'audit', 'generate', 'manager', 'consolidate'], match: /gemini|pro|vertex|node-draft/i });
             this.pool.push({ name: 'Gemini-3.1-Flash', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite-preview", c), tier: 1, roles: ['draft', 'audit', 'generate', 'edit'], match: /gemini|flash/i });
