@@ -1,5 +1,17 @@
 [
   {
+    "title": "Fed hike, Asian rally set tone for Indian markets on Dec 10",
+    "date": "2026-12-10",
+    "timestamp": 1796870007481,
+    "excerpt": "US rates rose, Asian equities climbed and the rupee steadied, leaving Indian indices poised for a modest opening. FPI outflows and mixed sector breadth suggest caution ahead.",
+    "fileName": "swarm-hourly-1796870002867.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global cues tighten Indian markets as US yields dip and rupee steadies",
     "date": "2026-12-09",
     "timestamp": 1796833997341,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe rallies, US surges, Indian markets tumble ahead of AI hype",
-    "date": "2026-11-23",
-    "timestamp": 1795451476678,
-    "excerpt": "European equities closed higher while US indices surged live, driven by AI‑related optimism. Indian benchmarks slipped sharply on the back of a weaker rupee and rising volatility, setting the stage for a cautious open tomorrow.",
-    "fileName": "swarm-hourly-1795451475976.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
