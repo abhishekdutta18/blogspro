@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slides under 1% as IT sell‑off deepens, FII outflows linger",
+    "date": "2026-12-10",
+    "timestamp": 1796898799020,
+    "excerpt": "The Nifty 50 closed at 25,719.45, down 0.94%, while the Sensex fell 0.80%. Weakness in IT stocks and a broader market sell‑off were amplified by a higher India VIX and continued foreign outflows, setting a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796898797874.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "Fed hike, Asian rally set tone for Indian markets on Dec 10",
     "date": "2026-12-10",
     "timestamp": 1796870007481,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "US AI rally lifts Asian markets as Indian indices brace for holiday close",
-    "date": "2026-11-24",
-    "timestamp": 1795487534683,
-    "excerpt": "Wall Street surged on the Nvidia AI bounce, pulling the FTSE 100 higher and sparking a rally in Japan and Hong Kong. Indian markets opened lower on the back of a weaker risk tone, with the rupee flat at 92.90 and volatility edging up.",
-    "fileName": "swarm-hourly-1795487533992.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
