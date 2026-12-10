@@ -342,18 +342,6 @@ export default {
         return wrapResponse({ status: "healthy", version: "7.1-Unified-Brain" });
       }
 
-      if (pathname === "/bridge-health") {
-        const bridgeUrl = env.NGROK_DOMAIN || "institutional-bridge.ngrok-free.app";
-        let bridgeStatus = "OFFLINE";
-        try {
-          const res = await fetch(`https://${bridgeUrl}/ping`, { signal: AbortSignal.timeout(3000) });
-          if (res.ok) bridgeStatus = "ONLINE";
-        } catch (e) {
-          bridgeStatus = `UNREACHABLE: ${e.message}`;
-        }
-        return wrapResponse({ bridge: bridgeStatus, domain: bridgeUrl });
-      }
-
       // 8. TELEGRAM WEBHOOK (V5.4 Hardened - ID Capture)
       if (pathname === "/telegram-webhook" && request.method === "POST") {
         try {

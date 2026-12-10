@@ -26,8 +26,7 @@ const SECRETS_TO_SYNC = [
     'SENTRY_DSN',
     'FIREBASE_PROJECT_ID',
     'FIREBASE_SERVICE_ACCOUNT',
-    'TELEGRAM_BOT_TOKEN',
-    'NGROK_REMOTE_URL'
+    'TELEGRAM_BOT_TOKEN'
 ];
 
 const WORKER_ENVIRONMENTS = ['data-hub', 'relevance', 'auditor', 'seo', 'pulse', 'mirofish', 'newsletter', 'templates', 'hil-station'];
