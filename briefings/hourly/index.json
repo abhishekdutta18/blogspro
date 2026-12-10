@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global equities tumble, rupee steadies as Indian markets brace for volatile open",
+    "date": "2026-12-10",
+    "timestamp": 1796920416850,
+    "excerpt": "US indices slipped sharply while Europe closed lower, and the dollar rose modestly against the rupee. Fresh FPI inflows and a thin market breadth kept Indian indices in the red, setting the stage for a cautious start tomorrow.",
+    "fileName": "swarm-hourly-1796920412697.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slides under 1% as IT sell‑off deepens, FII outflows linger",
     "date": "2026-12-10",
     "timestamp": 1796898799020,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides as banks tumble, IT bucks the trend",
-    "date": "2026-11-24",
-    "timestamp": 1795516343590,
-    "excerpt": "The Nifty 50 and Sensex closed sharply lower on Monday, dragged by a 3.2% fall in Bank Nifty and a broad sell‑off in financials. IT stocks were the only bright spot, rising 1.7% amid defence‑sector optimism, while volatility spiked and the rupee held steady.",
-    "fileName": "swarm-hourly-1795516342824.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
