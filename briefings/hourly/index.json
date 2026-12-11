@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global sell‑off drags Indian markets lower ahead of volatile open",
+    "date": "2026-12-11",
+    "timestamp": 1796956342721,
+    "excerpt": "US equity indices slumped nearly 3% on Thursday, pulling European markets down and leaving Asian futures in the red. Indian indices closed lower on the back of weak breadth, a modest rise in VIX and bearish FII positioning, setting the stage for a subdued open on Friday.",
+    "fileName": "swarm-hourly-1796956339026.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global equities tumble, rupee steadies as Indian markets brace for volatile open",
     "date": "2026-12-10",
     "timestamp": 1796920416850,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "AI Valuation Reset: Nasdaq Slides, India Opens Under Pressure",
-    "date": "2026-11-24",
-    "timestamp": 1795537889669,
-    "excerpt": "Global tech stocks are correcting as Nvidia and Anthropic shares reverse their recent gains, triggering a broad risk-off sentiment. Indian markets are expected to open lower, with financials and metals facing continued selling pressure.",
-    "fileName": "swarm-hourly-1795537888957.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
