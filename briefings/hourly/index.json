@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe slides, US rallies as Indian markets set for cautious open",
+    "date": "2026-12-11",
+    "timestamp": 1797006815249,
+    "excerpt": "European equities fell while US indices rose on the back of a sharp oil drop and softer US yields. Indian markets closed higher on broad sector gains and strong foreign inflows, pointing to a tentative start for tomorrow’s session.",
+    "fileName": "swarm-hourly-1797006814147.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility ticks up",
     "date": "2026-12-11",
     "timestamp": 1796985197142,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "neutral"
-  },
-  {
-    "title": "Nifty surges 1.85% as financials lead; rupee hits 8‑month high",
-    "date": "2026-11-25",
-    "timestamp": 1795602773526,
-    "excerpt": "Indian equities rallied sharply on Thursday, with the Nifty 50 up 1.85% and the Sensex gaining 1.82% on strong financial and consumer‑goods buying. A firmer rupee and softer commodity prices helped underpin the move, while volatility held steady.",
-    "fileName": "swarm-hourly-1795602772754.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
   }
 ]
