@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility ticks up",
+    "date": "2026-12-11",
+    "timestamp": 1796985197142,
+    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while IT lagged. Higher India VIX and mixed global cues set a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796985194741.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "Global sell‑off drags Indian markets lower ahead of volatile open",
     "date": "2026-12-11",
     "timestamp": 1796956342721,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "constructive"
-  },
-  {
-    "title": "Nifty 50 tests 25,000 support as US CPI looms and AI trade wobbles",
-    "date": "2026-11-25",
-    "timestamp": 1795573933407,
-    "excerpt": "Indian equities face a critical test at the 25,000 level after the Sensex and Nifty posted their steepest declines in months. The rupee holds steady at 92.90, but US inflation data due today could trigger further volatility in global risk assets.",
-    "fileName": "swarm-hourly-1795573932680.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
