@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility spikes",
+    "date": "2026-12-12",
+    "timestamp": 1797071606002,
+    "excerpt": "The Nifty 50 closed up 0.79% while the Nifty IT slipped 0.88%, reflecting sectoral divergence. Strong buying in banks and autos lifted the broader market, but a higher India VIX signalled rising nervousness ahead of global cues.",
+    "fileName": "swarm-hourly-1797071605246.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "US, Europe close higher, Asia slips; Indian markets set for cautious open",
     "date": "2026-12-12",
     "timestamp": 1797042807718,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "constructive"
-  },
-  {
-    "title": "Nifty eyes 26,000 as Asian strength offsets US tariff noise",
-    "date": "2026-11-26",
-    "timestamp": 1795660344033,
-    "excerpt": "Indian markets are poised for a positive open, supported by a strong Asian session and a stable rupee. The Nifty 50 closed near 25,819 on Wednesday, with key resistance now at 26,000. Investors should watch for US PCE inflation data and Q3 GDP figures due later today.",
-    "fileName": "swarm-hourly-1795660343307.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "constructive"
   }
 ]
