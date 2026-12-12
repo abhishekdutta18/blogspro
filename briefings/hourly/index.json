@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe slides, US steadies, rupee firm as markets close",
+    "date": "2026-12-12",
+    "timestamp": 1797093214456,
+    "excerpt": "European equities fell while US indices posted modest gains, and the rupee strengthened to ₹92.42 per dollar. Indian markets closed higher on strong financials and autos, setting the stage for a bullish open tomorrow.",
+    "fileName": "swarm-hourly-1797093213701.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility spikes",
     "date": "2026-12-12",
     "timestamp": 1797071606002,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "neutral"
-  },
-  {
-    "title": "Nifty 50 Reclaims 25,884 as IT Stocks Lead Broad-Based Rally",
-    "date": "2026-11-26",
-    "timestamp": 1795689083740,
-    "excerpt": "Indian equities staged a sharp recovery, with the Nifty 50 up 2.11% and Nifty IT surging 4.82% on easing global tariff fears. The rally was supported by a 4.89% drop in India VIX and a modest rupee weakness, while global cues remained mixed with US markets closed for the holiday.",
-    "fileName": "swarm-hourly-1795689083025.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
   }
 ]
