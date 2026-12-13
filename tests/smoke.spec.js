@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 // ── Homepage ──────────────────────────────────────────────────────────────────
+// The live homepage is the Astro build in frontend/ (header, #main, #newsletter).
 
 test.describe('Homepage', () => {
   test('loads with correct title', async ({ page }) => {
@@ -9,78 +10,24 @@ test.describe('Homepage', () => {
     await expect(page).toHaveTitle(/BlogsPro/i);
   });
 
-  test('hero section is visible', async ({ page }) => {
+  test('header and main content render', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('.hero h1')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.hero .btn-primary')).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('header').first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('#main')).toBeVisible({ timeout: 15_000 });
   });
 
-  test('navigation renders with brand and links', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('nav .nav-brand')).toHaveText('BlogsPro.');
-    await expect(page.locator('nav a[href="#posts"]')).toBeVisible();
-    await expect(page.locator('nav a[href="#about"]')).toBeVisible();
-  });
-
-  test('articles section has filter chips and search input', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#posts')).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('.filter-chip').first()).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('#postSearch')).toBeVisible({ timeout: 15_000 });
-  });
-
-  test('newsletter section renders with email input', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#newsletter')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('#emailInput')).toBeVisible({ timeout: 20_000 });
-  });
-});
-
-// ── Filter interaction ────────────────────────────────────────────────────────
-
-test.describe('Filter chips', () => {
-  test('no ReferenceError when clicking a filter after module loads', async ({ page }) => {
+  test('page loads without script errors', async ({ page }) => {
     const jsErrors = [];
     page.on('pageerror', err => jsErrors.push(err.message));
-
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-
-    // filterByCategory is registered at module parse-time (top of init.js).
-    // Wait up to 15s for the <script type="module"> to execute.
-    await page.waitForFunction(
-      () => typeof window.filterByCategory === 'function',
-      { timeout: 15_000 }
-    ).catch(() => {
-      // If it never appears, the test will still validate the absence of errors
-      // and the chip click below will surface the real failure.
-    });
-
-    // If filterByCategory is available, click a chip; otherwise skip the click.
-    const hasFilter = await page.evaluate(() => typeof window.filterByCategory === 'function');
-    if (hasFilter) {
-      await page.locator('.filter-chip', { hasText: 'Fintech' }).click();
-    }
-
-    const filterErrors = jsErrors.filter(msg =>
-      msg.includes('filterByCategory') || msg.includes('handleSearch') || msg.includes('renderPosts')
-    );
-    expect(filterErrors).toHaveLength(0);
-
-    // Hard assert that the function must be present (fail clearly if missing)
-    expect(hasFilter, 'window.filterByCategory must be registered by init.js').toBe(true);
+    await page.goto('/', { waitUntil: 'load' });
+    expect(jsErrors).toHaveLength(0);
   });
 
-  test('active chip updates after click', async ({ page }) => {
+  test('newsletter signup renders with email input', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-
-    await page.waitForFunction(
-      () => typeof window.filterByCategory === 'function',
-      { timeout: 15_000 }
-    );
-
-    const fintechChip = page.locator('.filter-chip', { hasText: 'Fintech' });
-    await fintechChip.click();
-    await expect(fintechChip).toHaveClass(/active/);
+    await expect(page.locator('#newsletter')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#subEmail')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#subBtn')).toBeVisible({ timeout: 20_000 });
   });
 });
 
@@ -104,13 +51,8 @@ test.describe('Auth pages', () => {
 test.describe('Mobile viewport', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('hamburger menu button is visible', async ({ page }) => {
+  test('header is visible on a phone-sized screen', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#navHamburger')).toBeVisible({ timeout: 15_000 });
-  });
-
-  test('nav links hidden before hamburger tap', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#navLinksMenu')).not.toHaveClass(/mobile-open/, { timeout: 10_000 });
+    await expect(page.locator('header').first()).toBeVisible({ timeout: 15_000 });
   });
 });

@@ -2,7 +2,7 @@
  * BlogsPro - 5000+ Ticker Bulk Synchronization Script
  * Fetches historical End-of-Day (EOD) data from Yahoo Finance across thousands of symbols.
  * 
- * Usage: node scripts/sync-market-data.js
+ * Usage: node scripts/sync-market-data.cjs
  */
 
 const fs = require('fs');
