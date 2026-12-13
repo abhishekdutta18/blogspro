@@ -150,7 +150,7 @@ Other workflows:
 | Workflow | Trigger | Does |
 |----------|---------|------|
 | Deploy Auth / KV Cache / Newsletter / SEO / Sentry Webhook / Upstox Worker | push to `main` touching that worker, or by hand | deploys one Cloudflare Worker with wrangler |
-| Deploy Swarm 4.0 hierarchy (`deploy-pulse.yml`) | push to `main`, or by hand | deploys the `pulse` worker environment |
+| Deploy Swarm 4.0 hierarchy (`deploy-pulse.yml`) | push to `main` touching `scripts/` or a Wrangler file, or by hand | redeploys the legacy swarm Workers, then starts an hourly swarm run |
 | PR tests | pull requests | `npm test` and the chart tests |
 | Smoke Tests | after BlogsPro CI finishes on `main`, or by hand | Playwright smoke tests |
 | Market Data Auto-Sync | daily 23:00 UTC | `scripts/sync-market-data.cjs` |
@@ -210,9 +210,14 @@ These are things the code does not settle. They are listed so nobody relies on t
   it, and `scripts/build-static.js` reads from it), but some files still mention Firestore: `AGENTS.md`,
   `k8s/k8s-secrets.yaml`, the PR template and a note in `deploy/vps/README.md` about page builds.
 - **Kubernetes and GKE.** `k8s/`, `Dockerfile` and a GKE hand-off in `institutional-research.yml` exist, but no
-  deploy workflow applies them. They look unused.
-- **mirofish.** `mirofish/` (a Python service), `deploy/cloud-run-mirofish.yaml` and the `mirofish` worker
-  environment exist; whether they run in production is not clear from the code.
+  deploy workflow applies them. They look unused. Whether a cluster still exists was not checked: that needs
+  access to the Google Cloud project.
+- **mirofish.** The `blogspro-mirofish` Worker is live: `deploy-pulse.yml` redeploys it on most pushes to `main`
+  (see "What is deployed today" below). The Python service in `mirofish/` and `deploy/cloud-run-mirofish.yaml`
+  are a separate matter, and whether a Cloud Run service still runs them was not checked.
+- **GitHub Pages is still switched on.** GitHub's own "pages build and deployment" run starts on every push to
+  `main` and fails, because the site now lives on the VPS. It does not affect the live site, but it adds a red
+  run to each push. Turning Pages off in the repository settings stops it.
 - **AGENTS.md and CLAUDE.md** still mention GitHub Pages hosting, and CLAUDE.md names a `seo-build.yml`
   workflow that does not exist.
 - **Old files at the root.** Zip files, `*.txt` history dumps, `pulse.pid`, `test-gemini-*.mjs`, `scratch/` and
@@ -1314,25 +1319,34 @@ The CI smoke test checks that `/js/main.js`, `/js/hil-view.js` and `/js/chart-en
 
 Alongside the two VPS hosts, BlogsPro runs a set of Cloudflare Workers. Some of them are still in daily use: the sign-in relay, the Sentry and Telegram bot, the market data worker and the newsletter sender. Others belong to the older "Swarm 4.0" design, in which content was generated inside Workers rather than on the VPS. Those are still deployed by `deploy-pulse.yml`, but the VPS pulse now does that work.
 
-This section lists every Worker in the repository: where its code is, how it is deployed, what routes it answers, and which settings it reads (by name only). The status column is a best judgement from the code; where it is uncertain, it says so.
+This section lists every Worker in the repository: where its code is, how it is deployed, what routes it answers, and which settings it reads (by name only). The status column comes from the code and from the list of Workers in the Cloudflare account, checked on 13 December 2026. A date in that column is when Cloudflare last recorded a change to the Worker; "redeployed on each push" means `deploy-pulse.yml` deployed it again that day.
 
 ### At a glance
 
 | Worker | Code | Config | Status |
 |---|---|---|---|
-| Sign-in relay (`blogspro-auth`) | `scripts/auth-proxy-worker.js` | `wrangler.toml`, env `auth` | Live. Used by Google and GitHub sign-in. |
-| Sentry, GitHub and Telegram bot (`blogspro-sentry-webhook`) | `workers/sentry/` | `workers/sentry/wrangler.toml` | Live. Alerts and the feed freshness check. |
-| Market data (`blogspro-upstox`) | `api/upstox-worker.js` | `wrangler.upstox.toml` (also the top level of `wrangler.toml`) | Live as far as the code shows. |
-| Newsletter (`newsletter`) | `api/newsletter-worker.js` | `wrangler.toml`, env `newsletter` | Live for sends and unsubscribes. |
-| Post SEO (`blogspro-seo-worker`) | `api/seo-worker.js` | `wrangler-seo.toml` | Probably legacy. It rewrites `post.html`, which newer post pages no longer use. |
-| KV cache (`blogspro-kv-cache`) | `workers/kv-cache.js` | `wrangler.toml`, env `kv-cache` | Unclear. |
-| Pulse orchestrator (`blogspro-pulse`) | `scripts/pulse-worker.js` | `wrangler.toml`, env `pulse` | Legacy swarm, still deployed. |
-| MiroSync (`blogspro-miro-sync`) | `scripts/miro-sync-worker.js` | `wrangler.miro-sync.toml` | Legacy, kept until the VPS cutover is confirmed. |
-| Data hub, relevance, auditor, SEO manager, templates, MiroFish | `scripts/data-worker.js`, `relevance-worker.js`, `auditor-worker.js`, `seo-worker.js`, `template-worker.js`, `mirofish-worker.js` | `wrangler.toml`, one env each | Legacy swarm tiers, still deployed. |
-| HIL station | `scripts/hil-worker.js` | `wrangler.toml`, env `hil-station` | Legacy review dashboard. |
-| Trials | `scripts/generate-institutional-tome.js` | `wrangler.toml`, env `trials` | A test deploy of the generator. |
-| Telegram HIL relay | `api/telegram-hil.js` | none found | Not deployed by any workflow. |
+| Sign-in relay (`blogspro-auth`) | `scripts/auth-proxy-worker.js` | `wrangler.toml`, env `auth` | Live, redeployed on each push. Used by Google and GitHub sign-in. |
+| Sentry, GitHub and Telegram bot (`blogspro-sentry-webhook`) | `workers/sentry/` | `workers/sentry/wrangler.toml` | Live, last changed 7 December. Alerts and the feed freshness check. |
+| Market data (`blogspro-upstox`) | `api/upstox-worker.js` | `wrangler.upstox.toml` (also the top level of `wrangler.toml`) | Live, redeployed on each push. |
+| Newsletter (`blogspro-newsletter`) | `api/newsletter-worker.js` | `wrangler.toml`, env `newsletter` | Deployed, last changed 29 November. Handles sends and unsubscribes. |
+| Post SEO (`blogspro-seo-worker`) | `api/seo-worker.js` | `wrangler-seo.toml` | Deployed but stale, last changed 22 March. It rewrites `post.html`, which newer post pages no longer use. |
+| KV cache (`blogspro-kv-cache`) | `workers/kv-cache.js` | `wrangler.toml`, env `kv-cache` | Deployed, last changed 29 November. Whether anything still calls it is not clear. |
+| Pulse orchestrator (`blogspro-pulse`) | `scripts/pulse-worker.js` | `wrangler.toml`, env `pulse` | Legacy swarm, redeployed on each push. |
+| MiroSync (`blogspro-miro-sync`) | `scripts/miro-sync-worker.js` | `wrangler.miro-sync.toml` | Legacy, redeployed on each push, kept until the VPS cutover is confirmed. |
+| Data hub, relevance, auditor, SEO manager, templates, MiroFish | `scripts/data-worker.js`, `relevance-worker.js`, `auditor-worker.js`, `seo-worker.js`, `template-worker.js`, `mirofish-worker.js` | `wrangler.toml`, one env each | Legacy swarm tiers, all redeployed on each push. |
+| HIL station (`blogspro-hil-station`) | `scripts/hil-worker.js` | `wrangler.toml`, env `hil-station` | Legacy review dashboard, deployed, last changed 16 April. |
+| Trials | `scripts/generate-institutional-tome.js` | `wrangler.toml`, env `trials` | A test deploy of the generator. No Worker for it showed in the account. |
+| Telegram HIL relay | `api/telegram-hil.js` | none found | Not deployed by any workflow. A Worker named `blogspro-hil-relay` (last changed 5 April) exists in the account and may be a hand deploy of this file. |
 | Sentry webhook (old) | `api/sentry-webhook.js` | none found | Replaced by `workers/sentry/`. |
+
+### What is deployed today
+
+The Cloudflare account was checked on 13 December 2026. These are the BlogsPro findings.
+
+- **The swarm is not dormant.** `deploy-pulse.yml` runs on every push to `main` that touches `scripts/` or a Wrangler file, which is most pushes. On 13 December it redeployed `blogspro-pulse`, `blogspro-mirofish`, `blogspro-miro-sync`, `blogspro-templates`, `blogspro-data-hub`, `blogspro-auditor`, `blogspro-relevance`, `blogspro-seo`, `blogspro-upstox` and `blogspro-auth`.
+- **Each of those deploys also starts a swarm run.** The workflow's last job, `trigger-swarm`, calls the pulse Worker with `?freq=hourly` and the swarm token. So an hourly swarm run fires after every such push, alongside the VPS pulse.
+- **Some Workers in the account are not defined anywhere in the repository.** `blogspro-ai-proxy` (last changed 15 November), `blogspro-vault` (15 April), `blogspro-pulse-pulse` (16 April, which looks like an accidental double-named deploy of the pulse Worker), `blogspro-ai` (16 March) and `blogspro-images` (15 March). `blogspro-upstox-stable` (29 November) is not defined by any Wrangler config either, though old front-end files in `js/` still name it.
+- **What could not be checked.** The Worker list shows names and dates only, so whether each Worker's cron triggers fire, and whether anything sends traffic to the older ones, needs the Cloudflare dashboard's metrics. Cloud Run and any GKE cluster need access to the Google Cloud project, which this check did not have.
 
 ### The Wrangler config files
 
@@ -1460,7 +1474,7 @@ It forwards to whatever address `target` names, without a list of allowed hosts.
 
 ### The legacy swarm Workers
 
-These Workers are the "Swarm 4.0" hierarchy, in which a pulse orchestrator Worker called a set of specialist Workers through service bindings to write each report. The VPS pulse replaced that flow for everyday content (see the pipeline section), but `deploy-pulse.yml` still deploys all of them and sets their secrets.
+These Workers are the "Swarm 4.0" hierarchy, in which a pulse orchestrator Worker called a set of specialist Workers through service bindings to write each report. The VPS pulse replaced that flow for everyday content (see the pipeline section), but `deploy-pulse.yml` still deploys all of them and sets their secrets on most pushes to `main`, and then starts an hourly swarm run (see "What is deployed today" above). They are legacy in design, not switched off.
 
 #### Pulse orchestrator: `scripts/pulse-worker.js` (env `pulse`)
 
@@ -1498,7 +1512,7 @@ It reads, among others, `GEMINI_API_KEY`, `GROQ_API_KEY`, `SAMBANOVA_API_KEY`, `
 | `auditor` | `scripts/auditor-worker.js` | Checks a draft's structure, repairs broken HTML or JSON, checks sources, and feeds scores back. |
 | `seo` | `scripts/seo-worker.js` | Keeps a sitemap and RSS feed in R2 and writes structured data for reports. (Not the same as `api/seo-worker.js`.) |
 | `templates` | `scripts/template-worker.js` | Turns Markdown into the styled HTML the reports use. |
-| `mirofish` | `scripts/mirofish-worker.js` | A "consensus" tier run beside the research tiers. Checks `SWARM_INTERNAL_TOKEN`. Whether it does useful work today is not clear from the code. |
+| `mirofish` | `scripts/mirofish-worker.js` | A "consensus" tier run beside the research tiers. Checks `SWARM_INTERNAL_TOKEN`. It is deployed (by the `deploy-discovery` job); whether it does useful work today is not clear from the code. |
 
 #### MiroSync: `scripts/miro-sync-worker.js` (`blogspro-miro-sync`)
 
@@ -1648,7 +1662,8 @@ Its display name is "Deploy Swarm 4.0 hierarchy". It uses `cloudflare/wrangler-a
 1. deploys `blogspro-miro-sync` from `wrangler.miro-sync.toml` first, because the pulse worker binds to its Durable Object classes and the deploy fails if they do not exist yet;
 2. deploys the `wrangler.toml` environments;
 3. loops over the environments `data-hub`, `relevance`, `auditor`, `seo`, `upstox`, `pulse`, `miro-sync`, `mirofish`, `newsletter`, `templates` and `auth`, putting each one's secrets with `wrangler secret put`;
-4. puts the `hil-station` secrets separately.
+4. puts the `hil-station` secrets separately;
+5. in a last job, `trigger-swarm`, calls the pulse Worker with `?freq=hourly` and the `X-Swarm-Token` header, so every run of this workflow also starts a swarm run. A failed call only prints a warning.
 
 Because its trigger covers all of `scripts/**`, this workflow runs on almost every change to pipeline code, including changes that only affect the VPS jobs. That is harmless but slow, and it redeploys Workers that may not have changed.
 
@@ -1731,6 +1746,7 @@ That last row catches people out. The repository root still has many old HTML pa
 | Build site | An Astro build error. Run `npm run build --prefix frontend` locally to see it in full. |
 | Require a deploy key | Both `ORACLE_SSH_KEY` and `VPS_SSH_KEY` are missing or empty. |
 | Configure SSH or Sync site | The web host's SSH host key changed, or the host is down. Do not turn host key checking off; update `VPS_KNOWN_HOSTS` once you have checked the new key on the host itself. |
+| pages build and deployment | Not part of this repository's workflows. GitHub Pages is still switched on, so GitHub builds the repository as a Pages site on every push to `main`, and that build fails. Turn Pages off in the repository settings. |
 | Smoke check | A page returned something other than 200 (or, for `/admin.html`, other than 200 or the Authentik redirect). Check nginx on the web host and whether the sync copied the file. |
 
 ## Repository map, tests and tooling
@@ -1750,7 +1766,7 @@ Nothing here has been deleted. The labels are to help you find your way and to m
 | `scripts/` | The generation pipeline, the home page data publishers, the Worker sources for the swarm, and many one-off scripts (see below). | Mixed |
 | `scripts/lib/` | Shared modules for the pipeline: the AI service, the edition builders, `vps-store.js`, the market calendar, PDF and chart helpers, and the unit tests in `scripts/lib/__tests__/`. | Live |
 | `deploy/` | `deploy/vps/` (the systemd units, timers and run scripts for the generation host), `deploy/miro-sync/` and `deploy/cloud-run-mirofish.yaml`. | `vps/` live; the rest legacy |
-| `workers/` | `kv-cache.js` and the Sentry, GitHub and Telegram bot in `workers/sentry/`. | Live (the cache is unclear) |
+| `workers/` | `kv-cache.js` and the Sentry, GitHub and Telegram bot in `workers/sentry/`. | Live (the KV cache is deployed; whether anything calls it is not clear) |
 | `api/` | Older standalone Workers: newsletter, post SEO, Upstox, the old Sentry webhook and the Telegram relay. See the Workers section for which are still deployed. | Mixed |
 | `js/`, `css/` | Scripts and styles for the legacy admin and account pages. | Live |
 | `tests/` | Node test files (`*.test.mjs`), Playwright specs (`*.spec.js`) and fixtures. | Live |
@@ -1764,8 +1780,8 @@ Nothing here has been deleted. The labels are to help you find your way and to m
 | `manuscripts/` | Swarm manuscripts (`v7/`). | Legacy |
 | `knowledge/` | `market_history.json`, a 5,000-ticker list, and a reinforcement-learning heartbeat file. | Legacy (check before removing: some scripts may still read the ticker list) |
 | `prompts/` | One prompt file for institutional summaries. | Legacy |
-| `mirofish/` | A vendored copy of an outside project, MiroFish, with its own README, licence, Dockerfiles, backend and frontend. | Legacy; whether it runs anywhere is not confirmed |
-| `k8s/` | Kubernetes manifests: a deployment, cron jobs for hourly, daily, weekly and monthly swarm runs, and a secrets template with empty values. | Legacy; whether a cluster still exists is not confirmed |
+| `mirofish/` | A vendored copy of an outside project, MiroFish, with its own README, licence, Dockerfiles, backend and frontend. | Legacy; the `blogspro-mirofish` Worker is deployed, but whether a Cloud Run service runs this code was not checked |
+| `k8s/` | Kubernetes manifests: a deployment, cron jobs for hourly, daily, weekly and monthly swarm runs, and a secrets template with empty values. | Legacy; no workflow applies it, and whether a cluster still exists was not checked |
 | `artifacts/` | One generated PDF. | Stray |
 | `downloads/` | Downloaded RBI and SEBI PDFs. | Stray |
 | `scratch/` | Debug scripts (`check_dupes.py`, `debug-gh-404.js`, `list-models.js` and others). | Stray |
@@ -1962,9 +1978,11 @@ If you want to slim the repository down, this order keeps the risk low. Each ste
 1. **Delete the stray files** at the root and in `scratch/`, `artifacts/`, `downloads/`, `test-output/`, `dist/` and `blogspro/`, and the duplicate files with spaces in their names. Nothing refers to them.
 2. **Move the earlier-phase docs** into `docs/history/`, with a line at the top of each saying it is out of date.
 3. **Fix the out-of-date comments and docs** listed above.
-4. **Retire the swarm Workers** once you have confirmed in Cloudflare that nothing calls them. Remove their environments from `wrangler.toml`, their jobs from `deploy-pulse.yml`, and then their source files. Leave `blogspro-miro-sync` until the cutover in `docs/miro-sync-vps-cutover.md` is done, because Durable Object classes cannot be removed casually.
-5. **Remove `k8s/`, `Dockerfile` and `deploy/cloud-run-mirofish.yaml`** once you have confirmed no cluster or Cloud Run service uses them.
-6. **Decide on `mirofish/`.** It is an outside project with its own licence. If nothing runs it, remove it; if something does, consider using it as a dependency rather than a copy.
+4. **Turn off GitHub Pages** in the repository settings, so the failing "pages build and deployment" run stops, and then remove `CNAME`.
+5. **Delete the Workers that no config defines** (`blogspro-pulse-pulse`, `blogspro-ai`, `blogspro-images`, `blogspro-vault`, `blogspro-hil-relay`, `blogspro-upstox-stable`, `blogspro-ai-proxy`) and the stale `blogspro-seo-worker`, after checking their traffic in the Cloudflare dashboard.
+6. **Retire the swarm Workers** once you have confirmed in Cloudflare that nothing calls them. Remove the `trigger-swarm` job first, so pushes stop starting swarm runs. Remove their environments from `wrangler.toml`, their jobs from `deploy-pulse.yml`, and then their source files. Leave `blogspro-miro-sync` until the cutover in `docs/miro-sync-vps-cutover.md` is done, because Durable Object classes cannot be removed casually.
+7. **Remove `k8s/`, `Dockerfile` and `deploy/cloud-run-mirofish.yaml`** once you have confirmed no cluster or Cloud Run service uses them.
+8. **Decide on `mirofish/`.** It is an outside project with its own licence. If nothing runs it, remove it; if something does, consider using it as a dependency rather than a copy.
 
 Run `npm test`, the npm test groups and a site build after each step.
 
