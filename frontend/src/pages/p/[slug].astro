@@ -7,6 +7,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import ArticleView from '../../components/ArticleView.astro';
 import { articles, getRelatedArticles, type Article } from '../../data/articles';
 import { siteConfig } from '../../data/siteConfig';
+import { articleStructuredData } from '../../lib/structuredData.js';
 
 export function getStaticPaths() {
   return articles.map(article => ({ params: { slug: article.slug }, props: { article } }));
@@ -21,7 +22,12 @@ const related = getRelatedArticles(article);
 const shareUrl = `${siteConfig.url}/p/${article.slug}.html`;
 ---
 
-<BaseLayout title={`${article.title} — ${siteConfig.name}`} description={article.excerpt} article={true}>
+<BaseLayout
+  title={`${article.title} — ${siteConfig.name}`}
+  description={article.excerpt}
+  article={true}
+  jsonLd={articleStructuredData(siteConfig, article)}
+>
   <ArticleView
     title={article.title}
     excerpt={article.excerpt}
