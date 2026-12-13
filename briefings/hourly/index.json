@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe slides, US steadies, India eyes open",
+    "date": "2026-12-13",
+    "timestamp": 1797179595059,
+    "excerpt": "European markets closed lower while US indices posted modest gains, setting a mixed tone for Asian trading. Indian equities ended the day higher on broad sector participation, buoyed by net foreign inflows and a firming rupee.",
+    "fileName": "swarm-hourly-1797179594279.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "constructive"
+  },
+  {
     "title": "Nifty climbs, Bank Nifty leads; rupee steadies as US yields slip",
     "date": "2026-12-13",
     "timestamp": 1797158015395,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "cautious"
-  },
-  {
-    "title": "India opens higher on IT surge, mixed global cues",
-    "date": "2026-11-27",
-    "timestamp": 1795746742629,
-    "excerpt": "Indian equities rallied on Thursday, led by a strong IT bounce and broad sector gains, while volatility eased. Global markets offered a mixed backdrop with US indices split, Europe firm, and Asian futures higher, setting a cautiously optimistic tone for the Indian open.",
-    "fileName": "swarm-hourly-1795746741938.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "neutral"
   }
 ]
