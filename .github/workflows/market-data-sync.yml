@@ -26,7 +26,7 @@ jobs:
         run: npm ci
         
       - name: Run Market Data Sync Script
-        run: node scripts/sync-market-data.js
+        run: node scripts/sync-market-data.cjs
         env:
           YAHOO_FINANCE_API_KEY: ${{ secrets.YAHOO_FINANCE_API_KEY }}
           # Add any other required environment variables here
