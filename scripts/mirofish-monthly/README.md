@@ -16,7 +16,10 @@ Runs the Mirofish swarm on a GitHub Actions runner once a month, using a free Op
 ## Secrets
 
 - `ZEP_API_KEY`: Zep Cloud, for Mirofish's memory graph (required).
-- One provider key: `CEREBRAS_API_KEY` (default), `GROQ_API_KEY`, `GEMINI_API_KEY` or `OPENROUTER_API_KEY`.
+- `GEMINI_API_KEY`: Google AI Studio free tier (the default provider). The default model is `gemini-flash-latest`, Google's alias for the current Flash model, so a deprecated model name never breaks the run. For more headroom on the free tier's request limits, run it by hand with the model `gemini-flash-lite-latest`.
+- Other providers, if you pick them when running by hand: `CEREBRAS_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY`.
+
+Add each one under the repository's Settings > Secrets and variables > Actions > New repository secret.
 
 The run stops early with a clear error if a needed secret is missing.
 

@@ -14,8 +14,8 @@ on:
       provider:
         description: 'Free OpenAI-compatible provider'
         type: choice
-        options: [cerebras, groq, gemini, openrouter]
-        default: cerebras
+        options: [gemini, cerebras, groq, openrouter]
+        default: gemini
       model:
         description: 'Model name (blank = the provider default)'
         required: false
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
-      PROVIDER: ${{ inputs.provider || 'cerebras' }}
+      PROVIDER: ${{ inputs.provider || 'gemini' }}
       MODEL_INPUT: ${{ inputs.model }}
       MIROFISH_ROUNDS: ${{ inputs.rounds || '5' }}
       MONTH_INPUT: ${{ inputs.month }}
@@ -80,7 +80,7 @@ jobs:
           case "$PROVIDER" in
             cerebras)   base='https://api.cerebras.ai/v1';                                 model='gpt-oss-120b';              key="$CEREBRAS_API_KEY";   secret=CEREBRAS_API_KEY ;;
             groq)       base='https://api.groq.com/openai/v1';                             model='llama-3.3-70b-versatile';   key="$GROQ_API_KEY";       secret=GROQ_API_KEY ;;
-            gemini)     base='https://generativelanguage.googleapis.com/v1beta/openai/';   model='gemini-2.5-flash';          key="$GEMINI_API_KEY";     secret=GEMINI_API_KEY ;;
+            gemini)     base='https://generativelanguage.googleapis.com/v1beta/openai/';   model='gemini-flash-latest';       key="$GEMINI_API_KEY";     secret=GEMINI_API_KEY ;;
             openrouter) base='https://openrouter.ai/api/v1';                               model='meta-llama/llama-3.3-70b-instruct:free'; key="$OPENROUTER_API_KEY"; secret=OPENROUTER_API_KEY ;;
             *) echo "::error::Unknown provider $PROVIDER"; exit 1 ;;
           esac
@@ -111,7 +111,7 @@ jobs:
 
       - name: Start Mirofish backend
         env:
-          LLM_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || inputs.provider == 'gemini' && secrets.GEMINI_API_KEY || inputs.provider == 'openrouter' && secrets.OPENROUTER_API_KEY || secrets.CEREBRAS_API_KEY }}
+          LLM_API_KEY: ${{ inputs.provider == 'cerebras' && secrets.CEREBRAS_API_KEY || inputs.provider == 'groq' && secrets.GROQ_API_KEY || inputs.provider == 'openrouter' && secrets.OPENROUTER_API_KEY || secrets.GEMINI_API_KEY }}
           ZEP_API_KEY: ${{ secrets.ZEP_API_KEY }}
           FLASK_DEBUG: 'False'
           FLASK_HOST: 127.0.0.1
