@@ -2,6 +2,37 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- Old article addresses (post.html?id=<slug>) now live at /p/<slug>.html. Send readers and crawlers
+       there before anything else loads; the slug list mirrors frontend/src/data/articles.ts
+       (tests/seo.test.mjs keeps the two in step). Unknown ids fall through to the page below. -->
+  <script id="article-redirect">
+    (function () {
+      var moved = [
+        'upi-vs-cards-which-wins-in-india-s-fintech-race',
+        'upi-vs-pix-battle-for-global-south-payments',
+        'tokenised-card-flow-clearing-to-settlement',
+        'iso-20022-the-fintech-payment-revolution-explained',
+        'iso-8583-technical-guide-for-fintech-pros',
+        'iso-8583-explained-payments-security-compliance',
+        'rtgs-explained',
+        'india-credit-bureaus-rules-compliance-guide',
+        'business-credit-cards-in-india-untapped-4t-opportunity',
+        'rbl-bank-fintech-deep-dive-cards-credit-growth-plan',
+        'global-commercial-cards-market-winning-strategies-2025',
+        'ai-in-banking-2024-roi-trends-use-cases',
+        'gift-city-boom',
+        'fintech-landscape-in-india',
+        'can-euro-fintech-really-change-the-game-for-investors',
+        'african-fintech-growth',
+        'china-fintech-boom',
+        'russia-fintech-growth',
+        'south-america-fintech-2030',
+        'peru-banking-fintech'
+      ];
+      var id = new URLSearchParams(location.search).get('id');
+      if (id && moved.indexOf(id) !== -1) location.replace('/p/' + id + '.html');
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title id="pageTitle">Loading… — BlogsPro</title>
   <meta name="description"        id="metaDesc"  content="" />

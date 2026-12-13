@@ -18,9 +18,11 @@ import MacroCharts from '../components/MacroCharts.astro';
 import YieldCurve from '../components/YieldCurve.astro';
 import AboutSection from '../components/AboutSection.astro';
 import Newsletter from '../components/Newsletter.astro';
+import { siteConfig } from '../data/siteConfig';
+import { siteStructuredData } from '../lib/structuredData.js';
 ---
 
-<BaseLayout>
+<BaseLayout jsonLd={siteStructuredData(siteConfig)}>
   <MarketStrip />
   <LeadStory />
   <BriefingFeed id="briefings" heading="Latest briefings" limit={6} showAllLink />
