@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty climbs, Bank Nifty leads; rupee steadies as US yields slip",
+    "date": "2026-12-13",
+    "timestamp": 1797158015395,
+    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while the IT index lagged. A modest rise in India VIX signalled higher volatility, and a weaker dollar helped the rupee close at its strongest level in weeks. Global cues were mixed, with US equities up, Europe down and Asian markets slipping, setting a cautious tone for the next session.",
+    "fileName": "swarm-hourly-1797158014584.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "US gains, Europe slips, Asia drags; Indian markets set for cautious open",
     "date": "2026-12-13",
     "timestamp": 1797129210201,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "neutral"
-  },
-  {
-    "title": "Nifty 50 rallies 2.11% as IT sector surges; Europe trades higher",
-    "date": "2026-11-26",
-    "timestamp": 1795710681865,
-    "excerpt": "Indian equities closed sharply higher on Thursday, led by a 4.82% surge in the Nifty IT index, while European markets traded in positive territory. The rupee weakened slightly against the dollar, and global oil prices remained elevated, posing a headwind for India's trade deficit.",
-    "fileName": "swarm-hourly-1795710681163.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "constructive"
   }
 ]
