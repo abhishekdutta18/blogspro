@@ -1,0 +1,146 @@
+name: Mirofish Monthly Report
+
+# Runs the Mirofish swarm on a GitHub runner once a month with a free AI provider.
+# Input: one month of data from every source the site's pipeline calls (scripts/mirofish-monthly/collect-seed.js).
+# Output: a workflow artifact with report.md (swarm report + chart-engine blocks), charts.json, seed.md, sources.json.
+# No human-in-the-loop step and no publishing: the artifact is for review and for the future report page.
+
+on:
+  schedule:
+    # 03:30 UTC on the 1st (09:00 IST): reports on the month that just ended.
+    - cron: '30 3 1 * *'
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: 'Free OpenAI-compatible provider'
+        type: choice
+        options: [cerebras, groq, gemini, openrouter]
+        default: cerebras
+      model:
+        description: 'Model name (blank = the provider default)'
+        required: false
+        default: ''
+      rounds:
+        description: 'Simulation rounds (1-40; more rounds use more free-tier tokens)'
+        required: false
+        default: '5'
+      month:
+        description: 'Report label as YYYY-MM (blank = current month)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirofish-monthly
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      PROVIDER: ${{ inputs.provider || 'cerebras' }}
+      MODEL_INPUT: ${{ inputs.model }}
+      MIROFISH_ROUNDS: ${{ inputs.rounds || '5' }}
+      MONTH_INPUT: ${{ inputs.month }}
+      MIROFISH_OUT_DIR: mirofish-out
+      MIROFISH_URL: http://127.0.0.1:5001
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          python -m pip install --upgrade uv
+          cd mirofish/backend && uv sync --frozen
+
+      - name: Choose provider and report month
+        env:
+          CEREBRAS_API_KEY: ${{ secrets.CEREBRAS_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZEP_API_KEY: ${{ secrets.ZEP_API_KEY }}
+        run: |
+          set -euo pipefail
+          case "$PROVIDER" in
+            cerebras)   base='https://api.cerebras.ai/v1';                                 model='gpt-oss-120b';              key="$CEREBRAS_API_KEY";   secret=CEREBRAS_API_KEY ;;
+            groq)       base='https://api.groq.com/openai/v1';                             model='llama-3.3-70b-versatile';   key="$GROQ_API_KEY";       secret=GROQ_API_KEY ;;
+            gemini)     base='https://generativelanguage.googleapis.com/v1beta/openai/';   model='gemini-2.5-flash';          key="$GEMINI_API_KEY";     secret=GEMINI_API_KEY ;;
+            openrouter) base='https://openrouter.ai/api/v1';                               model='meta-llama/llama-3.3-70b-instruct:free'; key="$OPENROUTER_API_KEY"; secret=OPENROUTER_API_KEY ;;
+            *) echo "::error::Unknown provider $PROVIDER"; exit 1 ;;
+          esac
+          missing=()
+          [ -n "$key" ] || missing+=("$secret")
+          [ -n "$ZEP_API_KEY" ] || missing+=("ZEP_API_KEY")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Add these repository secrets first: ${missing[*]}"
+            exit 1
+          fi
+          if [ -n "$MONTH_INPUT" ]; then
+            [[ "$MONTH_INPUT" =~ ^[0-9]{4}-(0[1-9]|1[0-2])$ ]] || { echo "::error::month must be YYYY-MM"; exit 1; }
+            month="$MONTH_INPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            month="$(date -u -d "$(date -u +%Y-%m-01) -1 day" +%Y-%m)"
+          else
+            month="$(date -u +%Y-%m)"
+          fi
+          {
+            echo "LLM_BASE_URL=$base"
+            echo "LLM_MODEL_NAME=${MODEL_INPUT:-$model}"
+            echo "REPORT_MONTH=$month"
+          } >> "$GITHUB_ENV"
+          echo "Provider: $PROVIDER · model: ${MODEL_INPUT:-$model} · month: $month · rounds: $MIROFISH_ROUNDS"
+
+      - name: Collect one month of input data
+        run: node scripts/mirofish-monthly/collect-seed.js
+
+      - name: Start Mirofish backend
+        env:
+          LLM_API_KEY: ${{ inputs.provider == 'groq' && secrets.GROQ_API_KEY || inputs.provider == 'gemini' && secrets.GEMINI_API_KEY || inputs.provider == 'openrouter' && secrets.OPENROUTER_API_KEY || secrets.CEREBRAS_API_KEY }}
+          ZEP_API_KEY: ${{ secrets.ZEP_API_KEY }}
+          FLASK_DEBUG: 'False'
+          FLASK_HOST: 127.0.0.1
+          PORT: '5001'
+          OASIS_DEFAULT_MAX_ROUNDS: ${{ env.MIROFISH_ROUNDS }}
+        run: |
+          cd mirofish/backend
+          nohup uv run python run.py > "$GITHUB_WORKSPACE/mirofish-backend.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS "$MIROFISH_URL/health" > /dev/null; then echo "Mirofish is up"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::Mirofish did not start within 5 minutes"
+          tail -n 80 "$GITHUB_WORKSPACE/mirofish-backend.log"
+          exit 1
+
+      - name: Run the swarm and build the report
+        run: node scripts/mirofish-monthly/run-swarm.js
+
+      - name: Backend log on failure
+        if: failure()
+        run: tail -n 200 mirofish-backend.log || true
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mirofish-monthly-${{ env.REPORT_MONTH || 'run' }}
+          # The backend log stays out of the artifact: uploaded files are not secret-masked like console logs.
+          path: mirofish-out/
+          if-no-files-found: warn
+          retention-days: 90
