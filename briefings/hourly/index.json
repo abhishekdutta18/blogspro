@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US close higher, Indian markets poised for muted open",
+    "date": "2026-12-14",
+    "timestamp": 1797266015659,
+    "excerpt": "European equities edged up while US indices traded modestly higher, buoyed by tech earnings and a softer dollar. Indian markets ended flat with mixed sector performance, narrow breadth and a slight rise in volatility, setting the stage for a cautious start tomorrow.",
+    "fileName": "swarm-hourly-1797266014780.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty inches up, Bank Nifty slips as volatility spikes and FPI flows turn mixed",
     "date": "2026-12-14",
     "timestamp": 1797244396466,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "US rally, Euro gains and Asian upside set tone for Indian open",
-    "date": "2026-11-28",
-    "timestamp": 1795833136807,
-    "excerpt": "Global equities closed higher on Friday while US yields rose and the rupee weakened. Indian indices opened lower, with banks and auto lagging but IT and metals holding up. Today's focus is on earnings, RBI data and US inflation cues.",
-    "fileName": "swarm-hourly-1795833136118.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
