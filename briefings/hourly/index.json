@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty inches up, Bank Nifty slips as volatility spikes and FPI flows turn mixed",
+    "date": "2026-12-14",
+    "timestamp": 1797244396466,
+    "excerpt": "The Nifty 50 eked out a marginal gain while the Bank Nifty and IT indices fell, amid a rise in India VIX and a modest rupee strengthening. FPI equity inflows offset a small debt outflow, and futures positioning showed net short pressure from foreigners and net long from domestic investors.",
+    "fileName": "swarm-hourly-1797244395569.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US, Europe close mixed; Asian gains set tone for Indian open",
     "date": "2026-12-14",
     "timestamp": 1797215611133,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Evening Wrap: Profit Booking Ends Rally; Global Rebound Offers Cues",
-    "date": "2026-11-27",
-    "timestamp": 1795797242391,
-    "excerpt": "Indian equities closed lower on Friday after a 13% November rally, with the Nifty 50 falling 0.82% to 25607.20 points and the Sensex dropping 0.71% to 83339.26 points. Breadth was mixed as Nifty IT rose 1.71% to 32758.10 points while Nifty Bank fell 1.04% to 63040.90 points. The India VIX closed at 16.55 points, down 6.37%. Sectors saw Metal lead with a 2.59% gain to 11878.00 points and Energy adding 0.72% to 36935.00 points, whereas Auto dropped 2.16% to 28199.90 points and FMCG fell 1.86% to 49212.45 points.",
-    "fileName": "swarm-hourly-1795797241658.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
