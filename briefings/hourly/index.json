@@ -1,5 +1,17 @@
 [
   {
+    "title": "US, Europe close mixed; Asian gains set tone for Indian open",
+    "date": "2026-12-14",
+    "timestamp": 1797215611133,
+    "excerpt": "Global equity markets ended Friday mixed, with US tech rallying while Europe slipped. Asian indices are up, and the rupee is flat at ₹92.32 per dollar. Indian investors should watch strong FPI inflows, a modestly bullish Nifty, and upcoming macro data for cues on the opening.",
+    "fileName": "swarm-hourly-1797215610353.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
     "title": "Europe slides, US steadies, India eyes open",
     "date": "2026-12-13",
     "timestamp": 1797179595059,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides as banks tumble, IT rallies; volatility eases",
-    "date": "2026-11-27",
-    "timestamp": 1795775499597,
-    "excerpt": "The Nifty 50 slipped 0.82% to 25,607.20 points while the IT index surged 1.71%. Broad weakness in financials and autos was offset by metal, energy and IT, and the India VIX fell 6.37% to 16.55, signalling reduced market jitter. Global cues from mixed US closes and stronger Asian equities set the tone for tomorrow.",
-    "fileName": "swarm-hourly-1795775498899.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
