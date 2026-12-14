@@ -50,6 +50,39 @@ function parseMarkets(raw) {
   return gsecs.length || tbills.length ? { gsecs, tbills, asOn: time(raw.asOn) } : null;
 }
 
+const FX_PER = Object.freeze([1, 100, 10000]);
+const MAX_FX = 1000;
+
+function toFx(raw) {
+  const label = text(raw?.label, 40);
+  const value = Number(raw?.value);
+  if (!/^[A-Z]{3}$/.test(String(raw?.currency)) || !label || !FX_PER.includes(raw?.per) || !(value > 0 && value < MAX_FX)) return null;
+  return { currency: raw.currency, label, per: raw.per, value };
+}
+
+/** { low, high } when both are plausible rates and in order, else null. */
+function toRange(raw) {
+  const low = Number(raw?.low);
+  const high = Number(raw?.high);
+  return low > 0 && high <= MAX_RATE && low <= high ? { low, high } : null;
+}
+
+function toLending(raw) {
+  const label = text(raw?.label, 60);
+  const range = toRange(raw);
+  return label && typeof raw?.key === 'string' && range ? { key: raw.key, label, ...range } : null;
+}
+
+/** FBIL reference rates, lending and deposit ranges and the call money range; null when none is usable. */
+function parseReference(raw) {
+  const fxRates = list(raw?.fx?.rates, toFx);
+  const fx = fxRates.length ? { rates: fxRates, asOn: time(raw.fx.asOn) } : null;
+  const lending = list(raw?.lending, toLending);
+  const callRange = toRange(raw?.callMoney);
+  const callMoney = callRange ? { ...callRange, asOn: time(raw.callMoney.asOn) } : null;
+  return fx || lending.length || callMoney ? { fx, lending, callMoney } : null;
+}
+
 function parseRbi(raw) {
   const rates = list(raw?.rates, toRate);
   if (rates.length === 0 || !time(raw.fetchedAt)) return null;
@@ -59,12 +92,34 @@ function parseRbi(raw) {
     rates,
     usdInr: usdInr > 0 ? usdInr : null,
     markets: parseMarkets(raw.markets),
+    reference: parseReference(raw.reference),
     releases: list(raw.releases, toRelease),
   };
 }
 
-// Display order of the MoSPI indicators; unknown keys are ignored.
-const MACRO_ORDER = Object.freeze(['cpi', 'cpiFood', 'wpi', 'iip', 'gdp', 'unemployment']);
+// The headline MoSPI indicators, shown as tiles, then the detail groups below them. Unknown keys are ignored.
+const HEADLINE = Object.freeze(['cpi', 'cpiFood', 'wpi', 'iip', 'gdp', 'unemployment']);
+const MACRO_GROUPS = Object.freeze([
+  { title: 'Inflation detail', keys: ['cpiRural', 'cpiUrban', 'wpiFood', 'wpiPrimary', 'wpiFuel', 'wpiManufactured'] },
+  { title: 'Output', keys: ['iipManufacturing', 'iipMining', 'iipElectricity', 'gdpNominal', 'gva'] },
+  { title: 'Jobs', keys: ['lfpr', 'wpr'] },
+]);
+const MACRO_ORDER = Object.freeze([...HEADLINE, ...MACRO_GROUPS.flatMap((g) => g.keys)]);
+// Shares of the population, shown without a sign; everything else is a growth or inflation rate.
+const LEVELS = Object.freeze(['unemployment', 'lfpr', 'wpr']);
+
+/** True for indicators that are levels (shown unsigned) rather than changes. */
+export const isLevel = (key) => LEVELS.includes(key);
+
+/** { headline: [indicators for tiles], groups: [{ title, items }] } from parsed indicators, empty groups left out. */
+export function macroSections(indicators) {
+  const byKey = new Map(indicators.map((i) => [i.key, i]));
+  const pick = (keys) => keys.map((k) => byKey.get(k)).filter(Boolean);
+  return {
+    headline: pick(HEADLINE),
+    groups: MACRO_GROUPS.map((g) => ({ title: g.title, items: pick(g.keys) })).filter((g) => g.items.length),
+  };
+}
 
 function toIndicator(raw) {
   const label = text(raw?.label, 60);
@@ -135,6 +190,12 @@ export function formatIst(ms) {
 
 /** "5.50%" for a policy rate. */
 export const formatRate = (value) => `${value.toFixed(2)}%`;
+
+/** "2.50%" for a single rate, "8.40–10.00%" for a range. */
+export const formatRange = ({ low, high }) => (low === high ? formatRate(low) : `${low.toFixed(2)}–${formatRate(high)}`);
+
+/** "57.8600": rupees per quoted unit, to FBIL's four decimals. */
+export const formatFx = ({ value }) => value.toFixed(4);
 
 let pending = null;
 

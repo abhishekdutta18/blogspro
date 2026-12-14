@@ -1,0 +1,108 @@
+---
+/**
+ * SectorHeatmap — NSE stocks grouped by sector: a strip where each sector's width is its share of market
+ * cap, then one tile per sector (largest first) coloured by its cap-weighted change today, with its largest
+ * stocks inside. Loaded in the browser from
+ * /data/wickline.json (lib/wickline.js), which the server builds from Wickline every 15 minutes.
+ * Colour is never the only cue: every change is also printed with its sign.
+ */
+---
+
+<section id="sectors" class="pt-16 scroll-mt-6" aria-labelledby="sectors-heading">
+  <div class="section-head">
+    <h2 id="sectors-heading" class="section-title">Sectors today</h2>
+    <span class="text-sm text-ink-3" data-sectors-label>Loading…</span>
+  </div>
+
+  <p class="mb-3 text-xs text-ink-3" data-sectors-breadth></p>
+  <div class="mb-3 flex h-3 w-full gap-px overflow-hidden rounded-sm" aria-hidden="true" data-sectors-strip></div>
+  <ul class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-1.5" role="list" data-sectors-tiles>
+    <li class="text-sm text-ink-3">Loading sector data…</li>
+  </ul>
+
+  <p class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3" aria-hidden="true">
+    <span>Strip: each sector's share of market cap · colour: today's cap-weighted change</span>
+    <span class="heat-legend">
+      <span class="heat-swatch" data-tone="down-3"></span><span class="heat-swatch" data-tone="down-2"></span><span class="heat-swatch" data-tone="down-1"></span><span class="heat-swatch" data-tone="flat"></span><span class="heat-swatch" data-tone="up-1"></span><span class="heat-swatch" data-tone="up-2"></span><span class="heat-swatch" data-tone="up-3"></span>
+    </span>
+    <span>−2% … +2%</span>
+  </p>
+  <p class="mt-2 text-xs text-ink-3">
+    Source: <a class="underline" href="https://wickline.blogspro.in/" rel="noopener">Wickline</a> (Yahoo Finance prices), about 500 of the largest NSE stocks.
+  </p>
+  <noscript><p class="mt-4 text-sm text-ink-2">Turn on JavaScript to see the sector map.</p></noscript>
+</section>
+
+<style is:global>
+  /* Tones mix the up/down colours into the page so they follow light and dark mode. */
+  .heat-tile, .heat-swatch, .heat-segment, .heat-stock { background: var(--sunk); }
+  [data-tone='up-1'] { background: color-mix(in srgb, var(--up) 22%, var(--paper)); }
+  [data-tone='up-2'] { background: color-mix(in srgb, var(--up) 45%, var(--paper)); }
+  [data-tone='up-3'] { background: color-mix(in srgb, var(--up) 70%, var(--paper)); }
+  [data-tone='down-1'] { background: color-mix(in srgb, var(--down) 22%, var(--paper)); }
+  [data-tone='down-2'] { background: color-mix(in srgb, var(--down) 45%, var(--paper)); }
+  [data-tone='down-3'] { background: color-mix(in srgb, var(--down) 70%, var(--paper)); }
+  .heat-stock[data-tone='flat'] { background: transparent; }
+  .heat-legend { display: inline-flex; }
+  .heat-swatch { display: inline-block; width: 1rem; height: 0.6rem; }
+</style>
+
+<script>
+  import { loadWickline, toneOf } from '../lib/wickline.js';
+  import { formatChange, moversLabel } from '../lib/movers.js';
+
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  function stockChip(stock) {
+    const chip = el('li', 'heat-stock flex items-baseline justify-between gap-2 rounded-sm px-1.5 py-0.5');
+    chip.dataset.tone = toneOf(stock.change);
+    chip.title = stock.name;
+    chip.append(el('span', 'truncate font-mono', stock.symbol), el('span', 'shrink-0 font-mono num', formatChange(stock.change)));
+    return chip;
+  }
+
+  function sectorTile(sector, totalCap) {
+    const tile = el('li', 'heat-tile flex flex-col gap-2 rounded-sm p-2.5 text-xs');
+    tile.dataset.tone = toneOf(sector.change);
+    const head = el('div', 'flex items-baseline justify-between gap-2');
+    head.append(el('span', 'font-medium text-sm text-ink', sector.name), el('span', 'shrink-0 font-mono num font-medium', formatChange(sector.change)));
+    const share = `${Math.round((sector.cap / totalCap) * 100)}% of cap${sector.count ? ` · ${sector.count} stocks` : ''}`;
+    const stocks = el('ul', 'grid gap-0.5');
+    stocks.append(...sector.stocks.map(stockChip));
+    tile.append(head, el('span', 'text-ink-2', share), stocks);
+    return tile;
+  }
+
+  function stripSegment(sector, totalCap) {
+    const segment = el('span', 'heat-segment block h-full');
+    segment.dataset.tone = toneOf(sector.change);
+    segment.style.width = `${(sector.cap / totalCap) * 100}%`;
+    segment.title = `${sector.name} ${formatChange(sector.change)}`;
+    return segment;
+  }
+
+  function render(root, heatmap) {
+    const totalCap = heatmap.sectors.reduce((sum, s) => sum + s.cap, 0);
+    root.querySelector('[data-sectors-strip]').replaceChildren(...heatmap.sectors.map((s) => stripSegment(s, totalCap)));
+    root.querySelector('[data-sectors-tiles]').replaceChildren(...heatmap.sectors.map((s) => sectorTile(s, totalCap)));
+    root.querySelector('[data-sectors-label]').textContent = moversLabel(heatmap.updated ?? heatmap.fetchedAt);
+    const b = heatmap.breadth;
+    root.querySelector('[data-sectors-breadth]').textContent = b
+      ? `${b.advancers} rose, ${b.decliners} fell, ${b.unchanged} unchanged · ${heatmap.name}`
+      : heatmap.name;
+  }
+
+  const root = document.getElementById('sectors');
+  if (root) {
+    loadWickline().then((data) => {
+      if (data?.heatmap) return render(root, data.heatmap);
+      root.querySelector('[data-sectors-label]').textContent = 'Sector data is unavailable right now.';
+      root.querySelector('[data-sectors-tiles]').replaceChildren(el('li', 'text-sm text-ink-3', 'Sector data is unavailable right now.'));
+    });
+  }
+</script>

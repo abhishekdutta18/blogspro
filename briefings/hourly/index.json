@@ -1,5 +1,305 @@
 [
   {
+    "title": "Europe and US close higher, Indian markets poised for muted open",
+    "date": "2026-12-14",
+    "timestamp": 1797266015659,
+    "excerpt": "European equities edged up while US indices traded modestly higher, buoyed by tech earnings and a softer dollar. Indian markets ended flat with mixed sector performance, narrow breadth and a slight rise in volatility, setting the stage for a cautious start tomorrow.",
+    "fileName": "swarm-hourly-1797266014780.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty inches up, Bank Nifty slips as volatility spikes and FPI flows turn mixed",
+    "date": "2026-12-14",
+    "timestamp": 1797244396466,
+    "excerpt": "The Nifty 50 eked out a marginal gain while the Bank Nifty and IT indices fell, amid a rise in India VIX and a modest rupee strengthening. FPI equity inflows offset a small debt outflow, and futures positioning showed net short pressure from foreigners and net long from domestic investors.",
+    "fileName": "swarm-hourly-1797244395569.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
+    "title": "US, Europe close mixed; Asian gains set tone for Indian open",
+    "date": "2026-12-14",
+    "timestamp": 1797215611133,
+    "excerpt": "Global equity markets ended Friday mixed, with US tech rallying while Europe slipped. Asian indices are up, and the rupee is flat at ₹92.32 per dollar. Indian investors should watch strong FPI inflows, a modestly bullish Nifty, and upcoming macro data for cues on the opening.",
+    "fileName": "swarm-hourly-1797215610353.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Europe slides, US steadies, India eyes open",
+    "date": "2026-12-13",
+    "timestamp": 1797179595059,
+    "excerpt": "European markets closed lower while US indices posted modest gains, setting a mixed tone for Asian trading. Indian equities ended the day higher on broad sector participation, buoyed by net foreign inflows and a firming rupee.",
+    "fileName": "swarm-hourly-1797179594279.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "constructive"
+  },
+  {
+    "title": "Nifty climbs, Bank Nifty leads; rupee steadies as US yields slip",
+    "date": "2026-12-13",
+    "timestamp": 1797158015395,
+    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while the IT index lagged. A modest rise in India VIX signalled higher volatility, and a weaker dollar helped the rupee close at its strongest level in weeks. Global cues were mixed, with US equities up, Europe down and Asian markets slipping, setting a cautious tone for the next session.",
+    "fileName": "swarm-hourly-1797158014584.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "US gains, Europe slips, Asia drags; Indian markets set for cautious open",
+    "date": "2026-12-13",
+    "timestamp": 1797129210201,
+    "excerpt": "Global equities closed mixed on Friday, with US indices up and European gauges down, while Asian markets fell sharply. The data points to a tentative start for Indian equities, with modest breadth, elevated volatility and a modest rupee strengthening.",
+    "fileName": "swarm-hourly-1797129209448.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Europe slides, US steadies, rupee firm as markets close",
+    "date": "2026-12-12",
+    "timestamp": 1797093214456,
+    "excerpt": "European equities fell while US indices posted modest gains, and the rupee strengthened to ₹92.42 per dollar. Indian markets closed higher on strong financials and autos, setting the stage for a bullish open tomorrow.",
+    "fileName": "swarm-hourly-1797093213701.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
+    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility spikes",
+    "date": "2026-12-12",
+    "timestamp": 1797071606002,
+    "excerpt": "The Nifty 50 closed up 0.79% while the Nifty IT slipped 0.88%, reflecting sectoral divergence. Strong buying in banks and autos lifted the broader market, but a higher India VIX signalled rising nervousness ahead of global cues.",
+    "fileName": "swarm-hourly-1797071605246.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "US, Europe close higher, Asia slips; Indian markets set for cautious open",
+    "date": "2026-12-12",
+    "timestamp": 1797042807718,
+    "excerpt": "Global equities ended mixed on Friday with US indices up and European markets down, while Asian benchmarks fell sharply. Indian indices closed modestly higher on Friday, but breadth was thin and volatility rose, setting the tone for a tentative start to the Indian trading day.",
+    "fileName": "swarm-hourly-1797042805039.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Europe slides, US rallies as Indian markets set for cautious open",
+    "date": "2026-12-11",
+    "timestamp": 1797006815249,
+    "excerpt": "European equities fell while US indices rose on the back of a sharp oil drop and softer US yields. Indian markets closed higher on broad sector gains and strong foreign inflows, pointing to a tentative start for tomorrow’s session.",
+    "fileName": "swarm-hourly-1797006814147.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
+    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility ticks up",
+    "date": "2026-12-11",
+    "timestamp": 1796985197142,
+    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while IT lagged. Higher India VIX and mixed global cues set a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796985194741.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "Global sell‑off drags Indian markets lower ahead of volatile open",
+    "date": "2026-12-11",
+    "timestamp": 1796956342721,
+    "excerpt": "US equity indices slumped nearly 3% on Thursday, pulling European markets down and leaving Asian futures in the red. Indian indices closed lower on the back of weak breadth, a modest rise in VIX and bearish FII positioning, setting the stage for a subdued open on Friday.",
+    "fileName": "swarm-hourly-1796956339026.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Global equities tumble, rupee steadies as Indian markets brace for volatile open",
+    "date": "2026-12-10",
+    "timestamp": 1796920416850,
+    "excerpt": "US indices slipped sharply while Europe closed lower, and the dollar rose modestly against the rupee. Fresh FPI inflows and a thin market breadth kept Indian indices in the red, setting the stage for a cautious start tomorrow.",
+    "fileName": "swarm-hourly-1796920412697.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
+    "title": "Nifty slides under 1% as IT sell‑off deepens, FII outflows linger",
+    "date": "2026-12-10",
+    "timestamp": 1796898799020,
+    "excerpt": "The Nifty 50 closed at 25,719.45, down 0.94%, while the Sensex fell 0.80%. Weakness in IT stocks and a broader market sell‑off were amplified by a higher India VIX and continued foreign outflows, setting a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796898797874.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
+    "title": "Fed hike, Asian rally set tone for Indian markets on Dec 10",
+    "date": "2026-12-10",
+    "timestamp": 1796870007481,
+    "excerpt": "US rates rose, Asian equities climbed and the rupee steadied, leaving Indian indices poised for a modest opening. FPI outflows and mixed sector breadth suggest caution ahead.",
+    "fileName": "swarm-hourly-1796870002867.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
+    "title": "Global cues tighten Indian markets as US yields dip and rupee steadies",
+    "date": "2026-12-09",
+    "timestamp": 1796833997341,
+    "excerpt": "European equities closed higher while US indices traded mixed, nudging the Nifty up modestly. A net outflow of foreign equity funds and a slight dip in US 10‑year yields set the tone for a cautious opening tomorrow.",
+    "fileName": "swarm-hourly-1796833996546.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
+    "title": "Nifty nudges up, IT leads; banks and PSU banks rally as volatility steadies",
+    "date": "2026-12-09",
+    "timestamp": 1796812405577,
+    "excerpt": "The Nifty 50 edged higher to 25,963.35 points, driven by strong gains in IT and banking stocks. Broad market breadth, modest FII inflows and a stable rupee set a cautiously optimistic tone for tomorrow.",
+    "fileName": "swarm-hourly-1796812404781.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "constructive"
+  },
+  {
+    "title": "US gains, Europe slips, Asia teeters – Indian markets brace for Fed decision",
+    "date": "2026-12-09",
+    "timestamp": 1796783606149,
+    "excerpt": "US equity indices closed higher while Europe fell, and Asian markets are mixed as the Fed decision looms. Indian indices opened flat, with modest breadth and a slight tilt toward defensive sectors, while FPI flows remain net positive in equities but negative in debt.",
+    "fileName": "swarm-hourly-1796783602478.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Evening Wrap 8 Dec 2026 Global Cues and India Open Outlook",
+    "date": "2026-12-08",
+    "timestamp": 1796747691813,
+    "excerpt": "European benchmarks closed lower while US equity futures remain slightly negative, with yields and crude drifting down as gold and the rupee hold firm. Indian markets closed mixed on Tuesday with narrow gains in the Nifty and Sensex but banking weakness, leaving the opening tone tomorrow dependent on FPI flows and global risk appetite.",
+    "fileName": "swarm-hourly-1796747688167.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "constructive"
+  },
+  {
+    "title": "Nifty steadies, IT leads; volatility eases as rupee strengthens",
+    "date": "2026-12-08",
+    "timestamp": 1796725952526,
+    "excerpt": "The Nifty 50 edged up 0.05% to 25,935.35 while the Sensex slipped 0.08% to 84,406.94. Bank Nifty fell 0.17% and IT rallied 0.62%, with the India VIX down 3.53%. A modest rise in the rupee and lower oil prices set a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1796725951627.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
+    "title": "Global cues set a cautious tone for India's open",
+    "date": "2026-12-08",
+    "timestamp": 1796697194257,
+    "excerpt": "US equity declines and a flat US 10‑year yield temper optimism, while Asian markets trade mixed. Indian indices closed higher on Monday, but breadth and futures positioning suggest investors will watch volatility ahead of the open.",
+    "fileName": "swarm-hourly-1796697193458.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Global equities slip, rupee steadies as Indian markets set for cautious open",
+    "date": "2026-12-07",
+    "timestamp": 1796661276773,
+    "excerpt": "US indices fell sharply on AI concerns while Europe edged higher; the rupee strengthened to 92.72 per dollar. Indian equities closed higher on sector breadth, but investors remain wary ahead of tomorrow's open.",
+    "fileName": "swarm-hourly-1796661275887.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
+    "title": "Nifty rallies on IT surge, rupee steadies as global risk wanes",
+    "date": "2026-12-07",
+    "timestamp": 1796639596111,
+    "excerpt": "The Nifty 50 jumped 0.87% to 25,921.20 points, led by a 4.62% surge in Nifty IT, while the rupee firmed to 92.72 per dollar. Broad market breadth and modest volatility set a cautiously optimistic tone for tomorrow.",
+    "fileName": "swarm-hourly-1796639595228.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "constructive"
+  },
+  {
+    "title": "Global cues set a cautious tone for Indian open on Dec 7",
+    "date": "2026-12-07",
+    "timestamp": 1796610792808,
+    "excerpt": "US equity sell‑offs and a flat USD/INR set a muted backdrop for India. Domestic breadth was mixed, with banks leading gains but overall market breadth weak. Investors will watch RBI policy, FII positioning and commodity trends for the opening.",
+    "fileName": "swarm-hourly-1796610792011.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
+    "title": "Global markets tumble, Indian indices inch higher on mixed cues",
+    "date": "2026-12-06",
+    "timestamp": 1796574796117,
+    "excerpt": "US equities closed sharply lower while Europe edged up, leaving Indian markets modestly higher. Investors will watch tomorrow's opening for clues on how the Fed outlook and commodity moves filter into domestic stocks.",
+    "fileName": "swarm-hourly-1796574795356.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty edges up, banks lead; volatility eases as Fed hints at tighter policy",
     "date": "2026-12-06",
     "timestamp": 1796553274898,
@@ -298,433 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "cautious"
-  },
-  {
-    "title": "US rally, Euro gains and Asian upside set tone for Indian open",
-    "date": "2026-11-28",
-    "timestamp": 1795833136807,
-    "excerpt": "Global equities closed higher on Friday while US yields rose and the rupee weakened. Indian indices opened lower, with banks and auto lagging but IT and metals holding up. Today's focus is on earnings, RBI data and US inflation cues.",
-    "fileName": "swarm-hourly-1795833136118.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Evening Wrap: Profit Booking Ends Rally; Global Rebound Offers Cues",
-    "date": "2026-11-27",
-    "timestamp": 1795797242391,
-    "excerpt": "Indian equities closed lower on Friday after a 13% November rally, with the Nifty 50 falling 0.82% to 25607.20 points and the Sensex dropping 0.71% to 83339.26 points. Breadth was mixed as Nifty IT rose 1.71% to 32758.10 points while Nifty Bank fell 1.04% to 63040.90 points. The India VIX closed at 16.55 points, down 6.37%. Sectors saw Metal lead with a 2.59% gain to 11878.00 points and Energy adding 0.72% to 36935.00 points, whereas Auto dropped 2.16% to 28199.90 points and FMCG fell 1.86% to 49212.45 points.",
-    "fileName": "swarm-hourly-1795797241658.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides as banks tumble, IT rallies; volatility eases",
-    "date": "2026-11-27",
-    "timestamp": 1795775499597,
-    "excerpt": "The Nifty 50 slipped 0.82% to 25,607.20 points while the IT index surged 1.71%. Broad weakness in financials and autos was offset by metal, energy and IT, and the India VIX fell 6.37% to 16.55, signalling reduced market jitter. Global cues from mixed US closes and stronger Asian equities set the tone for tomorrow.",
-    "fileName": "swarm-hourly-1795775498899.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "India opens higher on IT surge, mixed global cues",
-    "date": "2026-11-27",
-    "timestamp": 1795746742629,
-    "excerpt": "Indian equities rallied on Thursday, led by a strong IT bounce and broad sector gains, while volatility eased. Global markets offered a mixed backdrop with US indices split, Europe firm, and Asian futures higher, setting a cautiously optimistic tone for the Indian open.",
-    "fileName": "swarm-hourly-1795746741938.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty 50 rallies 2.11% as IT sector surges; Europe trades higher",
-    "date": "2026-11-26",
-    "timestamp": 1795710681865,
-    "excerpt": "Indian equities closed sharply higher on Thursday, led by a 4.82% surge in the Nifty IT index, while European markets traded in positive territory. The rupee weakened slightly against the dollar, and global oil prices remained elevated, posing a headwind for India's trade deficit.",
-    "fileName": "swarm-hourly-1795710681163.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "constructive"
-  },
-  {
-    "title": "Evening Wrap 26 Nov 2026: Global cues and Indian close",
-    "date": "2026-11-26",
-    "timestamp": 1795709241528,
-    "excerpt": "Indian equities closed sharply higher on Thursday as the Nifty 50 surged 2.11% to 25884.50 points and the Sensex advanced 2.30% to 84328.59 points, while the rupee weakened slightly against the dollar as global yields and crude remained volatile.",
-    "fileName": "swarm-hourly-1795709240868.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty 50 Reclaims 25,884 as IT Stocks Lead Broad-Based Rally",
-    "date": "2026-11-26",
-    "timestamp": 1795689083740,
-    "excerpt": "Indian equities staged a sharp recovery, with the Nifty 50 up 2.11% and Nifty IT surging 4.82% on easing global tariff fears. The rally was supported by a 4.89% drop in India VIX and a modest rupee weakness, while global cues remained mixed with US markets closed for the holiday.",
-    "fileName": "swarm-hourly-1795689083025.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
-  },
-  {
-    "title": "Nifty eyes 26,000 as Asian strength offsets US tariff noise",
-    "date": "2026-11-26",
-    "timestamp": 1795660344033,
-    "excerpt": "Indian markets are poised for a positive open, supported by a strong Asian session and a stable rupee. The Nifty 50 closed near 25,819 on Wednesday, with key resistance now at 26,000. Investors should watch for US PCE inflation data and Q3 GDP figures due later today.",
-    "fileName": "swarm-hourly-1795660343307.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "constructive"
-  },
-  {
-    "title": "Nifty Hits Record High as Global AI Selloff Deepens",
-    "date": "2026-11-25",
-    "timestamp": 1795624280273,
-    "excerpt": "Indian equities closed at record highs on Wednesday, defying a sharp global sell-off driven by AI cost concerns and new US tariffs. The Nifty 50 gained 1.85% while the Nasdaq fell 3.89%, highlighting a significant divergence in risk appetite. Indian markets are likely to open with caution tomorrow as global headwinds intensify.",
-    "fileName": "swarm-hourly-1795624279623.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty surges 1.85% as financials lead; rupee hits 8‑month high",
-    "date": "2026-11-25",
-    "timestamp": 1795602773526,
-    "excerpt": "Indian equities rallied sharply on Thursday, with the Nifty 50 up 1.85% and the Sensex gaining 1.82% on strong financial and consumer‑goods buying. A firmer rupee and softer commodity prices helped underpin the move, while volatility held steady.",
-    "fileName": "swarm-hourly-1795602772754.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
-  },
-  {
-    "title": "Nifty 50 tests 25,000 support as US CPI looms and AI trade wobbles",
-    "date": "2026-11-25",
-    "timestamp": 1795573933407,
-    "excerpt": "Indian equities face a critical test at the 25,000 level after the Sensex and Nifty posted their steepest declines in months. The rupee holds steady at 92.90, but US inflation data due today could trigger further volatility in global risk assets.",
-    "fileName": "swarm-hourly-1795573932680.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "AI Valuation Reset: Nasdaq Slides, India Opens Under Pressure",
-    "date": "2026-11-24",
-    "timestamp": 1795537889669,
-    "excerpt": "Global tech stocks are correcting as Nvidia and Anthropic shares reverse their recent gains, triggering a broad risk-off sentiment. Indian markets are expected to open lower, with financials and metals facing continued selling pressure.",
-    "fileName": "swarm-hourly-1795537888957.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides as banks tumble, IT bucks the trend",
-    "date": "2026-11-24",
-    "timestamp": 1795516343590,
-    "excerpt": "The Nifty 50 and Sensex closed sharply lower on Monday, dragged by a 3.2% fall in Bank Nifty and a broad sell‑off in financials. IT stocks were the only bright spot, rising 1.7% amid defence‑sector optimism, while volatility spiked and the rupee held steady.",
-    "fileName": "swarm-hourly-1795516342824.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "US AI rally lifts Asian markets as Indian indices brace for holiday close",
-    "date": "2026-11-24",
-    "timestamp": 1795487534683,
-    "excerpt": "Wall Street surged on the Nvidia AI bounce, pulling the FTSE 100 higher and sparking a rally in Japan and Hong Kong. Indian markets opened lower on the back of a weaker risk tone, with the rupee flat at 92.90 and volatility edging up.",
-    "fileName": "swarm-hourly-1795487533992.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe rallies, US surges, Indian markets tumble ahead of AI hype",
-    "date": "2026-11-23",
-    "timestamp": 1795451476678,
-    "excerpt": "European equities closed higher while US indices surged live, driven by AI‑related optimism. Indian benchmarks slipped sharply on the back of a weaker rupee and rising volatility, setting the stage for a cautious open tomorrow.",
-    "fileName": "swarm-hourly-1795451475976.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides 1.8% as financials tumble, IT defies the sell‑off",
-    "date": "2026-11-23",
-    "timestamp": 1795429835953,
-    "excerpt": "The Nifty 50 and Sensex fell close to 1.8% on profit‑taking in financials and a cash‑deficit warning from banks, while the Nifty IT index rose 1.7%. Rising volatility and a weakening rupee set a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1795429835947.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "bearish"
-  },
-  {
-    "title": "Pre-market setup for India on 23 Nov 2026",
-    "date": "2026-11-23",
-    "timestamp": 1795409417353,
-    "excerpt": "Global risk assets sold off sharply on Friday as the S&P 500 fell 3.70% and the Nasdaq dropped 5.28% in the closed, Fri 20 Nov session, while the Dow Jones declined 1.93%, dragging sentiment into the Asian session where the Hang Seng is currently live. For India, the Nifty 50 is trading at 25634.90 INR, down 0.64% versus the previous close, and the Sensex stands at 83410.21 INR, down 0.61%, indicating a cautious open after the weekend gap.",
-    "fileName": "swarm-hourly-1795409417349.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-23",
-    "timestamp": 1795374142150,
-    "excerpt": "As of November 22, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global markets, with a pronounced emphasis on tail risks and liquidity friction. The current SOFR (Secured Overnight Financing Rate) stan...",
-    "fileName": "swarm-hourly-1795374142142.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Lenders aim to bar SpaceX from launching $40bn of chips into orbit - Financial Times | REUTERS | Correction or deeper reckoning? Investors seek signs US stock selling will abate - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | Top Wall Street analysts favor these 3 dividend stocks for strong returns - CNBC | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795370589502,
-    "excerpt": "As of November 22, 2026, our high-compute simulations indicate a heightened state of structural fragility in the global financial system, with a notable increase in volatility surfaces and gamma exposure (GEX) across major asset classes. The current ...",
-    "fileName": "swarm-hourly-1795370589495.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | Will Anthropic’s IPO buck the tech sell-off? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | REUTERS | Correction or deeper reckoning? Investors seek signs US stock selling will abate - Reuters | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795363430802,
-    "excerpt": "2026‑2027 Structural Fragility Assessment – Institutional Lens SOFR closed at 4.12% in Q4 2025, a 0.45 pp rise from 3.67% in Q4 2024. Repo spreads widened to 35 bps against the 2025 baseline of 22 bps, reflecting heightened collateral scarcity and a ...",
-    "fileName": "swarm-hourly-1795363430795.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Taiwan Mulls Lowering Margin Requirement to Support Stock Market - Bloomberg.com | BLOOMBERG | Snarled Climate Talks Seek Breakthrough on Fossil Fuels, Finance - Bloomberg.com | BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | FT | Did Anthropic and its bankers get a key call wrong after IPO? - Financial Times | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Lenders aim to bar SpaceX from launching $40bn of chips into orbit - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | As prediction markets grow, so do the number of short sellers counting on DraftKings to fall - CNBC | CNBC | The Nasdaq is in freefall. Here's one stock to look at - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | World Bank's India poverty estimates questioned over scale of gains - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795345417238,
-    "excerpt": "SOFR closed at 4.12% in 2025, accelerated to 4.30% by mid‑2026, and projected to reach 4.45% in 2027. Repo spreads widened from 0.45% in 2025 to 0.55% in 2026, with a 0.70% spread forecasted for 2027, reflecting a 55% increase in funding friction rel...",
-    "fileName": "swarm-hourly-1795345417230.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Daiwa to bolster China investment banking as it buys out local partners - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795341772610,
-    "excerpt": "Nov 22 2026 – Institutional Pulse: 2026‑27 Structural Fragility Assessment SOFR sits at 4.12 % today, a 0.8 pp rise from the 2025 baseline of 3.34 %. Repo spreads have widened to 45 bps versus 30 bps in 2025, reflecting a 50 % contraction in overnigh...",
-    "fileName": "swarm-hourly-1795341772602.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | Indian Billionaire Raises $720 Million Private Credit for Megha Buyout - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Daiwa to bolster China investment banking as it buys out local partners - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795338169968,
-    "excerpt": "2026‑2027 Liquidity & Risk Landscape – Institutional Assessment SOFR has climbed from 4.12 % in Q4 2025 to 4.30 % in Q4 2026, a 18 bps uptick that compresses repo spreads to 65 bps from 50 bps in 2025. The repo market now exhibits a 12 bps widening i...",
-    "fileName": "swarm-hourly-1795338169961.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | New Zealand Dollar Hits Lowest Since Global Financial Crisis - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EXCLUSIVE: Citi underestimated risky assets by $35 billion after incorrectly recording trades, sources say - Reuters | REUTERS | Anthropic's blockbuster debut tests Wall Street's faith in AI boom - Reuters | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795331134807,
-    "excerpt": "Liquidity Friction Index (LFI) 2026‑Q3:** 1.87 × 10⁹ bps‑adjusted, up 42 % YoY from 2025‑Q3 (1.31 × 10⁹). SOFR sits at 5.35 % (Fed target 5.25‑5.50 %). Overnight repo spreads widened to 28 bps versus 12 bps in 2025, reflecting a 133 % premium on coll...",
-    "fileName": "swarm-hourly-1795331134800.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | MAS Warns AI Agents Could Move Money Faster, Raise Finance Risks - Bloomberg | BLOOMBERG | Apollo’s Europe Head Sees Massive Finance Demand for AI, Defense - Bloomberg | BLOOMBERG | Saudi Public Investment Fund’s Riyadh Headquarters Damaged - Bloomberg.com | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | REUTERS | Pentagon fails ninth straight audit despite progress in organizing finances - Reuters | REUTERS | Indian finance hub eyes dual share model to kickstart public offers, sources say - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
-  },
-  {
-    "title": "HOURLY   Nexus Institutional Terminal",
-    "date": "2026-11-22",
-    "timestamp": 1795327403592,
-    "excerpt": "SOFR sits at 4.12% today, repo spread has widened to 120 bps from 95 bps in 2025, gamma exposure on the equity book has surged to 1.2 B versus 0.9 B last year, and VIX compression has eased to 12.3% from 15.8% in 2025. These raw metrics expose a liqu...",
-    "fileName": "swarm-hourly-1795327403584.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": {
-      "summary": "RBI: Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015) | SEBI:  | GLOBAL: BLOOMBERG | Canada Bank Regulator Eases Rules for Smaller Lenders to Boost Competition - Bloomberg.com | BLOOMBERG | UBS Plans to Shift Hundreds of Roles to India in Offshoring Push - Bloomberg.com | BLOOMBERG | New Zealand Dollar Hits Lowest Since Global Financial Crisis - Bloomberg | FT | US tech stocks plunge into bear market in worst week since Covid-19 crisis - Financial Times | FT | Oil shipped through Hormuz falls as Iranian strikes increase - Financial Times | FT | The dead hand of history weighs on Deutsche Bank - Financial Times | REUTERS | EU countries, lawmakers strike deal to revamp sustainable finance rules - Reuters | REUTERS | Pentagon fails ninth straight audit despite progress in organizing finances - Reuters | REUTERS | Indian finance hub eyes dual share model to kickstart public offers, sources say - Reuters | CNBC | State and federal battle over prediction markets regulation heats up after midterms - CNBC | CNBC | I never wanted the American Dream and I felt like something was wrong with me—until I moved abroad - CNBC | CNBC | During Wall Street's worst week in over a year, we put money to work. What we're buying - CNBC | NIKKEI | BlackRock CEO warns tighter AI regulations could lead to US recession - Nikkei Asia | NIKKEI | Japan logs trade deficit for 6th straight month in October - Nikkei Asia | NIKKEI | Japan's Q3 GDP drops an annualized 0.1%, below market expectations - Nikkei Asia",
-      "rbi": "Conversion/Switch of State Government Securities (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017) | RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026 (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016) | RBI imposes monetary penalty on Fusion Finance Limited (URL: https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015)",
-      "sebi": "",
-      "docs": [
-        {
-          "title": "Conversion/Switch of State Government Securities",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64017"
-        },
-        {
-          "title": "RBI to conduct 4-day Variable Rate Repo (VRR) auction under LAF on November 23, 2026",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64016"
-        },
-        {
-          "title": "RBI imposes monetary penalty on Fusion Finance Limited",
-          "link": "https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64015"
-        }
-      ]
-    }
   }
 ]

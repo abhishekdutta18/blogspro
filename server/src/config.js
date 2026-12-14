@@ -27,6 +27,22 @@ function serviceToken(env) {
   return token.length >= MIN_SERVICE_TOKEN_LENGTH ? token : null;
 }
 
+const DEFAULT_AUTHENTIK_ADMIN_GROUP = 'authentik Admins';
+
+/**
+ * Authentik sign-in is on when a proxy secret is set; null switches it off. A set but short secret
+ * is refused outright rather than quietly switching it off.
+ */
+function authentikConfig(env) {
+  const secret = (env.AUTHENTIK_PROXY_SECRET || '').trim();
+  if (!secret) return null;
+  if (secret.length < MIN_SERVICE_TOKEN_LENGTH) {
+    throw new Error(`AUTHENTIK_PROXY_SECRET must be at least ${MIN_SERVICE_TOKEN_LENGTH} characters.`);
+  }
+  const adminGroup = (env.AUTHENTIK_ADMIN_GROUP || '').trim() || DEFAULT_AUTHENTIK_ADMIN_GROUP;
+  return Object.freeze({ proxySecret: secret, adminGroup });
+}
+
 function bridgeConfig(env) {
   const origin = env.OAUTH_BRIDGE_ORIGIN;
   const secret = env.OAUTH_BRIDGE_SECRET;
@@ -37,7 +53,9 @@ function bridgeConfig(env) {
  * @param {Record<string, string|undefined>} env
  * @returns {Readonly<{host: string, port: number, dbPath: string, siteOrigin: string,
  *   allowedOrigins: string[], adminEmails: string[], secureCookies: boolean,
- *   providers: {google: object|null, github: object|null}}>}
+ *   providers: {google: object|null, github: object|null},
+ *   authentik: {proxySecret: string, adminGroup: string}|null,
+ *   market: {token: string|null, tokenExpires: string|null}}>}
  */
 export function loadConfig(env = process.env) {
   const siteOrigin = env.SITE_ORIGIN || 'https://blogspro.in';
@@ -46,6 +64,13 @@ export function loadConfig(env = process.env) {
     oauthBridge,
     // Bearer token for /api/service/* (pipeline and Cloudflare workers); null = off.
     serviceToken: serviceToken(env),
+    // Authentik forward-auth sign-in for the admin group; null = off.
+    authentik: authentikConfig(env),
+    // Upstox Analytics Token (read-only, valid one year); null = market routes off.
+    market: Object.freeze({
+      token: (env.UPSTOX_ANALYTICS_TOKEN || '').trim() || null,
+      tokenExpires: (env.UPSTOX_ANALYTICS_TOKEN_EXPIRES || '').trim() || null
+    }),
     host: env.HOST || '127.0.0.1',
     port: Number(env.PORT || DEFAULT_PORT),
     dbPath: env.DB_PATH || '/var/lib/blogspro-api/blogspro.db',

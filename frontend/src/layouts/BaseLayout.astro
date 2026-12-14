@@ -1,12 +1,13 @@
 ---
 /**
  * BaseLayout — page shell: <head> metadata, fonts, analytics, masthead and footer.
- * Props: title, description, image (OG), article (sets og:type=article).
+ * Props: title, description, image (OG), article (sets og:type=article), jsonLd (schema.org data).
  */
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { siteConfig } from '../data/siteConfig';
+import { serializeJsonLd } from '../lib/structuredData.js';
 
 interface Props {
   title?: string;
@@ -15,6 +16,8 @@ interface Props {
   article?: boolean;
   /** Overrides the computed canonical URL (used by the pipeline template). */
   canonicalUrl?: string;
+  /** schema.org data for search engines (see lib/structuredData.js); rendered as JSON-LD in <head>. */
+  jsonLd?: object;
 }
 
 const {
@@ -22,7 +25,8 @@ const {
   description = siteConfig.description,
   image = '/og-default.jpg',
   article = false,
-  canonicalUrl
+  canonicalUrl,
+  jsonLd
 } = Astro.props;
 
 // With build.format 'file', Astro 7 reports the home page as /index.html; the canonical
@@ -61,6 +65,7 @@ const canonicalURL = canonicalUrl ?? new URL(canonicalPath, Astro.site || 'https
       rel="stylesheet"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
     <slot name="head" />
 
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-DED9GTRR3E"></script>

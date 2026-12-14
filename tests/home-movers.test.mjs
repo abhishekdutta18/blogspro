@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { csvFields, parseNseCsv, parseSp500Csv, parseSensexWikitext, parseNikkeiWikitext } from '../scripts/lib/home-movers/constituents.js';
+import { csvFields, parseNseCsv, parseSp500Csv, parseSensexWikitext, parseNikkeiWikitext, loadConstituents, LIST_SOURCES } from '../scripts/lib/home-movers/constituents.js';
 import { parseNumber, normalizeTicker, yahooChanges } from '../scripts/lib/home-movers/quotes.js';
 import { rankMovers, membersWithQuotes, isTrading, publishHomeMovers } from '../scripts/publish-home-movers.js';
 
@@ -18,7 +18,8 @@ test('list parsers read each source format', () => {
     [{ symbol: 'RELIANCE.NS', name: 'Reliance Industries Ltd.' }]);
   assert.deepEqual(parseSp500Csv('Symbol,Security,GICS Sector\nBRK.B,Berkshire Hathaway,Financials\nMMM,3M,"Industrials, misc"\n').map((m) => m.symbol), ['BRK.B', 'MMM']);
   const sensex = '{| class="wikitable sortable" id="constituents"\n!Company\n!Symbol\n|-\n![[Adani Ports & SEZ]]\n|ADANIPORTS.BO\n|532921\n|-\n![[Asian Paints|Asian Paints Ltd]]\n|ASIANPAINT.BO\n|500820\n';
-  assert.deepEqual(parseSensexWikitext(sensex), [{ symbol: 'ADANIPORTS.NS', name: 'Adani Ports & SEZ' }, { symbol: 'ASIANPAINT.NS', name: 'Asian Paints Ltd' }]);
+  assert.deepEqual(parseSensexWikitext(sensex), [{ symbol: 'ADANIPORTS.BO', name: 'Adani Ports & SEZ' }, { symbol: 'ASIANPAINT.BO', name: 'Asian Paints Ltd' }],
+    'Sensex members keep their BSE tickers, so the Sensex tab shows BSE prices');
   const nikkei = 'intro *[[Not]] ({{tyo2|1111}})\n==Components==\n*[[Toyota|Toyota Motor]] Corp. ({{tyo2|7203}})\n*\'\'\'[[KDDI]] Corp. ({{TYO|9433}})\'\'\'\n';
   assert.deepEqual(parseNikkeiWikitext(nikkei), [{ symbol: '7203.T', name: 'Toyota Motor Corp.' }, { symbol: '9433.T', name: 'KDDI Corp.' }]);
 });
@@ -98,5 +99,58 @@ test('publishHomeMovers refreshes due markets and keeps the rest', async () => {
   const ndx = saved.indices.find((i) => i.id === 'nasdaq100');
   assert.equal(ndx.count, 100);
   assert.equal(ndx.gainers[0].name, 'Co 6', 'Nasdaq share-class wording is trimmed from names');
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('loadConstituents refetches a cached list whose tickers are on the wrong exchange', async () => {
+  const now = Date.parse('2026-12-07T05:00Z');
+  const nseSensex = { fetchedAt: now - 3600_000, members: [{ symbol: 'RELIANCE.NS', name: 'Reliance' }] };
+  const wikitext = '{| id="constituents"\n' + Array.from({ length: 30 }, (_, i) => `|-\n![[Co ${i}]]\n|S${i}.BO\n|5000${i}`).join('\n');
+  const fetched = [];
+  const fetchImpl = async (url) => {
+    fetched.push(url);
+    if (url === LIST_SOURCES.sensex) return { ok: true, text: async () => JSON.stringify({ parse: { wikitext } }) };
+    return { ok: false, status: 500 };
+  };
+  const lists = await loadConstituents({ sensex: nseSensex }, { fetchImpl, now });
+  assert.ok(fetched.includes(LIST_SOURCES.sensex), 'an NSE-ticker Sensex cache from before the switch is not trusted');
+  assert.equal(lists.sensex.members.length, 30);
+  assert.ok(lists.sensex.members.every((m) => m.symbol.endsWith('.BO')));
+
+  const failing = async () => ({ ok: false, status: 503 });
+  const kept = await loadConstituents({ sensex: nseSensex }, { fetchImpl: failing, now });
+  assert.equal(kept.sensex, undefined, 'a wrong-exchange list is dropped rather than priced from NSE again');
+});
+
+test('publishHomeMovers prices Sensex members from BSE and Nifty members from NSE', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-movers-bse-'));
+  const out = path.join(dir, 'movers.json');
+  const state = path.join(dir, 'lists.json');
+  const now = Date.parse('2026-12-07T05:00Z'); // India open
+  const members = (suffix, n) => Array.from({ length: n }, (_, i) => ({ symbol: `S${i}${suffix}`, name: `Co ${i}` }));
+  const list = (m) => ({ fetchedAt: now, members: m });
+  fs.writeFileSync(state, JSON.stringify({
+    nifty50: list(members('.NS', 50)), niftyBank: list(members('.NS', 12)), sensex: list(members('.BO', 30)),
+    sp500: list([]), nikkei225: list([]),
+  }));
+  fs.writeFileSync(out, JSON.stringify({ generatedAt: 0, indices: ['sp500', 'nasdaq100', 'nikkei225'].map((id) => ({ id, fetchedAt: now })) }));
+  const requested = [];
+  const fetchImpl = async (url) => {
+    const symbol = decodeURIComponent(url.split('/chart/')[1]?.split('?')[0] ?? '');
+    requested.push(symbol);
+    const i = Number(symbol.match(/^S(\d+)/)?.[1]);
+    // BSE and NSE prints differ, as they do in practice: BSE rows are all up, NSE rows all down.
+    const close = symbol.endsWith('.BO') ? 101 + i : 99 - i / 100;
+    return { ok: true, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: close, chartPreviousClose: 100, regularMarketTime: now / 1000 } }] } }) };
+  };
+  const result = await publishHomeMovers({ out, state, fetchImpl, now });
+  assert.ok(result.fresh.includes('sensex'));
+  assert.ok(requested.filter((s) => s.endsWith('.BO')).length === 30, 'every Sensex member is quoted on BSE');
+  const saved = JSON.parse(fs.readFileSync(out, 'utf8'));
+  const sensex = saved.indices.find((i) => i.id === 'sensex');
+  assert.equal(sensex.note, 'BSE prices of the Sensex members');
+  assert.equal(sensex.advancers, 30, 'ranked on BSE prices');
+  assert.equal(sensex.gainers[0].symbol, 'S29', 'the .BO suffix is not shown');
+  assert.equal(saved.indices.find((i) => i.id === 'nifty50').decliners, 50, 'Nifty still ranked on NSE prices');
   fs.rmSync(dir, { recursive: true, force: true });
 });

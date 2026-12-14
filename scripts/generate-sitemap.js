@@ -1,120 +1,141 @@
+/**
+ * generate-sitemap.js — writes <site>/sitemap.xml (and <site>/public/sitemap.xml when that folder exists).
+ *
+ * The VPS pulse (deploy/vps/run-pulse.sh) runs this after every content update, so this script — not the
+ * frontend deploy — decides what Google is told about. It lists only pages meant for search:
+ *  - the home, about and briefings pages (never login/register);
+ *  - the curated research articles, read from frontend/src/data/articles.ts, with their publish dates;
+ *  - post pages build-static.js generated (they carry the blogspro-ssg marker), dated from their JSON-LD;
+ *  - briefings and reviews listed in each folder's index.json, dated from the index timestamp.
+ *    Hourly briefings count only when they are a titled edition (morning, close, evening);
+ *    older untitled hourly runs are thin and are left out.
+ * Old copies under p/ that are neither curated nor generated (early briefing pages) are left out.
+ *
+ * Fails without writing when no article is found, so a parsing slip cannot publish a sitemap without the archive.
+ * Env: BP_SITE_DIR overrides the site root (default: the folder above scripts/).
+ */
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { listPublicDocuments } from './lib/vps-store.js';
 
-// ESM path resolution
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DOMAIN = 'https://blogspro.in';
+export const DOMAIN = 'https://blogspro.in';
+const GENERATOR_MARKER = 'content="blogspro-ssg"';
+const STATIC_PAGES = Object.freeze(['/', '/about.html', '/briefings.html']);
+const HOURLY_EDITIONS = new Set(['morning', 'close', 'evening']);
+const SAFE_FILE_NAME = /^[a-z0-9][a-z0-9-]*\.html$/i;
+const SAFE_SLUG = /^[a-z0-9][a-z0-9-]*$/;
 
-async function generateSitemap() {
+/** Folders whose index.json lists published briefings and reviews. */
+const INDEXED_FOLDERS = Object.freeze([
+  { dir: 'briefings/daily' },
+  { dir: 'briefings/hourly', editionsOnly: true },
+  { dir: 'briefings/weekly' },
+  { dir: 'briefings/monthly' },
+  { dir: 'articles/weekly' },
+  { dir: 'articles/monthly' },
+]);
+
+/** "2026-10-20" for a parseable date or epoch-ms value; null otherwise. */
+export function toLastmod(value) {
+  const time = typeof value === 'number' ? value : Date.parse(value);
+  return Number.isFinite(time) && time > 0 ? new Date(time).toISOString().slice(0, 10) : null;
+}
+
+function escapeXml(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Curated articles as { slug, date } from the source of articles.ts. Each record lists "slug" before "date",
+ * so a slug takes the first date that follows it before the next slug.
+ */
+export function parseCuratedArticles(source) {
+  const articles = [];
+  const slugPattern = /"slug":\s*"([^"]+)"/g;
+  const slugs = [...source.matchAll(slugPattern)];
+  slugs.forEach((match, i) => {
+    const end = i + 1 < slugs.length ? slugs[i + 1].index : source.length;
+    const date = /"date":\s*"([^"]+)"/.exec(source.slice(match.index, end));
+    if (SAFE_SLUG.test(match[1])) articles.push({ slug: match[1], date: date ? date[1] : null });
+  });
+  return articles;
+}
+
+function readJson(filePath) {
   try {
-    console.log("Fetching posts for Sitemap...");
-    // null when the API is unreachable: the static scan below still lists every page on disk.
-    const posts = await listPublicDocuments('posts');
-    if (posts === null) console.warn("BlogsPro API unavailable; sitemap built from the static scan only.");
-    let urls = '';
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
 
-    // Fixed Pages
-    const staticPages = ['', '/about.html', '/register.html', '/login.html'];
-    staticPages.forEach(page => {
-      urls += `
-  <url>
-    <loc>${DOMAIN}${page}</loc>
-    <changefreq>daily</changefreq>
-    <priority>${page === '' ? '1.0' : '0.8'}</priority>
-  </url>`;
+/** Entries from one folder's index.json whose page exists on disk. */
+function indexedPages(siteDir, { dir, editionsOnly = false }) {
+  const index = readJson(path.join(siteDir, dir, 'index.json'));
+  if (!Array.isArray(index)) return [];
+  return index
+    .filter((entry) => entry && SAFE_FILE_NAME.test(String(entry.fileName || '')))
+    .filter((entry) => !editionsOnly || HOURLY_EDITIONS.has(entry.edition))
+    .filter((entry) => fs.existsSync(path.join(siteDir, dir, entry.fileName)))
+    .map((entry) => ({ loc: `/${dir}/${entry.fileName}`, lastmod: toLastmod(Number(entry.timestamp)) }));
+}
+
+/** Post pages written by build-static.js, dated from their datePublished. */
+function generatedPostPages(siteDir) {
+  const dir = path.join(siteDir, 'p');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((file) => SAFE_FILE_NAME.test(file))
+    .map((file) => ({ file, html: fs.readFileSync(path.join(dir, file), 'utf8') }))
+    .filter(({ html }) => html.includes(GENERATOR_MARKER))
+    .map(({ file, html }) => {
+      const published = /"datePublished":"([^"]+)"/.exec(html);
+      return { loc: `/p/${file}`, lastmod: published ? toLastmod(published[1]) : null };
     });
+}
 
-    // Dynamic Pages (SSG slugs, as build-static.js writes them)
-    if (Array.isArray(posts)) {
-      for (const post of posts) {
-        if (post.published !== true) continue;
-        const title = post.title || 'Untitled';
-        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '') || String(post.id);
-        const lastMod = post.updatedAt || post.createdAt || new Date().toISOString();
+/** Every sitemap entry for the site at `siteDir`, de-duplicated, in a stable order. */
+export function collectEntries(siteDir) {
+  const articlesSource = fs.readFileSync(path.join(siteDir, 'frontend/src/data/articles.ts'), 'utf8');
+  const articles = parseCuratedArticles(articlesSource);
+  if (articles.length === 0) throw new Error('No curated articles found in frontend/src/data/articles.ts.');
 
-        const dateObj = new Date(lastMod);
-        const isRecent = (new Date() - dateObj) < (24 * 60 * 60 * 1000);
+  const entries = [
+    ...STATIC_PAGES.map((loc) => ({ loc, lastmod: null })),
+    ...articles.map(({ slug, date }) => ({ loc: `/p/${slug}.html`, lastmod: toLastmod(date) })),
+    ...generatedPostPages(siteDir),
+    ...INDEXED_FOLDERS.flatMap((folder) => indexedPages(siteDir, folder)),
+  ];
+  const seen = new Set();
+  return entries.filter(({ loc }) => !seen.has(loc) && seen.add(loc));
+}
 
-        urls += `
-  <url>
-    <loc>${DOMAIN}/p/${slug}.html</loc>
-    <lastmod>${lastMod.split('T')[0]}</lastmod>
-    <changefreq>${isRecent ? 'hourly' : 'weekly'}</changefreq>
-    <priority>${isRecent ? '1.0' : '0.7'}</priority>
-  </url>`;
-      }
-    }
+/** The sitemap XML for a list of { loc, lastmod } entries (loc is a site path). */
+export function renderSitemap(entries) {
+  const urls = entries.map(({ loc, lastmod }) => {
+    const lines = [`    <loc>${escapeXml(DOMAIN + loc)}</loc>`];
+    if (lastmod) lines.push(`    <lastmod>${lastmod}</lastmod>`);
+    return `  <url>\n${lines.join('\n')}\n  </url>`;
+  });
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`;
+}
 
-    // Static Pages from briefings and articles (automated AI content)
-    const scanPaths = [
-      '../briefings/daily', 
-      '../briefings/hourly', 
-      '../briefings/weekly',
-      '../briefings/monthly',
-      '../articles/weekly', 
-      '../articles/monthly', 
-      '../p',
-      '../posts'
-    ];
-
-    const seenUrls = new Set();
-    // Add existing URLs to set
-    const existingMatches = urls.match(/<loc>(.*?)<\/loc>/g) || [];
-    existingMatches.forEach(m => seenUrls.add(m.replace(/<\/?loc>/g, '')));
-
-    scanPaths.forEach(relPath => {
-      const dir = path.join(__dirname, relPath);
-      if (fs.existsSync(dir)) {
-        const files = fs.readdirSync(dir).filter(f => f.endsWith('.html'));
-        files.forEach(file => {
-          const stats = fs.statSync(path.join(dir, file));
-          const lastMod = stats.mtime.toISOString().split('T')[0];
-          
-          // Construct loc based on the folder path
-          const relFromRoot = path.relative(path.join(__dirname, '..'), path.join(dir, file));
-          const loc = `${DOMAIN}/${relFromRoot}`;
-          
-          if (!seenUrls.has(loc)) {
-            seenUrls.add(loc);
-            let freq = 'weekly';
-            let priority = '0.7';
-            
-            if (relPath.includes('hourly')) { freq = 'hourly'; priority = '1.0'; }
-            else if (relPath.includes('daily')) { freq = 'daily'; priority = '0.9'; }
-            else if (relPath.includes('weekly')) { freq = 'weekly'; priority = '0.8'; }
-            
-            urls += `
-  <url>
-    <loc>${loc}</loc>
-    <lastmod>${lastMod}</lastmod>
-    <changefreq>${freq}</changefreq>
-    <priority>${priority}</priority>
-  </url>`;
-          }
-        });
-      }
-    });
-
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls}
-</urlset>`;
-
-    const rootSitemap = path.join(__dirname, '../sitemap.xml');
-    const publicSitemap = path.join(__dirname, '../public/sitemap.xml');
-    fs.writeFileSync(rootSitemap, sitemap);
-    if (fs.existsSync(path.dirname(publicSitemap))) {
-      fs.writeFileSync(publicSitemap, sitemap);
-    }
-    console.log(`✓ sitemap.xml generated with ${seenUrls.size} URLs!`);
-
+function main() {
+  const siteDir = process.env.BP_SITE_DIR || path.join(__dirname, '..');
+  try {
+    const entries = collectEntries(siteDir);
+    const sitemap = renderSitemap(entries);
+    fs.writeFileSync(path.join(siteDir, 'sitemap.xml'), sitemap);
+    const publicDir = path.join(siteDir, 'public');
+    if (fs.existsSync(publicDir)) fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), sitemap);
+    console.log(`✓ sitemap.xml generated with ${entries.length} URLs`);
   } catch (err) {
-    console.error("Sitemap Generation Error:", err);
+    console.error('Sitemap generation failed; the previous sitemap.xml was left in place:', err.message);
     process.exit(1);
   }
 }
 
-generateSitemap();
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) main();

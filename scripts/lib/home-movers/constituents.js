@@ -64,13 +64,13 @@ export function parseSp500Csv(text) {
 const linkText = (s) => s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/'''?/g, '').trim();
 
 /**
- * Wikipedia wikitext of the Sensex list: each row is "![[Company]]" followed by "|SYMBOL.BO". Prices come
- * from NSE (same companies, tighter Yahoo coverage), so ".BO" becomes ".NS".
+ * Wikipedia wikitext of the Sensex list: each row is "![[Company]]" followed by "|SYMBOL.BO". The BSE ticker
+ * is kept, so the Sensex tab ranks members on BSE prices (the exchange the index is computed from).
  */
 export function parseSensexWikitext(wikitext) {
   const current = wikitext.slice(Math.max(0, wikitext.indexOf('id="constituents"')));
   const rows = [...current.matchAll(/^!\s*(.+)\n\|\s*([A-Z0-9&-]+)\.BO\s*$/gm)];
-  return unique(rows.map(([, company, symbol]) => ({ symbol: `${symbol}.NS`, name: linkText(company) })));
+  return unique(rows.map(([, company, symbol]) => ({ symbol: `${symbol}.BO`, name: linkText(company) })));
 }
 
 /** Wikipedia wikitext of the Nikkei 225 page: bullets like "*[[Toyota|Toyota Motor]] Corp. ({{tyo2|7203}})". */
@@ -88,6 +88,13 @@ const PARSERS = Object.freeze({
   nikkei225: (text) => parseNikkeiWikitext(JSON.parse(text).parse.wikitext),
 });
 
+/**
+ * The Yahoo ticker suffix each list's members must carry. A cached list in another format (the Sensex list
+ * used NSE ".NS" tickers before it moved to BSE) is refetched instead of being trusted for a week.
+ */
+const TICKER_FORMAT = Object.freeze({ nifty50: /\.NS$/, niftyBank: /\.NS$/, sensex: /\.BO$/, nikkei225: /\.T$/ });
+const hasExpectedTickers = (id, members) => !TICKER_FORMAT[id] || members.every((m) => TICKER_FORMAT[id].test(m.symbol));
+
 export const LIST_REFRESH_MS = 7 * 24 * 60 * 60 * 1000; // memberships change a few times a year
 // Wikipedia asks bots to identify themselves; niftyindices.com stalls on anything but a browser.
 const BOT_UA = 'BlogsProMovers/1.0 (https://blogspro.in/; newsletter@mail.blogspro.in)';
@@ -101,7 +108,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
  */
 export async function loadConstituents(cache = {}, { fetchImpl = fetch, now = Date.now() } = {}) {
   const entries = await Promise.all(Object.keys(PARSERS).map(async (id) => {
-    const cached = cache[id];
+    const cached = cache[id]?.members && hasExpectedTickers(id, cache[id].members) ? cache[id] : undefined;
     if (cached?.members?.length && now - cached.fetchedAt < LIST_REFRESH_MS) return [id, cached];
     try {
       const res = await fetchImpl(LIST_SOURCES[id], { headers: { 'User-Agent': userAgent(LIST_SOURCES[id]) }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });

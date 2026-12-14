@@ -38,7 +38,7 @@ const ffEvent = (over = {}) => ({ title: 'CPI m/m', country: 'USD', date: '2026-
 
 test('parseRbiRates reads the policy rates and USD/INR from page text, not from scripts', () => {
   const rbi = parseRbiRates(RBI_HOME);
-  assert.deepEqual(rbi.rates.map((r) => [r.key, r.value]), [['repo', 5.5], ['sdf', 5.25], ['msf', 5.75], ['bank', 5.75], ['crr', 3], ['slr', 18]]);
+  assert.deepEqual(rbi.rates.map((r) => [r.key, r.value]), [['repo', 5.5], ['sdf', 5.25], ['msf', 5.75], ['bank', 5.75], ['reverseRepo', 3.35], ['crr', 3], ['slr', 18]]);
   assert.equal(rbi.rates[0].label, 'Policy repo rate');
   assert.equal(rbi.usdInr, 92.7968);
 });

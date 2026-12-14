@@ -1,5 +1,6 @@
 /**
- * Publishes the homepage market figures to data/markets.json (no AI; one quote request per instrument).
+ * Publishes the homepage market figures to data/markets.json (no AI; one intraday request per instrument, plus
+ * a daily-bars request for any instrument between sessions).
  * Usage: node scripts/publish-home-markets.js [--out <path>]   (default: data/markets.json under the cwd)
  * Runs on a timer on the AI VPS, which then copies the file to the web server.
  * The write is atomic, so the web server never serves half a file, and a fetch where every quote failed
@@ -8,13 +9,18 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchQuotes, INTRADAY } from './lib/market-edition/market-data.js';
-import { HOME_INSTRUMENTS, buildHomeMarkets } from './lib/market-edition/home-markets.js';
+import { HOME_INSTRUMENTS, DAILY_BARS, buildHomeMarkets, sessionQuote } from './lib/market-edition/home-markets.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 
 /** Fetches, merges with the previous file and writes it. Returns { written, fresh, total, out }. */
 export async function publishHomeMarkets({ out, fetchImpl = fetch, now = Date.now() }) {
   const yahooInstruments = HOME_INSTRUMENTS.map((i) => ({ symbol: i.yahoo, name: i.symbol }));
-  const quotes = await fetchQuotes(yahooInstruments, { fetchImpl, query: INTRADAY });
+  const intraday = await fetchQuotes(yahooInstruments, { fetchImpl, query: INTRADAY, withBars: true });
+  // Daily bars only for instruments between sessions (no intraday bars), e.g. futures at the weekend.
+  const idle = intraday.flatMap((q, i) => (q.ok && q.bars.length === 0 ? [i] : []));
+  const daily = await fetchQuotes(idle.map((i) => yahooInstruments[i]), { fetchImpl, query: DAILY_BARS, withBars: true });
+  const dailyAt = new Map(idle.map((i, k) => [i, daily[k]]));
+  const quotes = intraday.map((q, i) => (q.ok ? sessionQuote(q, dailyAt.get(i)) : q));
   const data = buildHomeMarkets(HOME_INSTRUMENTS, quotes, { previous: readJsonFile(out), now });
   if (data.fresh === 0) return { written: false, fresh: 0, total: data.items.length, out };
   writeJsonAtomically(out, data);

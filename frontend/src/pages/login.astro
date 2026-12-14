@@ -26,6 +26,9 @@ import { siteConfig } from '../data/siteConfig';
       </div>
       <button type="submit" id="loginSubmit" class="auth-submit mt-2">Sign in</button>
     </form>
+    <p class="mt-4 text-sm text-ink-2">
+      Site admin? <a href="/auth/login/authentik" class="text-accent underline underline-offset-4">Continue with Authentik</a>
+    </p>
     <p class="mt-6 text-sm text-ink-2">
       New here? <a href="/register.html" class="text-accent underline underline-offset-4">Create an account</a>
     </p>
@@ -52,6 +55,7 @@ import { siteConfig } from '../data/siteConfig';
   // Reasons set by the auth worker's OAuth callback (scripts/auth-proxy-worker.js).
   const OAUTH_MESSAGES = {
     denied: 'Sign-in was cancelled.',
+    forbidden: 'Your Authentik account is not a site admin.',
     state: 'That sign-in link expired. Try again.',
     exchange: 'The provider did not confirm your sign-in. Try again.',
     no_email: 'Your GitHub account has no verified email address. Verify one on GitHub, then try again.',

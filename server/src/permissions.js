@@ -11,7 +11,7 @@ const STAFF_WRITABLE = new Set(['posts']);
 const COLLECTION_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
 
 export const isValidCollection = name => COLLECTION_PATTERN.test(name || '');
-const isAdmin = user => user?.role === 'admin';
+export const isAdmin = user => user?.role === 'admin';
 const isStaff = user => STAFF_ROLES.has(user?.role);
 
 /** @param {{id: string, role: string}|null} user */

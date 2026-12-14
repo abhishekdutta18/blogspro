@@ -1,11 +1,12 @@
 ---
 /**
  * PolicyCalendar — India macro and policy: headline MoSPI indicators as tiles, RBI policy rates and recent
- * RBI releases, beside this week's high-impact releases. Bond yields live in YieldCurve.astro (CCIL only),
- * so this section deliberately shows none.
+ * RBI releases, beside this week's releases. Bond yields live in YieldCurve.astro (CCIL only), so this section
+ * deliberately shows none.
  * Everything is loaded in the browser from /data/policy.json (see lib/policy.js), which the server builds
- * from rbi.org.in, MoSPI's API and the Forex Factory calendar feed. Nothing here is written by hand, so
- * the section shows a loading state until the data arrives.
+ * from rbi.org.in, MoSPI's API and the Forex Factory calendar feed, and /data/wickline.json (lib/wickline.js).
+ * The calendar prefers Wickline's (India's own releases and actual prints) and falls back to Forex Factory's
+ * high-impact list. Nothing here is written by hand, so the section shows a loading state until the data arrives.
  */
 ---
 
@@ -14,28 +15,31 @@
     <h2 id="policy-heading" class="section-title">India macro and policy</h2>
   </div>
 
-  <dl class="mb-10 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4" data-macro-tiles>
+  <dl class="mb-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4" data-macro-tiles>
     <div class="col-span-full text-sm text-ink-3">Loading India macro data…</div>
   </dl>
+  <div class="mb-10 grid gap-x-10 gap-y-6 sm:grid-cols-3" data-macro-more></div>
 
   <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
     <div>
       <h3 class="font-serif text-xl font-semibold">RBI policy rates</h3>
       <p class="mt-1 text-xs text-ink-3" data-policy-rbi-label>Loading from rbi.org.in…</p>
       <dl class="mt-4 divide-y divide-rule text-sm" data-policy-rates></dl>
+      <div data-policy-reference></div>
 
       <h3 class="mt-8 text-xs uppercase tracking-[0.14em] text-ink-3">Latest from RBI</h3>
       <ul class="mt-2 divide-y divide-rule text-sm" data-policy-releases></ul>
     </div>
 
     <div class="overflow-x-auto">
-      <h3 class="font-serif text-xl font-semibold">High-impact releases this week</h3>
+      <h3 class="font-serif text-xl font-semibold" data-policy-calendar-heading>Releases this week</h3>
       <p class="mt-1 text-xs text-ink-3" data-policy-calendar-label>Loading calendar…</p>
       <table class="mt-4 w-full text-sm">
         <thead>
           <tr class="border-b border-rule-strong text-left text-xs uppercase tracking-wider text-ink-3">
             <th scope="col" class="py-2 pr-4 font-medium">Time (IST)</th>
             <th scope="col" class="py-2 pr-4 font-medium">Release</th>
+            <th scope="col" class="py-2 pr-4 font-medium text-right">Actual</th>
             <th scope="col" class="py-2 pr-4 font-medium text-right">Forecast</th>
             <th scope="col" class="py-2 font-medium text-right">Previous</th>
           </tr>
@@ -46,16 +50,33 @@
   </div>
 
   <p class="mt-6 text-xs text-ink-3">
-    Sources: <a class="underline" href="https://www.rbi.org.in/" rel="noopener">Reserve Bank of India</a>;
+    Sources: <a class="underline" href="https://www.rbi.org.in/" rel="noopener">Reserve Bank of India</a> (rates; exchange rates are FBIL reference rates);
     <a class="underline" href="https://esankhyiki.mospi.gov.in/" rel="noopener">MoSPI</a> (CPI, WPI, IIP, GDP, PLFS);
-    calendar from <a class="underline" href="https://www.forexfactory.com/calendar" rel="noopener">Forex Factory</a>.
+    calendar from <span data-policy-calendar-source><a class="underline" href="https://www.forexfactory.com/calendar" rel="noopener">Forex Factory</a></span>.
     Growth and inflation are year on year.
   </p>
   <noscript><p class="mt-4 text-sm text-ink-2">Turn on JavaScript to see macro data, policy rates and the calendar.</p></noscript>
 </section>
 
 <script>
-  import { loadPolicy, formatIst, formatRate, formatIndicator } from '../lib/policy.js';
+  import { loadPolicy, formatIst, formatRate, formatIndicator, formatDay, formatRange, formatFx, macroSections, isLevel } from '../lib/policy.js';
+  import { loadWickline, pickCalendar } from '../lib/wickline.js';
+
+  const MISSING = '—';
+  const CALENDAR_COPY = Object.freeze({
+    wickline: {
+      heading: 'India and key global releases this week',
+      empty: 'No India or key global releases this week.',
+      sourceName: 'Wickline',
+      sourceHref: 'https://wickline.blogspro.in/',
+    },
+    forexfactory: {
+      heading: 'High-impact releases this week',
+      empty: 'No high-impact releases this week.',
+      sourceName: 'Forex Factory',
+      sourceHref: 'https://www.forexfactory.com/calendar',
+    },
+  });
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -64,8 +85,6 @@
     return node;
   };
 
-  // Levels are shown unsigned; growth and inflation carry a sign.
-  const LEVELS = new Set(['unemployment']);
 
   function tile(label, value, note) {
     const box = el('div');
@@ -73,10 +92,54 @@
     return box;
   }
 
+  // Levels (shares of the population) are shown unsigned; growth and inflation carry a sign.
+  const formatMacro = (i) => formatIndicator(i.value, { signed: !isLevel(i.key) });
+
+  /** A compact list row: label on the left, value and period on the right. */
+  function detailRow(label, value, note) {
+    const row = el('div', 'flex items-baseline justify-between gap-3 py-1.5');
+    const right = el('dd', 'shrink-0 text-right');
+    right.append(el('span', 'font-mono num font-medium', value));
+    if (note) right.append(el('span', 'ml-2 text-xs text-ink-3 num', note));
+    row.append(el('dt', 'text-ink-2', label), right);
+    return row;
+  }
+
+  function detailBlock(title, rows, note) {
+    const block = el('div');
+    block.append(el('h3', 'text-xs uppercase tracking-[0.14em] text-ink-3', title));
+    if (note) block.append(el('p', 'mt-0.5 text-xs text-ink-3', note));
+    const list = el('dl', 'mt-1 divide-y divide-rule text-sm');
+    list.append(...rows);
+    block.append(list);
+    return block;
+  }
+
   function renderTiles(root, data) {
-    const tiles = (data?.macro?.indicators ?? []).map((i) => tile(i.label, formatIndicator(i.value, { signed: !LEVELS.has(i.key) }), i.period));
+    const { headline, groups } = macroSections(data?.macro?.indicators ?? []);
+    const tiles = headline.map((i) => tile(i.label, formatMacro(i), i.period));
     root.querySelector('[data-macro-tiles]')
       .replaceChildren(...(tiles.length ? tiles : [el('div', 'col-span-full text-sm text-ink-3', 'India macro data is unavailable right now.')]));
+    root.querySelector('[data-macro-more]')
+      .replaceChildren(...groups.map((g) => detailBlock(g.title, g.items.map((i) => detailRow(i.label, formatMacro(i), i.period)))));
+  }
+
+  function renderReference(root, reference) {
+    const blocks = [];
+    if (reference?.lending.length) {
+      blocks.push(detailBlock('Lending and deposit rates', reference.lending.map((l) => detailRow(l.label, formatRange(l)))));
+    }
+    if (reference?.callMoney) {
+      const asOn = reference.callMoney.asOn ? `as on ${formatDay(reference.callMoney.asOn)}` : '';
+      blocks.push(detailBlock('Money market', [detailRow('Call money rate', formatRange(reference.callMoney), asOn)]));
+    }
+    if (reference?.fx) {
+      const note = reference.fx.asOn ? `Rupees per unit, ${formatDay(reference.fx.asOn)}` : 'Rupees per unit';
+      const rows = reference.fx.rates.map((r) => detailRow(r.per === 1 ? r.label : `${r.label} (per ${r.per.toLocaleString('en-IN')})`, formatFx(r)));
+      blocks.push(detailBlock('FBIL reference rates', rows, note));
+    }
+    blocks.forEach((b) => b.classList.add('mt-8'));
+    root.querySelector('[data-policy-reference]').replaceChildren(...blocks);
   }
 
   function renderRbi(root, rbi) {
@@ -85,12 +148,13 @@
       row.append(el('dt', 'text-ink-2', rate.label), el('dd', 'font-mono num font-medium', formatRate(rate.value)));
       return row;
     });
-    if (rbi.usdInr) {
+    if (rbi.usdInr && !rbi.reference?.fx) {
       const row = el('div', 'flex justify-between py-2');
       row.append(el('dt', 'text-ink-2', 'USD/INR (RBI)'), el('dd', 'font-mono num font-medium', rbi.usdInr.toFixed(4)));
       rows.push(row);
     }
     root.querySelector('[data-policy-rates]').replaceChildren(...rows);
+    renderReference(root, rbi.reference);
     root.querySelector('[data-policy-rbi-label]').textContent = `Checked ${formatIst(rbi.fetchedAt)}`;
 
     const releases = rbi.releases.map((release) => {
@@ -105,33 +169,49 @@
       .replaceChildren(...(releases.length ? releases : [el('li', 'py-2 text-ink-3', 'No recent policy releases.')]));
   }
 
+  /** "Wed 25 Nov, 19:00", or "Wed 25 Nov · time TBC" when the release time is not confirmed. */
+  const releaseTime = (row) => (row.isTimeConfirmed ? formatIst(row.time).replace(' IST', '') : `${formatIst(row.time).split(',')[0]} · time TBC`);
+
+  function calendarRow(row, now) {
+    const tr = el('tr', row.time < now ? 'align-top text-ink-3' : 'align-top');
+    const release = el('td', 'py-3 pr-4');
+    release.append(el('span', 'font-mono text-xs text-ink-3 mr-1.5', row.country), el('span', row.isKey ? 'font-semibold' : 'font-medium', row.title));
+    if (row.period) release.append(el('span', 'ml-1.5 text-xs text-ink-3', row.period));
+    tr.append(
+      el('td', 'py-3 pr-4 whitespace-nowrap num', releaseTime(row)),
+      release,
+      // A printed figure stands out even on a greyed past row; a missing one stays quiet.
+      el('td', row.actual === MISSING ? 'py-3 pr-4 text-right font-mono num' : 'py-3 pr-4 text-right font-mono num font-semibold text-ink', row.actual),
+      el('td', 'py-3 pr-4 text-right font-mono num', row.forecast),
+      el('td', 'py-3 text-right font-mono num', row.previous),
+    );
+    return tr;
+  }
+
   function renderCalendar(root, calendar, now) {
-    const rows = calendar.events.map((event) => {
-      const tr = el('tr', event.time < now ? 'align-top text-ink-3' : 'align-top');
-      const release = el('td', 'py-3 pr-4');
-      release.append(el('span', 'font-mono text-xs text-ink-3 mr-1.5', event.country), el('span', 'font-medium', event.title));
-      tr.append(
-        el('td', 'py-3 pr-4 whitespace-nowrap num', formatIst(event.time).replace(' IST', '')),
-        release,
-        el('td', 'py-3 pr-4 text-right font-mono num', event.forecast),
-        el('td', 'py-3 text-right font-mono num', event.previous),
-      );
-      return tr;
-    });
+    const copy = CALENDAR_COPY[calendar.source];
     const empty = el('tr');
-    empty.append(Object.assign(el('td', 'py-3 text-ink-3', 'No high-impact releases this week.'), { colSpan: 4 }));
-    root.querySelector('[data-policy-events]').replaceChildren(...(rows.length ? rows : [empty]));
-    root.querySelector('[data-policy-calendar-label]').textContent = `Checked ${formatIst(calendar.fetchedAt)} · past releases greyed`;
+    empty.append(Object.assign(el('td', 'py-3 text-ink-3', copy.empty), { colSpan: 5 }));
+    root.querySelector('[data-policy-events]').replaceChildren(...(calendar.rows.length ? calendar.rows.map((row) => calendarRow(row, now)) : [empty]));
+    root.querySelector('[data-policy-calendar-heading]').textContent = copy.heading;
+    const note = calendar.source === 'wickline' ? ' · bold releases are market-moving' : '';
+    root.querySelector('[data-policy-calendar-label]').textContent = `Checked ${formatIst(calendar.fetchedAt)} · past releases greyed${note}`;
+    const link = el('a', 'underline', copy.sourceName);
+    link.href = copy.sourceHref;
+    link.rel = 'noopener';
+    root.querySelector('[data-policy-calendar-source]').replaceChildren(link);
   }
 
   async function render() {
     const root = document.getElementById('policy');
     if (!root) return;
-    const data = await loadPolicy();
+    const [data, wickline] = await Promise.all([loadPolicy(), loadWickline()]);
     renderTiles(root, data);
     if (data?.rbi) renderRbi(root, data.rbi);
     else root.querySelector('[data-policy-rbi-label]').textContent = 'RBI rates are unavailable right now.';
-    if (data?.calendar) renderCalendar(root, data.calendar, Date.now());
+    const now = Date.now();
+    const calendar = pickCalendar({ wickline: wickline?.calendar, forexFactory: data?.calendar, now });
+    if (calendar) renderCalendar(root, calendar, now);
     else root.querySelector('[data-policy-calendar-label]').textContent = 'The calendar is unavailable right now.';
   }
 

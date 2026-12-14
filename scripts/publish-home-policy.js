@@ -4,6 +4,8 @@
  *   { generatedAt,
  *     rbi:      { fetchedAt, source, rates: [{ key, label, value }], usdInr,
  *                 markets: { gsecs: [{ label, maturity, value }], tbills: [{ label, value }], asOn } | null,
+ *                 reference: { fx: { rates: [{ currency, label, per, value }], asOn } | null,
+ *                              lending: [{ key, label, low, high }], callMoney: { low, high, asOn } | null } | null,
  *                 releases: [{ title, href, time }] },
  *     macro:    { fetchedAt, source, indicators: [{ key, label, value, unit, period }],
  *                 history: [{ key, label, unit, frequency, points: [['YYYY-MM', value]] }] },
@@ -15,7 +17,7 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseRbiMarkets, parseRbiRates, parseRbiReleases } from './lib/home-policy/rbi.js';
+import { parseRbiMarkets, parseRbiRates, parseRbiReference, parseRbiReleases } from './lib/home-policy/rbi.js';
 import { parseCalendar } from './lib/home-policy/calendar.js';
 import { fetchIndiaMacro } from './lib/home-policy/mospi.js';
 import { fetchMacroHistory } from './lib/home-policy/mospi-history.js';
@@ -54,7 +56,7 @@ async function fetchRbi(fetchImpl, previous, now) {
       const html = await fetchText(SOURCES.rbiHome, fetchImpl);
       const rates = parseRbiRates(html);
       if (!rates) throw new Error('no policy rates found on the page');
-      return { ...rates, markets: parseRbiMarkets(html) };
+      return { ...rates, markets: parseRbiMarkets(html), reference: parseRbiReference(html) };
     }),
     attempt('RBI press releases', async () => parseRbiReleases(await fetchText(SOURCES.rbiPress, fetchImpl))),
   ]);
@@ -64,6 +66,7 @@ async function fetchRbi(fetchImpl, previous, now) {
     source: SOURCES.rbiHome,
     ...home,
     markets: home.markets ?? previous?.markets ?? null,
+    reference: home.reference ?? previous?.reference ?? null,
     releases: releases ?? previous?.releases ?? [],
   };
 }

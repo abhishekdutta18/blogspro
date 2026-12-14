@@ -83,6 +83,15 @@ test('renderPdf renders offline with JS off, writes atomically and closes the br
   assert.equal(log.closed, true);
 });
 
+test('renderPdf gives the browser launch the same time budget as the render', async () => {
+  const { launch } = fakeBrowser();
+  const calls = [];
+  const spyLaunch = async (...args) => { calls.push(args); return launch(...args); };
+  await renderPdf({ html: page(), outPath: path.join(tmpDir(), 'x.pdf'), label: 'x', launch: spyLaunch, env: {}, timeoutMs: 75_000 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][1], 75_000, 'launch timeout follows timeoutMs instead of puppeteer\'s 30 s default');
+});
+
 test('renderPdf escapes the footer label and never mentions the publication', async () => {
   const { launch, log } = fakeBrowser();
   await renderPdf({ html: page(), outPath: path.join(tmpDir(), 'x.pdf'), label: '<b>Close</b>', launch, env: {} });
