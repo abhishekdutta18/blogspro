@@ -3,6 +3,7 @@
  *   /data/bonds.json      CCIL zero-coupon yield curve (today and the previous day) and benchmark yields
  *   /data/movers.json     best and worst five members of each index today
  *   /data/forecasts.json  TimesFM forecasts for the instruments and the MoSPI macro series
+ *   /data/forecast-scorecard.json  those forecasts graded against the prices that followed
  * Every file is network data: each parser keeps only well-formed values and returns null when nothing is
  * usable. Rendering code uses textContent only.
  */
@@ -88,6 +89,44 @@ export function parseForecasts(raw) {
   return { model: text(raw?.model, 120) ?? 'TimesFM', confidence: confidence > 0 && confidence < 1 ? confidence : null, generatedAt: num(raw?.generatedAt), daily, macro };
 }
 
+const SCORE_KINDS = Object.freeze(['daily', 'macro']);
+const ACCURACY = Object.freeze(['pending', 'beats-naive', 'trails-naive']);
+const CALIBRATION = Object.freeze(['pending', 'calibrated', 'too-narrow', 'too-wide']);
+const DEFAULT_MIN_POINTS = 20;
+
+const share = (value) => (num(value) !== null && value >= 0 && value <= 1 ? value : null);
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
+const oneOf = (list, value) => (list.includes(value) ? value : 'pending');
+
+function toScoredSeries(raw) {
+  const n = count(raw?.n);
+  if (!SCORE_KINDS.includes(raw?.kind) || !SYMBOL.test(raw?.id) || n === null) return null;
+  return {
+    kind: raw.kind, id: raw.id, label: text(raw?.label), n,
+    skill: num(raw?.skill), coverage: share(raw?.coverage), hitRate: share(raw?.hitRate),
+    accuracy: oneOf(ACCURACY, raw?.accuracy), calibration: oneOf(CALIBRATION, raw?.calibration),
+  };
+}
+
+/** { generatedAt, confidence, minPoints, overall, series } from forecast-scorecard.json, or null when unusable. */
+export function parseScorecard(raw) {
+  if (!Array.isArray(raw?.series)) return null;
+  const series = raw.series.map(toScoredSeries).filter(Boolean);
+  const confidence = num(raw?.confidence);
+  return {
+    generatedAt: num(raw?.generatedAt),
+    confidence: confidence > 0 && confidence < 1 ? confidence : null,
+    minPoints: Number.isInteger(raw?.minPoints) && raw.minPoints > 0 ? raw.minPoints : DEFAULT_MIN_POINTS,
+    overall: {
+      n: count(raw?.overall?.n) ?? series.reduce((sum, s) => sum + s.n, 0),
+      coverage: share(raw?.overall?.coverage),
+      graded: count(raw?.overall?.graded) ?? 0,
+      beatsNaive: count(raw?.overall?.beatsNaive) ?? 0,
+    },
+    series,
+  };
+}
+
 const pending = new Map();
 
 /** The parsed file at `url`, fetched once per page; null when it cannot be loaded or parsed. */
@@ -107,3 +146,4 @@ export function loadOnce(url, parse) {
 export const loadBonds = () => loadOnce('/data/bonds.json', parseBonds);
 export const loadMovers = () => loadOnce('/data/movers.json', parseMovers);
 export const loadForecasts = () => loadOnce('/data/forecasts.json', parseForecasts);
+export const loadScorecard = () => loadOnce('/data/forecast-scorecard.json', parseScorecard);

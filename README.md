@@ -1164,6 +1164,7 @@ One detail is worth knowing. With the `file` build format, Astro reports the hom
 | Yield curve | `YieldCurve` | `/data/bonds.json` | Hourly |
 | Markets table | `MarketsTable` | Snapshot, then `/data/markets.json` | Re-checked every two minutes in the browser |
 | Market forecast | `MarketForecast` | `/data/forecasts.json` | Daily |
+| Forecast scorecard | `ForecastScorecard` | `/data/forecast-scorecard.json` | Daily |
 | Sector heatmap | `SectorHeatmap` | `/data/wickline.json` | Every 15 minutes |
 | Stock explorer | `StockExplorer` | `/data/stocks.json`, and `/data/intraday.json` on first use of an intraday range | Server schedule |
 | Index movers | `IndexMovers` | `/data/movers.json` | Every 15 minutes while each market trades |
@@ -1184,7 +1185,7 @@ The home page is built once, but most of what it shows changes during the day. R
 | `/data/wickline.json` | `scripts/publish-home-wickline.js` | `lib/wickline.js` |
 | `/data/policy.json` | the policy publisher (RBI, MoSPI and calendar feeds) | `lib/policy.js` |
 | `/data/forecasts.json` | the forecast publisher (TimesFM) | `MarketForecast`, `MacroCharts`, `lib/insights.js` |
-| `/data/forecast-scorecard.json` | the forecast publisher (grades past forecasts against realized closes) | none yet |
+| `/data/forecast-scorecard.json` | the forecast publisher (grades past forecasts against realized closes) | `ForecastScorecard`, `lib/insights.js` |
 | `/data/stocks.json`, `/data/intraday.json` | the stocks publisher | `lib/stocks.js`, `lib/stockIntraday.js` |
 | `/data/charts/*.svg` | the server-side chart renderer | Linked as static copies of the charts |
 | `/briefings/{hourly,daily}/index.json` | the briefing runs | `BriefingFeed.astro`, `lib/briefings.js` |

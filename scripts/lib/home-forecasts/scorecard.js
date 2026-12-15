@@ -3,7 +3,7 @@
  *
  * forecasts.json is overwritten every day, so the forecasts themselves are kept in a ledger
  * (data/forecast-ledger.json): one entry per series and issue date,
- *   { kind: 'daily' | 'macro', id, issued, base, engine, issuedAt,
+ *   { kind: 'daily' | 'macro', id, label, issued, base, engine, issuedAt,
  *     steps: [{ step, value, lower, upper, target, actual }] }
  * `issued` is the date (daily) or period (macro) of the last observation the forecast was made from and
  * `base` is that observation. A step is resolved the first time the series history contains its outcome:
@@ -63,7 +63,8 @@ export function recordForecasts(entries, forecasts, now) {
     const last = history.at(-1);
     const steps = stepsOf(kind, raw);
     if (!last || steps.length === 0) continue;
-    const entry = { kind, id, issued: last[0], base: last[1], engine: section.engine ?? null, issuedAt: now, steps };
+    const label = typeof raw.label === 'string' ? raw.label : null;
+    const entry = { kind, id, label, issued: last[0], base: last[1], engine: section.engine ?? null, issuedAt: now, steps };
     if (known.has(entryKey(entry))) continue;
     known.add(entryKey(entry));
     added.push(entry);
@@ -132,20 +133,21 @@ export function summarize(entries, confidence) {
     for (const s of e.steps) {
       if (!isNum(s.actual)) continue;
       const key = `${e.kind}:${e.id}`;
-      const list = groups.get(key) ?? { kind: e.kind, id: e.id, points: [] };
+      const list = groups.get(key) ?? { kind: e.kind, id: e.id, label: e.label ?? null, points: [] };
       list.points.push({ value: s.value, lower: s.lower, upper: s.upper, actual: s.actual, base: e.base });
       groups.set(key, list);
     }
   }
   const series = [...groups.values()]
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id))
-    .map(({ kind, id, points }) => {
+    .map(({ kind, id, label, points }) => {
       const m = metrics(points);
-      return { kind, id, ...roundMetrics(m), ...grade(m, confidence) };
+      return { kind, id, label, ...roundMetrics(m), ...grade(m, confidence) };
     });
   const all = metrics([...groups.values()].flatMap((g) => g.points));
   return {
     confidence,
+    minPoints: MIN_GRADED_POINTS,
     series,
     overall: {
       n: all.n,

@@ -41,6 +41,8 @@ test('recordForecasts stores one entry per series and issue date, anchored on th
   const macro = entries.find((e) => e.kind === 'macro');
   assert.deepEqual({ id: macro.id, issued: macro.issued, base: macro.base }, { id: 'cpi', issued: '2026-10', base: 6 });
   assert.equal(macro.steps[0].target, '2026-11');
+  assert.equal(macro.label, 'CPI', 'macro series keep their display label');
+  assert.equal(daily.label, null);
 });
 
 test('recordForecasts does not duplicate a forecast re-published with the same last close, and does not mutate', () => {
@@ -105,8 +107,15 @@ test('summarize grades accuracy against the no-change baseline, coverage and dir
   assert.equal(byId.FLAT.coverage, 0);
   assert.equal(byId.FLAT.accuracy, 'trails-naive', 'matching the baseline is not beating it');
   assert.equal(byId.FLAT.calibration, 'too-narrow');
+  assert.equal(summary.minPoints, MIN_GRADED_POINTS, 'the page needs the threshold to explain a pending grade');
   assert.equal(summary.overall.beatsNaive, 1);
   assert.equal(summary.overall.graded, 2);
+});
+
+test('summarize carries the display label of a series', () => {
+  const entry = { ...scored('cpi', 'p0', 5, [[1, 5, 4, 6, 5.5]]), kind: 'macro', label: 'CPI inflation' };
+  assert.equal(summarize([entry], 0.8).series[0].label, 'CPI inflation');
+  assert.equal(summarize([scored('X', 'd0', 1, [[1, 1, 0, 2, 1]])], 0.8).series[0].label, null);
 });
 
 test('summarize holds back a grade until enough points are scored, and ignores unresolved steps', () => {
