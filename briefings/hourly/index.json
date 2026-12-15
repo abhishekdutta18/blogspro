@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips marginally as US trade talks temper optimism",
+    "date": "2026-12-15",
+    "timestamp": 1797330802788,
+    "excerpt": "Indian equities edged lower on the day, with the Nifty 50 down 0.12% and the Sensex down 0.17%. Weakening US equities, a firmer rupee and subdued commodity prices set a cautious tone for tomorrow.",
+    "fileName": "swarm-hourly-1797330802025.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "Morning Brief 15 Dec 2026 Pre Market Setup India",
     "date": "2026-12-15",
     "timestamp": 1797302064850,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Evening Wrap 28 Nov 2026 Global and India Markets",
-    "date": "2026-11-28",
-    "timestamp": 1795883640195,
-    "excerpt": "Global equities closed higher on Friday while India saw broad declines across benchmarks and sectors. The rupee weakened slightly against the dollar as US yields rose and gold rallied. Bitcoin remains live while Indian markets are closed.",
-    "fileName": "swarm-hourly-1795883639463.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
