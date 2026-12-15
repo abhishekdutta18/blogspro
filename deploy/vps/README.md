@@ -142,6 +142,14 @@ cd /var/www/blogspro && npx playwright install chromium     # as ubuntu: ~/.cach
 sudo npx playwright install-deps chromium                     # system libraries via apt (one time)
 ```
 
+## How code reaches the VPS
+
+The `BlogsPro CI` deploy (`.github/workflows/deploy.yml`, on every push to `main` once the tests pass) copies the built
+site, the legacy pages and `scripts/` into `/var/www/blogspro`. Everything the pulse and the data timers run comes from
+`scripts/`, so a merged fix goes live on the next timer run with no manual copy. The scripts sync never deletes, and
+leaves out `__tests__/`, `test_*` files, `.governor/` and `._*`. Changes outside those paths (`deploy/vps/*.service`,
+`*.timer`, `run-data.sh` in `/opt/blogspro-pulse`, new npm dependencies, `.env`) are still installed by hand.
+
 ## Homepage data files
 
 Nine timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
