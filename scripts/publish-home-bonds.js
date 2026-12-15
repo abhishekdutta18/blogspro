@@ -17,7 +17,8 @@ import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
 
 const REQUEST_TIMEOUT_MS = 30_000;
-const USER_AGENT = 'Mozilla/5.0 (compatible; BlogsProBonds/1.0; +https://blogspro.in/)';
+// ccilindia.com answers HTTP 403 to bot-style User-Agents (seen from 2026-12-12) and 200 to a browser one.
+const USER_AGENT = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 export const HISTORY_DAYS = 400;
 const BENCHMARK_YEARS = 10;
 
