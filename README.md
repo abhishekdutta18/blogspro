@@ -1184,6 +1184,7 @@ The home page is built once, but most of what it shows changes during the day. R
 | `/data/wickline.json` | `scripts/publish-home-wickline.js` | `lib/wickline.js` |
 | `/data/policy.json` | the policy publisher (RBI, MoSPI and calendar feeds) | `lib/policy.js` |
 | `/data/forecasts.json` | the forecast publisher (TimesFM) | `MarketForecast`, `MacroCharts`, `lib/insights.js` |
+| `/data/forecast-scorecard.json` | the forecast publisher (grades past forecasts against realized closes) | none yet |
 | `/data/stocks.json`, `/data/intraday.json` | the stocks publisher | `lib/stocks.js`, `lib/stockIntraday.js` |
 | `/data/charts/*.svg` | the server-side chart renderer | Linked as static copies of the charts |
 | `/briefings/{hourly,daily}/index.json` | the briefing runs | `BriefingFeed.astro`, `lib/briefings.js` |
