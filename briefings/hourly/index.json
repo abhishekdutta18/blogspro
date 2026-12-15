@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe slides, US markets wobble, Indian indices brace for mixed open",
+    "date": "2026-12-15",
+    "timestamp": 1797352396125,
+    "excerpt": "European equities fell sharply while US indices traded mixed, with the S&P 500 down 0.23% and the Nasdaq up 0.40%. Indian markets closed marginally lower, and the data suggest a cautious start for tomorrow’s session.",
+    "fileName": "swarm-hourly-1797352395288.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips marginally as US trade talks temper optimism",
     "date": "2026-12-15",
     "timestamp": 1797330802788,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "Morning brief 29 Nov 2026: Nifty closed lower as global risk appetite stayed mixed ahead of key data",
-    "date": "2026-11-29",
-    "timestamp": 1795919550371,
-    "excerpt": "The Nifty 50 closed at 25607.20 points, down 1.07% on Friday as broad selling extended across domestic benchmarks. The Sensex fell 1.17% to 83339.26 points while the Nifty Bank shed 0.78% to 63040.90 points, indicating that neither the broader market nor the financial bloc escaped the risk-off tone. The Nifty IT index dropped 1.88% to 32758.10 points, reflecting continued pressure on technology valuations. India VIX closed at 16.55 points, down 1.75%, suggesting that while implied volatility eased slightly from the prior session, the fear gauge remains elevated.",
-    "fileName": "swarm-hourly-1795919549623.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
