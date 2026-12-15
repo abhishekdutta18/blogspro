@@ -1,5 +1,17 @@
 [
   {
+    "title": "Morning Brief 15 Dec 2026 Pre Market Setup India",
+    "date": "2026-12-15",
+    "timestamp": 1797302064850,
+    "excerpt": "Global risk assets closed lower on Monday as AI concerns and macro headwinds weighed, while Indian markets ended mixed with weak breadth. Asian futures and currencies will guide the opening tone amid volatile FPI positioning and upcoming US data.",
+    "fileName": "swarm-hourly-1797302064068.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Europe and US close higher, Indian markets poised for muted open",
     "date": "2026-12-14",
     "timestamp": 1797266015659,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Indian markets tumble as rupee weakens, oil rises and global risk appetite shifts",
-    "date": "2026-11-28",
-    "timestamp": 1795861948123,
-    "excerpt": "The Nifty 50 and Sensex ended the week in the red, snapping a four‑week rally amid a weaker rupee and higher crude prices. Global equity gains and a modest drop in India VIX offered limited support, leaving investors cautious ahead of next week.",
-    "fileName": "swarm-hourly-1795861947371.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
