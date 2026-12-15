@@ -125,6 +125,16 @@ jobs:
           rsync -az --exclude sitemap.xml --exclude robots.txt -e "$SSH" frontend/dist/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
           rsync -azR -e "$SSH" $LEGACY_PATHS "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
 
+      - name: Sync pipeline scripts
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # The pulse and the homepage data timers (deploy/vps/) run node from $WEB_ROOT/scripts, which the site
+          # sync above does not carry: a merged fix never reached them, and bonds.json stayed stale for four days.
+          # No --delete: the VPS keeps one-off scripts of its own. Tests and local tool journals stay out. The
+          # build job has already run the pipeline tests, so only code that passed them is copied.
+          rsync -az --exclude '__tests__/' --exclude 'test_*' --exclude '.governor/' --exclude '._*' \
+            -e "$SSH" scripts/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/scripts/"
+
       - name: Smoke check
         run: |
           # Public pages, plus admin modules that 404'd while deploys were silently skipped:
