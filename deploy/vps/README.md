@@ -152,7 +152,7 @@ Nine timers publish files the homepage loads in the browser. Each runs `run-data
 |-------|-------|--------|---------|
 | `blogspro-markets.timer` | 5 min | `data/markets.json` | Yahoo chart API (17 instruments, quote plus today's 5-minute bars) |
 | `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
-| `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history |
+| `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history. Each CCIL page is read with a plain fetch, then headless Chrome (same browser as the PDFs); if CCIL still fails, tenor yields come from worldgovernmentbonds.com (Chrome only) and `tenorsSource` says so. The curve and history have no second source and keep their last good copy |
 | `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
 | `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
 | `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
