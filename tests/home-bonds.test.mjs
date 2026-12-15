@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseTenorwise, parseZcyc, bucketYears, nssYield, zcycCurve, isoDay, CCIL_SOURCES } from '../scripts/lib/home-bonds/ccil.js';
-import { publishHomeBonds, mergeHistory, HISTORY_DAYS } from '../scripts/publish-home-bonds.js';
+import { publishHomeBonds, mergeHistory, failureReason, HISTORY_DAYS } from '../scripts/publish-home-bonds.js';
 
 const fixture = (name) => fs.readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8');
 const TENORWISE = fixture('ccil-tenorwise-indicative-yields.html');
@@ -72,8 +72,46 @@ test('publishHomeBonds writes the curve and keeps the last good file when CCIL f
   assert.equal(saved.tenors.gsec.length, 8);
   assert.equal(saved.history.length, 2);
 
-  const second = await publishHomeBonds({ out, fetchImpl: async () => ({ ok: false, status: 503 }), now: 2 });
+  const second = await publishHomeBonds({ out, fetchImpl: async () => ({ ok: false, status: 503 }), now: 2, retryDelayMs: 0 });
   assert.equal(second.written, false);
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), saved);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('failureReason shows the network cause that Node hides behind "fetch failed"', () => {
+  const tls = new TypeError('fetch failed', { cause: Object.assign(new Error('unable to verify the first certificate'), { code: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE' }) });
+  assert.equal(failureReason(tls), 'UNABLE_TO_VERIFY_LEAF_SIGNATURE: unable to verify the first certificate');
+  assert.equal(failureReason(new Error('HTTP 403')), 'HTTP 403');
+});
+
+test('publishHomeBonds retries a flaky CCIL fetch, but not a refusal, and logs the real reason', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-bonds-'));
+  const out = path.join(dir, 'bonds.json');
+  const pages = { [CCIL_SOURCES.tenorwise]: TENORWISE, [CCIL_SOURCES.zcyc]: ZCYC };
+  const warnings = [];
+  t.mock.method(console, 'warn', (line) => warnings.push(line));
+
+  const calls = new Map();
+  const flaky = async (url, init) => {
+    assert.match(init.headers.Accept, /text\/html/);
+    const n = (calls.get(url) ?? 0) + 1;
+    calls.set(url, n);
+    if (n < 3) throw new TypeError('fetch failed', { cause: Object.assign(new Error('Connect Timeout Error'), { code: 'UND_ERR_CONNECT_TIMEOUT' }) });
+    return { ok: true, text: async () => pages[url] };
+  };
+  const ok = await publishHomeBonds({ out, fetchImpl: flaky, now: 1, retryDelayMs: 0 });
+  assert.deepEqual(ok.fresh, ['tenors', 'zcyc']);
+  assert.equal(calls.get(CCIL_SOURCES.zcyc), 3);
+
+  let refused = 0;
+  const blocked = await publishHomeBonds({ out, fetchImpl: async () => { refused += 1; return { ok: false, status: 403 }; }, now: 2, retryDelayMs: 0 });
+  assert.equal(blocked.written, false);
+  assert.equal(refused, 2, 'one try per page, no retry on 403');
+  assert.ok(warnings.some((w) => w.includes('HTTP 403 (after 1 try)')));
+
+  const challenge = '<html><head><title>Just a moment...</title></head><body></body></html>';
+  await publishHomeBonds({ out, fetchImpl: async () => ({ ok: true, text: async () => challenge }), now: 3, retryDelayMs: 0 });
+  assert.ok(warnings.some((w) => w.includes('no data on the page (page title: "Just a moment...")')));
+
   fs.rmSync(dir, { recursive: true, force: true });
 });
