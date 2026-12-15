@@ -77,3 +77,17 @@ test('publishHomeBonds writes the curve and keeps the last good file when CCIL f
   assert.deepEqual(JSON.parse(fs.readFileSync(out, 'utf8')), saved);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('publishHomeBonds requests CCIL with a browser User-Agent (CCIL answers 403 to a bot-style one)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-bonds-'));
+  const pages = { [CCIL_SOURCES.tenorwise]: TENORWISE, [CCIL_SOURCES.zcyc]: ZCYC };
+  const agents = [];
+  const fetchImpl = async (url, init) => {
+    agents.push(init.headers['User-Agent']);
+    return { ok: true, text: async () => pages[url] };
+  };
+  await publishHomeBonds({ out: path.join(dir, 'bonds.json'), fetchImpl, now: 1 });
+  assert.equal(agents.length, 2);
+  agents.forEach((ua) => assert.match(ua, /^Mozilla\/5\.0 \(Macintosh; .*Chrome\/\d+/));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
