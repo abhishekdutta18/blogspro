@@ -152,7 +152,7 @@ leaves out `__tests__/`, `test_*` files, `.governor/` and `._*`. Changes outside
 
 ## Homepage data files
 
-Nine timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
+Ten timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
 `/var/www/blogspro/data/` atomically and copies the result to the web VPS. Only the forecasts job uses a model
 (Google TimesFM through BigQuery `AI.FORECAST`, billed to project `blogspro-ai`); the rest only fetch data.
 
@@ -162,6 +162,7 @@ Nine timers publish files the homepage loads in the browser. Each runs `run-data
 | `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
 | `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history. Each CCIL page is read with a plain fetch, then headless Chrome (same browser as the PDFs); if CCIL still fails, tenor yields come from worldgovernmentbonds.com (Chrome only) and `tenorsSource` says so. The curve and history have no second source and keep their last good copy |
 | `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
+| `blogspro-data@macros.timer` | daily 02:15 UTC | `data/macros.json` | Top-10 economies (US, China, Germany, Japan, India, UK, France, Italy, Canada, Brazil), six indicators each. World Bank WDI API (real GDP growth, CPI inflation, unemployment, current account; yearly, latest published year), IMF DataMapper (government gross debt, yearly, years before the current one only), BIS `WS_CBPOL` SDMX API (policy rate with its date; Germany, France and Italy carry the ECB rate). No keys. Each indicator keeps its last good copy when its source fails; a country a source lacks is `null` with a `reason` |
 | `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
 | `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
 | `blogspro-data@stocks.timer` | 15 min | `data/stocks.json` | Wickline `/api/heatmap?market=IN` (the 100 largest NSE stocks: quote and 1W/1M/3M/1Y returns, every run) and `/api/yahoo/chart` per stock (130 daily closes, refetched once a day because the endpoint always returns the full history, about 1 MB a stock) |
@@ -180,6 +181,7 @@ sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* 
 sudo systemctl daemon-reload
 sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
   blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
+  blogspro-data@macros.timer \
   blogspro-data@wickline.timer blogspro-data@stocks.timer blogspro-data@intraday.timer \
   blogspro-data@calendar.timer blogspro-data@nse-holidays.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager

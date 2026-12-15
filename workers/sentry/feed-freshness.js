@@ -114,6 +114,19 @@ export const FEEDS = Object.freeze([
       { id: "file", label: "intraday bars", maxAgeMs: HOUR, at: (j) => finitePositive(j?.fetchedAt), active: intradayActive },
     ],
   },
+  {
+    file: "macros.json", // blogspro-data@macros.timer, daily; each indicator keeps its last good copy when its source fails
+    checks: [
+      { id: "file", label: "file", maxAgeMs: 50 * HOUR, at: (j) => finitePositive(j?.generatedAt) },
+      {
+        id: "sources", label: "oldest source", maxAgeMs: 50 * HOUR, // World Bank / IMF / BIS; a never-fetched source has no time
+        at: (j) => {
+          const times = Object.values(j?.sections ?? {}).map((s) => s?.fetchedAt);
+          return times.length > 0 && times.every((t) => finitePositive(t) !== null) ? Math.min(...times) : null;
+        },
+      },
+    ],
+  },
 ]);
 
 /** "47m", "3h 05m", "2d 2h". */
