@@ -30,6 +30,10 @@ function freshFiles(now = NOW) {
     "markets/fx.json": { generatedAt: now - 5 * MIN },
     "markets/commodities.json": { generatedAt: now - 5 * MIN },
     "markets/crypto.json": { generatedAt: now - 5 * MIN, items: [{ symbol: "SOLUSDT", asOf: now - 4 * MIN }] },
+    "macros.json": {
+      generatedAt: now - 3 * HOUR,
+      sections: { gdpGrowth: { fetchedAt: now - 3 * HOUR, error: null }, policyRate: { fetchedAt: now - 3 * HOUR, error: null }, debt: { fetchedAt: now - 27 * HOUR, error: "HTTP 503" } },
+    },
   };
 }
 
@@ -37,7 +41,7 @@ const problemsFor = (files, now = NOW, missing = []) =>
   findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "macros.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -66,6 +70,23 @@ test("a missing, unreadable or timestamp-less file is a problem, not a crash", (
   const problems = problemsFor(files);
   assert.match(problems.get("bonds.json:file"), /could not be read/);
   assert.match(problems.get("forecasts.json:file"), /no timestamp/);
+});
+
+test("the daily macro feed tolerates one missed run but not two, and watches its oldest source apart from the file", () => {
+  const files = freshFiles();
+  files["macros.json"].generatedAt = NOW - 49 * HOUR;
+  assert.deepEqual([...problemsFor(files).keys()], [], "49h is inside the 50h limit");
+  files["macros.json"].generatedAt = NOW - 51 * HOUR;
+  assert.match(problemsFor(files).get("macros.json:file"), /2d 3h ago \(limit 2d 2h\)/);
+
+  const oneSource = freshFiles();
+  oneSource["macros.json"].sections.debt.fetchedAt = NOW - 52 * HOUR; // the file is new: the other sources answered
+  assert.deepEqual([...problemsFor(oneSource).keys()], ["macros.json:sources"]);
+  assert.match(problemsFor(oneSource).get("macros.json:sources"), /oldest source last updated 2d 4h ago/);
+
+  const neverFetched = freshFiles();
+  neverFetched["macros.json"].sections.debt.fetchedAt = null;
+  assert.match(problemsFor(neverFetched).get("macros.json:sources"), /no timestamp/);
 });
 
 test("Wickline's heatmap and calendar are checked apart, and stock histories on their daily cycle", () => {
