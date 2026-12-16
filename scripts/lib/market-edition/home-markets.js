@@ -9,7 +9,7 @@
  * `symbol` is the homepage's own label (e.g. 'NSE:NIFTY'). A quote that fails keeps its previous row, with
  * its own older `asOf`, so one bad fetch never blanks a figure or passes old data off as new.
  */
-import { marketStatus } from './market-data.js';
+import { exchangeDate, marketStatus, sessionChange } from './market-data.js';
 
 // The India 10-year G-Sec is left out on purpose: there is no reliable free quote for it.
 export const HOME_INSTRUMENTS = Object.freeze([
@@ -150,33 +150,55 @@ function rangeWith(range, price) {
   return { dayLow: Math.min(range.low, price), dayHigh: Math.max(range.high, price) };
 }
 
+/** Whether a Yahoo symbol is a currency pair, whose daily closes cannot be trusted. */
+export const isCurrency = (yahooSymbol = '') => yahooSymbol.endsWith('=X');
+
+/** One bar per exchange-timezone day, built from intraday bars in time order. */
+function dailyFromIntraday(bars, timeZone) {
+  const byDay = new Map();
+  for (const bar of bars) {
+    const day = exchangeDate(bar.t, timeZone);
+    byDay.set(day, [...(byDay.get(day) ?? []), bar]);
+  }
+  return [...byDay.values()].map((list) => {
+    const { open, low, high } = barRange(list);
+    return { t: list.at(-1).t, open, high, low, close: list.at(-1).close };
+  });
+}
+
+const barsOf = (fetched) => (fetched?.ok && Array.isArray(fetched.bars) ? fetched.bars : []);
+
+/** The quote's figures from one bar per session; all unknown (null) without an earlier session to compare with. */
+function betweenSessions(quote, sessions) {
+  const measured = sessionChange(quote, sessions, 1);
+  // sessionChange reports an open only when the newest bar is the quote's own session.
+  const range = measured.open === null ? { dayLow: null, dayHigh: null } : rangeWith(sessions.at(-1), quote.price);
+  return { ...measured, ...range };
+}
+
 /**
  * The quote with its open, day range and change all taken from one session, so they agree with each other
- * and with the chart. `quote` is an intraday quote fetched with bars; `daily` is the same instrument's
- * DAILY_BARS quote, only needed when the intraday window has no bars.
+ * and with the chart. `quote` is an intraday quote fetched with bars; `daily` (DAILY_BARS) and `recent`
+ * (FIVE_DAY_BARS) are the same instrument's, only needed when the intraday window has no bars.
  * - Intraday bars present: open from the first bar; the range is Yahoo's day high/low when it covers every
  *   bar (the exchange's official figures), else the bars' own extremes (Yahoo's can belong to another day).
- * - No intraday bars (a closed futures market at the weekend, whose 1-day window is the session that has
- *   not opened, so Yahoo's previous close equals the price): the last daily bar is the session and the
- *   bar before it gives the previous close.
+ * - No intraday bars (a closed futures market at the weekend, or FX after the day rolls, where Yahoo's
+ *   previous close equals the price or belongs to a session with no trades): the change is measured from
+ *   the last session dated before the quote's own (sessionChange).
+ *   Currencies take those sessions from the five-day intraday bars, because Yahoo's FX daily closes are
+ *   wrong (EUR/INR 14 Dec 2026: daily 96.699, last traded 99.045); everything else from the daily bars.
  * - Neither: change, open and range are unknown (null) rather than a made-up 0%.
  * The bars themselves are dropped; the file carries `points` only.
  */
-export function sessionQuote(quote, daily = null) {
+export function sessionQuote(quote, daily = null, recent = null) {
   const { bars = [], ...rest } = quote;
   if (bars.length > 0) {
     const own = barRange(bars);
     const official = finite(quote.dayLow) && finite(quote.dayHigh) && quote.dayLow <= own.low && quote.dayHigh >= own.high;
     return { ...rest, open: own.open, ...rangeWith(official ? { low: quote.dayLow, high: quote.dayHigh } : own, quote.price) };
   }
-  const days = daily?.ok && Array.isArray(daily.bars) ? daily.bars : [];
-  if (days.length >= 2) {
-    const last = days.at(-1);
-    const prevClose = days.at(-2).close;
-    const change = quote.price - prevClose;
-    return { ...rest, prevClose, change, changePct: (change / prevClose) * 100, open: last.open, ...rangeWith(last, quote.price) };
-  }
-  return { ...rest, change: null, changePct: null, open: null, dayLow: null, dayHigh: null };
+  const sessions = isCurrency(quote.symbol) ? dailyFromIntraday(barsOf(recent), quote.exchangeTz || 'UTC') : barsOf(daily);
+  return betweenSessions(rest, sessions);
 }
 
 /**
