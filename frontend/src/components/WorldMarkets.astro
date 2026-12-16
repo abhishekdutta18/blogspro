@@ -1,6 +1,6 @@
 ---
 /**
- * WorldMarkets — the ten largest economies' equity indices grouped by country, then currencies, commodities
+ * WorldMarkets — the second half of the homepage Markets section (below MarketsTable and MarketForecast): the ten largest economies' equity indices grouped by country, then currencies, commodities
  * and crypto. Rows are built from the instrument universe (scripts/lib/market-edition/home-universe.js), so
  * names cannot drift from what the publishers fetch, and start as dashes: nothing here is a made-up snapshot.
  * Core instruments fill from /data/markets.json (lib/markets.js, shared with the strip and table); the rest
@@ -9,6 +9,7 @@
  * label says the figures are unavailable.
  */
 import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, GROUPS, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
+import { marketAssets } from '../data/marketData';
 
 interface Row { symbol: string; name: string; group: string; region: string }
 
@@ -21,12 +22,16 @@ const economies = ECONOMIES
   .map((region) => ({ region, title: REGIONS[region as keyof typeof REGIONS], rows: inGroup('indices').filter((row) => row.region === region) }))
   .filter((economy) => economy.rows.length > 0);
 
-const otherGroups = GROUPS.filter((group) => group.id !== 'indices').map((group) => ({ ...group, rows: inGroup(group.id) }));
+// The table above already lists these, so currencies, commodities and crypto do not repeat them here.
+const inTable = new Set(marketAssets.map((asset) => asset.symbol));
+const otherGroups = GROUPS.filter((group) => group.id !== 'indices')
+  .map((group) => ({ ...group, rows: inGroup(group.id).filter((row) => !inTable.has(row.symbol)) }))
+  .filter((group) => group.rows.length > 0);
 ---
 
-<section id="world-markets" class="pt-16 scroll-mt-6" aria-labelledby="world-markets-heading">
+<section id="world-markets" class="pt-10 scroll-mt-6" aria-labelledby="world-markets-heading">
   <div class="section-head">
-    <h2 id="world-markets-heading" class="section-title">World markets</h2>
+    <h3 id="world-markets-heading" class="font-serif text-xl font-semibold">World markets</h3>
     <span class="text-sm text-ink-3" data-world-label>Loading…</span>
   </div>
   <p class="mb-6 text-sm text-ink-3">

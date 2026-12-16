@@ -162,6 +162,7 @@ export function createDetailChart(figure) {
     const { item } = state;
     const ready = hasChart(item);
     empty.hidden = ready;
+    if (!ready) empty.textContent = `No intraday prices for ${state.name} right now.`;
     svg.toggleAttribute('hidden', !ready); // SVG elements have no .hidden property
     hideCrosshair();
     if (!ready) {
@@ -175,7 +176,7 @@ export function createDetailChart(figure) {
     svg.setAttribute('aria-label', summary(state.name, item));
     controls.setModel({
       entries: state.entries, positions: item.points.map(([t]) => state.geo.x(t)),
-      meta: { title: `${state.name} today, 5-minute closes`, units: unitsOf(item.fmt), source: 'BlogsPro markets feed (data/markets.json); times in IST', xHeader: 'time_utc' },
+      meta: { title: `${state.name}, latest session, 5-minute closes`, units: unitsOf(item.fmt), source: 'BlogsPro markets feed (data/markets.json); times in IST', xHeader: 'time_utc' },
     });
   }
 
