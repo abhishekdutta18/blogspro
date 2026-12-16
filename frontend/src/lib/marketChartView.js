@@ -5,9 +5,11 @@
  * All text goes in with textContent; colours come from the theme tokens in global.css (.mc-* classes).
  */
 import {
-  scaleLinear, valueDomain, linePath, areaPath, valueTicks, timeTicks, nearestIndex,
-  formatChartValue, formatIstTime, changeFromClose, direction,
+  scaleLinear, valueDomain, linePath, areaPath, valueTicks, timeTicks,
+  formatChartValue, formatIstTime, changeFromClose, direction, unitsOf,
 } from './marketChart.js';
+import { chartHeight } from './chartData.js';
+import { createChartControls } from './chartControls.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SPARK = { width: 80, height: 24, pad: 3 };
@@ -73,7 +75,8 @@ function referenceLine(item, y, plot) {
 
 // Draws the chart at `width` px and returns what the crosshair needs.
 function drawDetail(svg, item, width) {
-  const plot = { left: DETAIL.left, right: width - DETAIL.right, top: DETAIL.top, bottom: DETAIL.height - DETAIL.bottom };
+  const height = chartHeight(width, DETAIL.height);
+  const plot = { left: DETAIL.left, right: width - DETAIL.right, top: DETAIL.top, bottom: height - DETAIL.bottom };
   const { points } = item;
   const x = scaleLinear([points[0][0], points.at(-1)[0]], [plot.left, plot.right]);
   const y = scaleLinear(valueDomain(points, item.prevClose), [plot.bottom, plot.top]);
@@ -83,10 +86,10 @@ function drawDetail(svg, item, width) {
   const crossLine = svgEl('line', { class: 'mc-cross-line', y1: plot.top, y2: plot.bottom });
   const crossDot = svgEl('circle', { class: `mc-dot mc-ring ${tone}`, r: 4 });
   cross.append(crossLine, crossDot);
-  const hit = svgEl('rect', { class: 'mc-hit', x: plot.left, y: 0, width: plot.right - plot.left, height: DETAIL.height, 'data-export': 'skip' });
-  svg.setAttribute('viewBox', `0 0 ${width} ${DETAIL.height}`);
+  const hit = svgEl('rect', { class: 'mc-hit', x: plot.left, y: 0, width: plot.right - plot.left, height, 'data-export': 'skip' });
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('width', width);
-  svg.setAttribute('height', DETAIL.height);
+  svg.setAttribute('height', height);
   svg.replaceChildren(
     ...axes(item, x, y, plot),
     ...referenceLine(item, y, plot),
@@ -105,28 +108,38 @@ function summary(name, item) {
   const change = changeFromClose(item.last ?? values.at(-1), item.prevClose, item.fmt);
   return `${name}, today in 5-minute closes: from ${fmt(values[0])} to ${fmt(values.at(-1))}` +
     `${change ? ` (${change} on the previous close)` : ''}; high ${fmt(Math.max(...values))}, low ${fmt(Math.min(...values))}.` +
-    ' Use the left and right arrow keys to read prices.';
+    ' Use the left and right arrow keys, or the buttons below, to read prices.';
+}
+
+/** The 5-minute closes as controls entries: IST time, formatted price, move on the previous close. */
+function detailEntries(name, item) {
+  return item.points.map(([t, v]) => {
+    const change = changeFromClose(v, item.prevClose, item.fmt);
+    return {
+      x: t, y: v, series: name, xLabel: `${formatIstTime(t)} IST`, xValue: new Date(t * 1000).toISOString(),
+      value: formatChartValue(v, item.fmt), change: change ? `${change} vs previous close` : '', kind: 'actual',
+    };
+  });
 }
 
 /**
  * Wires the [data-market-detail] figure. Returns { show(item, name), unavailable() }; `show` redraws for a
- * new instrument or a newer file and on resize, keeping the crosshair keyboard- and pointer-driven.
+ * new instrument or a newer file and on resize. Selection, readout, buttons and exports: lib/chartControls.js.
  */
 export function createDetailChart(figure) {
   const q = (name) => figure.querySelector(`[data-detail-${name}]`);
   const [plotBox, svg, tip, tipValue, tipLabel, empty] = ['plot', 'svg', 'tip', 'tip-value', 'tip-label', 'empty'].map(q);
-  const state = { item: null, name: '', geo: null, index: -1 };
+  const state = { item: null, name: '', geo: null, entries: [] };
 
   function hideCrosshair() {
-    state.index = -1;
     if (state.geo) state.geo.cross.setAttribute('visibility', 'hidden');
     tip.hidden = true;
   }
 
-  function setActive(index) {
-    const { item, geo } = state;
-    if (!geo || index < 0) return;
-    state.index = index;
+  // The tooltip is for a mouse; touch and keyboard read the readout bar.
+  function setActive(index, { source }) {
+    const { item, geo, entries } = state;
+    if (!geo || !entries[index]) return;
     const [t, v] = item.points[index];
     const cx = geo.x(t);
     geo.crossLine.setAttribute('x1', cx);
@@ -134,14 +147,16 @@ export function createDetailChart(figure) {
     geo.crossDot.setAttribute('cx', cx);
     geo.crossDot.setAttribute('cy', geo.y(v));
     geo.cross.setAttribute('visibility', 'visible');
-    tipValue.textContent = formatChartValue(v, item.fmt);
-    const change = changeFromClose(v, item.prevClose, item.fmt);
-    tipLabel.textContent = `${formatIstTime(t)} IST${change ? ` · ${change}` : ''}`;
-    tip.hidden = false;
+    tip.hidden = source !== 'mouse';
+    if (tip.hidden) return;
+    tipValue.textContent = entries[index].value;
+    tipLabel.textContent = [entries[index].xLabel, entries[index].change].filter(Boolean).join(' · ');
     const maxLeft = plotBox.clientWidth - tip.offsetWidth;
     const left = cx + TIP_GAP + tip.offsetWidth > geo.plot.right ? cx - TIP_GAP - tip.offsetWidth : cx + TIP_GAP;
     tip.style.left = `${Math.max(0, Math.min(maxLeft, left))}px`;
   }
+
+  const controls = createChartControls(figure, { plotBox, svg, onSelect: setActive, onClear: hideCrosshair });
 
   function draw() {
     const { item } = state;
@@ -151,29 +166,19 @@ export function createDetailChart(figure) {
     hideCrosshair();
     if (!ready) {
       state.geo = null;
+      state.entries = [];
+      controls.setModel({ entries: [], positions: [], meta: {} });
       return;
     }
     state.geo = drawDetail(svg, item, Math.max(plotBox.clientWidth, DETAIL.right + 120));
+    state.entries = detailEntries(state.name, item);
     svg.setAttribute('aria-label', summary(state.name, item));
+    controls.setModel({
+      entries: state.entries, positions: item.points.map(([t]) => state.geo.x(t)),
+      meta: { title: `${state.name} today, 5-minute closes`, units: unitsOf(item.fmt), source: 'BlogsPro markets feed (data/markets.json); times in IST', xHeader: 'time_utc' },
+    });
   }
 
-  svg.addEventListener('pointermove', (event) => {
-    const { geo, item } = state;
-    if (!geo) return;
-    const box = svg.getBoundingClientRect();
-    const t = scaleLinear([geo.plot.left, geo.plot.right], [item.points[0][0], item.points.at(-1)[0]])(event.clientX - box.left);
-    setActive(nearestIndex(item.points, t));
-  });
-  svg.addEventListener('pointerleave', hideCrosshair);
-  svg.addEventListener('focus', () => setActive(state.item ? state.item.points.length - 1 : -1));
-  svg.addEventListener('blur', hideCrosshair);
-  svg.addEventListener('keydown', (event) => {
-    const last = state.item ? state.item.points.length - 1 : -1;
-    const moves = { ArrowLeft: state.index - 1, ArrowRight: state.index + 1, Home: 0, End: last };
-    if (!(event.key in moves) || last < 0) return;
-    event.preventDefault();
-    setActive(Math.max(0, Math.min(last, moves[event.key])));
-  });
   new ResizeObserver(() => { if (state.item) draw(); }).observe(plotBox);
 
   return {
@@ -186,6 +191,8 @@ export function createDetailChart(figure) {
       empty.textContent = 'Intraday prices are unavailable right now.';
       empty.hidden = false;
       svg.toggleAttribute('hidden', true);
+      state.geo = null;
+      controls.setModel({ entries: [], positions: [], meta: {} });
     },
   };
 }
