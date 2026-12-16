@@ -1,5 +1,17 @@
 [
   {
+    "title": "Evening wrap 16 Dec 2026: Indian markets close lower on weak breadth and FPI selling",
+    "date": "2026-12-16",
+    "timestamp": 1797438871533,
+    "excerpt": "Indian equities closed lower on Wednesday as selling pressure across breadth and futures positioning outweighed modest domestic inflows, leaving the Nifty 50 down 0.90 percent to 25666.70 points while the Sensex dropped 1.10 percent to 83528.36 points.",
+    "fileName": "swarm-hourly-1797438870650.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slides 1% as banks and IT bleed, volatility eases",
     "date": "2026-12-16",
     "timestamp": 1797417203065,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "bullish"
-  },
-  {
-    "title": "Global cues lift Indian markets as US, Europe close higher and Asia steadies",
-    "date": "2026-11-30",
-    "timestamp": 1796005992639,
-    "excerpt": "US and European equities posted solid gains on Friday, while Asian markets are trading modestly higher. The Indian pre‑market outlook shows a cautious but positive opening, with the Nifty likely to find support near 25,600 points as sector breadth improves and volatility eases.",
-    "fileName": "swarm-hourly-1796005991938.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
