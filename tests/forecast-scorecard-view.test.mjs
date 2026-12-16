@@ -1,79 +1,75 @@
 /**
- * Forecast scorecard on the homepage: scorecard.json is network data, so the parser keeps only well-formed
- * rows and known grade words; the row and summary text is built by pure functions (the component only
- * writes it with textContent).
+ * The public scorecard page: forecast-scorecard.json is network data, so the parser keeps only well-formed
+ * rows; the view text is built by pure functions, with the sample size next to every percentage.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseScorecard } from '../frontend/src/lib/insights.js';
-import { scorecardRows, scorecardSummary } from '../frontend/src/lib/scorecard.js';
+import { scorecardView, shortModel } from '../frontend/src/lib/scorecard.js';
 
-const row = (over = {}) => ({
-  kind: 'daily', id: 'NSE:NIFTY', label: null, n: 25, mae: 120, mape: 0.005, naiveMae: 100, skill: -0.2,
-  coverage: 0.62, hitRate: 0.55, accuracy: 'trails-naive', calibration: 'too-narrow', ...over,
+const numeric = (over = {}) => ({
+  model: 'TimesFM 2.0 (Google, via BigQuery AI.FORECAST)', kind: 'numeric', horizon: { unit: 'session', amount: 1 }, label: '1 session',
+  n: 40, tooEarly: false,
+  direction: { n: 39, hits: 23, rate: 0.5897, tooEarly: false },
+  error: { n: 40, pct: 0.021, baselinePct: 0.018, skill: -0.1667, tooEarly: false },
+  coverage: { n: 40, hits: 33, rate: 0.825, tooEarly: false },
+  stance: null, ...over,
 });
-const raw = (series, over = {}) => ({
-  generatedAt: 1_700_000_000_000, confidence: 0.8, minPoints: 20,
-  overall: { n: 40, coverage: 0.7, hitRate: 0.5, graded: 2, beatsNaive: 1 }, series, ...over,
+const stanceRow = (over = {}) => ({
+  model: 'Briefing house view (AI view board)', kind: 'stance', horizon: { unit: 'session', amount: 1 }, label: '1 session',
+  n: 12, tooEarly: true,
+  direction: { n: 8, hits: 3, rate: 0.375, tooEarly: true }, error: null, coverage: null,
+  stance: { neutral: 4, alwaysUp: { n: 8, hits: 5, rate: 0.625 } }, ...over,
 });
-
-test('parseScorecard keeps well-formed series and drops the rest', () => {
-  const card = parseScorecard(raw([
-    row(),
-    row({ id: '<script>', kind: 'daily' }),
-    row({ kind: 'weekly', id: 'X' }),
-    row({ id: 'USDINR', accuracy: 'amazing', calibration: 'perfect' }),
-    row({ id: 'SPX', n: -3 }),
-    row({ id: 'cpi', kind: 'macro', label: 'CPI inflation', coverage: 7, skill: 'x' }),
-  ]));
-  assert.deepEqual(card.series.map((s) => s.id), ['NSE:NIFTY', 'USDINR', 'cpi']);
-  const usd = card.series.find((s) => s.id === 'USDINR');
-  assert.equal(usd.accuracy, 'pending', 'unknown grade words fall back to pending');
-  assert.equal(usd.calibration, 'pending');
-  const cpi = card.series.find((s) => s.id === 'cpi');
-  assert.equal(cpi.coverage, null, 'a share outside 0..1 is not trusted');
-  assert.equal(cpi.skill, null);
-  assert.equal(cpi.label, 'CPI inflation');
-  assert.equal(card.minPoints, 20);
-  assert.equal(card.overall.beatsNaive, 1);
+const raw = (over = {}) => ({
+  generatedAt: Date.parse('2026-12-16T01:30:00Z'), confidence: 0.8, minCalls: 30,
+  ledger: { calls: 500, graded: 52, head: 'a'.repeat(64), firstMadeAt: Date.parse('2026-11-29T04:00:00Z') },
+  models: [numeric({ horizon: null, label: 'All horizons' }), stanceRow({ horizon: null, label: 'All horizons' })],
+  horizons: [numeric(), stanceRow()], ...over,
 });
 
-test('parseScorecard returns an empty scorecard for no series and null for junk', () => {
-  assert.deepEqual(parseScorecard(raw([])).series, []);
+test('parseScorecard keeps well-formed rows and drops the rest', () => {
+  const card = parseScorecard(raw({
+    horizons: [numeric(), numeric({ kind: 'weekly' }), numeric({ model: '' }), numeric({ n: -1 }), numeric({ direction: { n: 3, hits: 2, rate: 7 } })],
+  }));
+  assert.equal(card.horizons.length, 2);
+  assert.equal(card.horizons[1].direction.rate, null, 'a share outside 0..1 is not trusted');
+  assert.equal(card.ledger.head, 'a'.repeat(64));
+  assert.equal(parseScorecard(raw({ ledger: { head: '<b>' } })).ledger.head, null);
   assert.equal(parseScorecard(null), null);
-  assert.equal(parseScorecard({ series: 'nope' }), null);
-  assert.equal(parseScorecard([]), null);
-  assert.equal(parseScorecard(raw([], { minPoints: 'x' })).minPoints, 20, 'falls back to the default threshold');
+  assert.equal(parseScorecard({ models: [], horizons: 'x' }), null);
 });
 
-test('scorecardRows words the grades; daily before macro, graded before pending, then by name', () => {
-  const card = parseScorecard(raw([
-    row({ kind: 'macro', id: 'cpi', label: 'CPI inflation', skill: 0.31, accuracy: 'beats-naive', calibration: 'calibrated', coverage: 0.8 }),
-    row({ id: 'IN10Y', skill: 0.004, accuracy: 'beats-naive', calibration: 'too-wide', coverage: 0.97 }),
-    row({ id: 'NSE:NIFTY' }),
-    row({ id: 'SPX', n: 6, skill: null, coverage: 0.5, hitRate: null, accuracy: 'pending', calibration: 'pending' }),
-  ]));
-  const rows = scorecardRows(card, { 'NSE:NIFTY': 'NIFTY 50' });
-  assert.deepEqual(rows.map((r) => r.name), ['India 10Y G-Sec yield', 'NIFTY 50', 'SPX', 'CPI inflation']);
-  const nifty = rows[1];
-  assert.deepEqual(
-    [nifty.skill, nifty.skillTone, nifty.coverage, nifty.calibration, nifty.direction, nifty.verdict],
-    ['−20%', 'bad', '62%', 'range too narrow', '55%', 'Trails no-change'],
-  );
-  assert.equal(rows[0].skill, '+0%', 'a tiny edge is shown, not rounded into a loss');
-  assert.equal(rows[0].skillTone, 'good');
-  assert.equal(rows[0].calibration, 'range too wide');
-  const spx = rows[2];
-  assert.deepEqual([spx.skill, spx.skillTone, spx.direction, spx.verdict, spx.calibration], ['—', 'none', '—', 'Collecting data (6 of 20)', '']);
-  assert.equal(rows[3].calibration, 'range calibrated');
-  assert.equal(rows[3].verdict, 'Beats no-change');
+test('every percentage in the view carries its sample size', () => {
+  const view = scorecardView(parseScorecard(raw()));
+  const [timesfm, house] = view.groups;
+  assert.equal(timesfm.name, 'TimesFM 2.0');
+  assert.deepEqual(timesfm.rows.map((r) => r.label), ['All horizons', '1 session']);
+  const row = timesfm.rows[1];
+  assert.deepEqual([row.calls, row.tooEarly], ['40 graded', false]);
+  assert.deepEqual([row.direction.text, row.direction.sample], ['59%', 'n=39']);
+  assert.deepEqual([row.error.text, row.error.sample, row.error.tone, row.error.detail], ['−17%', 'n=40', 'bad', 'error 2.1% · no-change 1.8%']);
+  assert.deepEqual([row.range.text, row.range.sample], ['83%', 'n=40']);
+  const stance = house.rows[1];
+  assert.equal(house.name, 'Briefing house view');
+  assert.equal(stance.tooEarly, true);
+  assert.deepEqual([stance.direction.text, stance.direction.sample, stance.direction.muted], ['38%', 'n=8', true]);
+  assert.deepEqual([stance.error.text, stance.range.text, stance.error.sample], ['—', '—', '']);
+  assert.equal(stance.note, 'Always calling up: 63% (n=8) · 4 neutral, not scored for direction');
 });
 
-test('scorecardSummary explains an empty, a collecting and a graded scorecard', () => {
-  assert.match(scorecardSummary(parseScorecard(raw([], { overall: { n: 0, coverage: null, hitRate: null, graded: 0, beatsNaive: 0 } }))), /No forecasts have been scored yet.*20 scored steps/);
-  const collecting = parseScorecard(raw([row({ n: 5, accuracy: 'pending', calibration: 'pending' })], { overall: { n: 5, coverage: 0.6, hitRate: 0.5, graded: 0, beatsNaive: 0 } }));
-  assert.match(scorecardSummary(collecting), /5 forecast steps scored.*graded after 20/);
-  const graded = parseScorecard(raw([row()]));
-  assert.equal(scorecardSummary(graded), '40 forecast steps scored. 1 of 2 graded series beat a no-change forecast. The 80% range held 70% of the time.');
-  assert.match(scorecardSummary(parseScorecard(raw([row()], { overall: { n: 1, coverage: null, hitRate: null, graded: 1, beatsNaive: 1 } }))), /1 forecast step scored\. 1 of 1 graded series beats a no-change forecast\.$/);
+test('the summary says how much is graded and since when, without overclaiming', () => {
+  assert.equal(scorecardView(parseScorecard(raw())).summary, '52 of 500 recorded calls graded, from 29 Nov 2026. Anything resting on fewer than 30 outcomes is too early to judge.');
+  const none = (ledger) => scorecardView(parseScorecard(raw({ models: [], horizons: [], ledger }))).summary;
+  assert.equal(none({ calls: 0, graded: 0, head: null, firstMadeAt: null }), 'No calls recorded yet. The first ones appear after the next daily forecast.');
+  assert.equal(none({ calls: 80, graded: 0, head: null, firstMadeAt: 1 }), '80 calls recorded, none graded yet. A call is graded once its date has passed.');
+});
+
+test('the chart lists direction hit rates by model and horizon with their sample sizes', () => {
+  const view = scorecardView(parseScorecard(raw()));
+  assert.deepEqual(view.bars, [
+    { label: 'TimesFM 2.0 · 1 session', width: 59, text: '59% (n=39)', muted: false },
+    { label: 'Briefing house view · 1 session', width: 38, text: '38% (n=8) · too early', muted: true },
+  ]);
+  assert.equal(shortModel('TimesFM 2.0 (local, on this server)'), 'TimesFM 2.0 (local)');
 });

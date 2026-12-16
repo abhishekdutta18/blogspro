@@ -1,62 +1,74 @@
 /**
- * Text for the forecast scorecard table (components/ForecastScorecard.astro), from a parsed scorecard
- * (insights.js parseScorecard). Pure functions: the component only writes the strings with textContent.
- * "Accuracy vs no-change" is the scorecard's `skill`: how much smaller the forecast's average error was than
- * the error of simply repeating the last close (+20% means 20% smaller; a minus sign means worse).
+ * Text for the public forecast scorecard (pages/scorecard.astro), from a parsed scorecard
+ * (insights.js parseScorecard). Pure functions: the page only writes these strings with textContent.
+ * Every percentage comes with its sample size (`n=…`), and one resting on too few outcomes is `muted`.
  */
 
-const NAMES = Object.freeze({ IN10Y: 'India 10Y G-Sec yield' });
-const CALIBRATION_TEXT = Object.freeze({ calibrated: 'range calibrated', 'too-narrow': 'range too narrow', 'too-wide': 'range too wide', pending: '' });
-const VERDICT_TEXT = Object.freeze({ 'beats-naive': 'Beats no-change', 'trails-naive': 'Trails no-change' });
 const PERCENT = 100;
+const DASH = Object.freeze({ text: '—', sample: '', muted: true });
 
-const percent = (share) => (share === null ? '—' : `${Math.round(share * PERCENT)}%`);
+const percent = (share) => `${Math.round(share * PERCENT)}%`;
+const oneDecimal = (share) => `${(share * PERCENT).toFixed(1)}%`;
 
-function skillText(skill) {
-  if (skill === null) return '—';
-  const points = Math.round(Math.abs(skill) * PERCENT);
-  if (skill === 0) return '0%';
-  return `${skill > 0 ? '+' : '−'}${points}%`;
+/** A model name without its long parenthetical; the local engine stays marked as local. */
+export function shortModel(model) {
+  const [name, extra = ''] = model.split(' (');
+  return extra.includes('local') ? `${name} (local)` : name;
 }
 
-const skillTone = (skill) => (skill === null || skill === 0 ? 'none' : skill > 0 ? 'good' : 'bad');
+const shareCell = (metric) => (metric && metric.rate !== null
+  ? { text: percent(metric.rate), sample: `n=${metric.n}`, muted: metric.tooEarly }
+  : DASH);
 
-function verdictText(series, minPoints) {
-  if (series.accuracy !== 'pending') return VERDICT_TEXT[series.accuracy];
-  return series.n >= minPoints ? 'Not enough movement to grade' : `Collecting data (${series.n} of ${minPoints})`;
+/** `skill` as a signed percentage: plus means the forecast's error was smaller than not forecasting at all. */
+function errorCell(error) {
+  if (!error || error.skill === null) return { ...DASH, tone: 'none', detail: '' };
+  const points = Math.round(Math.abs(error.skill) * PERCENT);
+  const sign = error.skill > 0 ? '+' : error.skill < 0 ? '−' : '';
+  const detail = error.pct !== null && error.baselinePct !== null ? `error ${oneDecimal(error.pct)} · no-change ${oneDecimal(error.baselinePct)}` : '';
+  return { text: `${sign}${points}%`, sample: `n=${error.n}`, muted: error.tooEarly, tone: error.skill > 0 ? 'good' : error.skill < 0 ? 'bad' : 'none', detail };
 }
 
-/** Table rows, daily series before macro, graded before still-collecting, then by name. */
-export function scorecardRows(scorecard, names = {}) {
-  const rows = scorecard.series.map((s) => ({
-    id: s.id,
-    kind: s.kind,
-    name: names[s.id] ?? s.label ?? NAMES[s.id] ?? s.id,
-    n: s.n,
-    graded: s.accuracy !== 'pending',
-    skill: skillText(s.skill),
-    skillTone: skillTone(s.skill),
-    coverage: percent(s.coverage),
-    calibration: CALIBRATION_TEXT[s.calibration],
-    direction: percent(s.hitRate),
-    verdict: verdictText(s, scorecard.minPoints),
+function stanceNote(stance) {
+  if (!stance) return '';
+  const up = stance.alwaysUp && stance.alwaysUp.rate !== null ? [`Always calling up: ${percent(stance.alwaysUp.rate)} (n=${stance.alwaysUp.n})`] : [];
+  const neutral = stance.neutral > 0 ? [`${stance.neutral} neutral, not scored for direction`] : [];
+  return [...up, ...neutral].join(' · ');
+}
+
+const rowView = (row) => ({
+  label: row.label,
+  calls: `${row.n} graded`,
+  tooEarly: row.tooEarly,
+  direction: shareCell(row.direction),
+  error: errorCell(row.error),
+  range: shareCell(row.coverage),
+  note: stanceNote(row.stance),
+});
+
+const isoDate = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+
+function summaryText({ ledger, minCalls }) {
+  if (ledger.calls === 0) return 'No calls recorded yet. The first ones appear after the next daily forecast.';
+  if (ledger.graded === 0) return `${ledger.calls} calls recorded, none graded yet. A call is graded once its date has passed.`;
+  const since = ledger.firstMadeAt ? `, from ${isoDate(ledger.firstMadeAt)}` : '';
+  return `${ledger.graded} of ${ledger.calls} recorded calls graded${since}. Anything resting on fewer than ${minCalls} outcomes is too early to judge.`;
+}
+
+/** { summary, groups: [{ name, rows }], bars } for the page: one group per model, all horizons first. */
+export function scorecardView(scorecard) {
+  const groups = scorecard.models.map((total) => ({
+    name: shortModel(total.model),
+    model: total.model,
+    rows: [total, ...scorecard.horizons.filter((h) => h.model === total.model && h.kind === total.kind)].map(rowView),
   }));
-  const kindOrder = (row) => (row.kind === 'daily' ? 0 : 1);
-  return rows.sort((a, b) => kindOrder(a) - kindOrder(b) || Number(b.graded) - Number(a.graded) || a.name.localeCompare(b.name));
-}
-
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-
-/** One or two sentences above the table: how much has been scored and what it says so far. */
-export function scorecardSummary(scorecard) {
-  const { overall, minPoints, confidence, series } = scorecard;
-  if (series.length === 0) {
-    return `No forecasts have been scored yet. The first results appear after the next daily forecast; each series is graded after ${minPoints} scored steps.`;
-  }
-  const scored = `${plural(overall.n, 'forecast step')} scored.`;
-  if (overall.graded === 0) return `${scored} Series are graded after ${minPoints} scored steps.`;
-  const verb = overall.graded === 1 ? 'beats' : 'beat';
-  const verdict = `${overall.beatsNaive} of ${overall.graded} graded series ${verb} a no-change forecast.`;
-  const held = overall.coverage === null ? '' : ` The ${Math.round((confidence ?? 0.8) * PERCENT)}% range held ${percent(overall.coverage)} of the time.`;
-  return `${scored} ${verdict}${held}`;
+  const bars = scorecard.horizons
+    .filter((h) => h.direction.rate !== null)
+    .map((h) => ({
+      label: `${shortModel(h.model)} · ${h.label}`,
+      width: Math.round(h.direction.rate * PERCENT),
+      text: `${percent(h.direction.rate)} (n=${h.direction.n})${h.direction.tooEarly ? ' · too early' : ''}`,
+      muted: h.direction.tooEarly,
+    }));
+  return { summary: summaryText(scorecard), groups, bars };
 }

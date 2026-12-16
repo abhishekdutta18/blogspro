@@ -89,41 +89,47 @@ export function parseForecasts(raw) {
   return { model: text(raw?.model, 120) ?? 'TimesFM', confidence: confidence > 0 && confidence < 1 ? confidence : null, generatedAt: num(raw?.generatedAt), daily, macro };
 }
 
-const SCORE_KINDS = Object.freeze(['daily', 'macro']);
-const ACCURACY = Object.freeze(['pending', 'beats-naive', 'trails-naive']);
-const CALIBRATION = Object.freeze(['pending', 'calibrated', 'too-narrow', 'too-wide']);
-const DEFAULT_MIN_POINTS = 20;
+const SCORE_KINDS = Object.freeze(['numeric', 'stance']);
+const HASH = /^[0-9a-f]{64}$/;
+const DEFAULT_MIN_CALLS = 30;
 
 const share = (value) => (num(value) !== null && value >= 0 && value <= 1 ? value : null);
 const count = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
-const oneOf = (list, value) => (list.includes(value) ? value : 'pending');
 
-function toScoredSeries(raw) {
+/** { n, hits, rate, tooEarly } of one percentage; rate is null unless it is a real share. */
+const toShare = (raw) => (raw && count(raw.n) !== null ? { n: raw.n, hits: count(raw.hits), rate: share(raw.rate), tooEarly: raw.tooEarly === true } : null);
+
+function toRow(raw) {
+  const model = text(raw?.model, 120);
+  const label = text(raw?.label, 24);
   const n = count(raw?.n);
-  if (!SCORE_KINDS.includes(raw?.kind) || !SYMBOL.test(raw?.id) || n === null) return null;
-  return {
-    kind: raw.kind, id: raw.id, label: text(raw?.label), n,
-    skill: num(raw?.skill), coverage: share(raw?.coverage), hitRate: share(raw?.hitRate),
-    accuracy: oneOf(ACCURACY, raw?.accuracy), calibration: oneOf(CALIBRATION, raw?.calibration),
-  };
+  const direction = toShare(raw?.direction);
+  if (!model || !label || n === null || !direction || !SCORE_KINDS.includes(raw?.kind)) return null;
+  const error = raw.error && count(raw.error.n) !== null
+    ? { n: raw.error.n, pct: num(raw.error.pct), baselinePct: num(raw.error.baselinePct), skill: num(raw.error.skill), tooEarly: raw.error.tooEarly === true }
+    : null;
+  const stance = raw.stance && count(raw.stance.neutral) !== null
+    ? { neutral: raw.stance.neutral, alwaysUp: toShare(raw.stance.alwaysUp) }
+    : null;
+  return { model, kind: raw.kind, label, hasHorizon: raw.horizon !== null, n, tooEarly: raw.tooEarly === true, direction, error, coverage: toShare(raw.coverage), stance };
 }
 
-/** { generatedAt, confidence, minPoints, overall, series } from forecast-scorecard.json, or null when unusable. */
+/** { generatedAt, confidence, minCalls, ledger, models, horizons } from forecast-scorecard.json, or null. */
 export function parseScorecard(raw) {
-  if (!Array.isArray(raw?.series)) return null;
-  const series = raw.series.map(toScoredSeries).filter(Boolean);
-  const confidence = num(raw?.confidence);
+  if (!Array.isArray(raw?.models) || !Array.isArray(raw?.horizons)) return null;
+  const confidence = num(raw.confidence);
   return {
-    generatedAt: num(raw?.generatedAt),
+    generatedAt: num(raw.generatedAt),
     confidence: confidence > 0 && confidence < 1 ? confidence : null,
-    minPoints: Number.isInteger(raw?.minPoints) && raw.minPoints > 0 ? raw.minPoints : DEFAULT_MIN_POINTS,
-    overall: {
-      n: count(raw?.overall?.n) ?? series.reduce((sum, s) => sum + s.n, 0),
-      coverage: share(raw?.overall?.coverage),
-      graded: count(raw?.overall?.graded) ?? 0,
-      beatsNaive: count(raw?.overall?.beatsNaive) ?? 0,
+    minCalls: Number.isInteger(raw.minCalls) && raw.minCalls > 0 ? raw.minCalls : DEFAULT_MIN_CALLS,
+    ledger: {
+      calls: count(raw.ledger?.calls) ?? 0,
+      graded: count(raw.ledger?.graded) ?? 0,
+      head: HASH.test(raw.ledger?.head) ? raw.ledger.head : null,
+      firstMadeAt: num(raw.ledger?.firstMadeAt),
     },
-    series,
+    models: raw.models.map(toRow).filter(Boolean),
+    horizons: raw.horizons.map(toRow).filter(Boolean),
   };
 }
 
