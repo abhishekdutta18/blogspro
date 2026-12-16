@@ -126,6 +126,17 @@ test('sitemap leaves out noindex pages, generated and curated alike', () => {
   ]);
 });
 
+test('sitemap leaves out published test pages such as the verification mock', () => {
+  const dir = makeSite({
+    'frontend/src/data/articles.ts': ARTICLES_TS,
+    'p/institutional-verification-draft.html':
+      '<meta name="generator" content="blogspro-ssg"><script>{"datePublished":"2026-04-13T10:00:00Z"}</script>',
+  });
+  const locs = collectEntries(dir).map((e) => e.loc);
+  assert.ok(!locs.includes('/p/institutional-verification-draft.html'));
+  assert.ok(locs.includes('/p/rtgs-explained.html'));
+});
+
 test('sitemap refuses to build without any articles', () => {
   const dir = makeSite({ 'frontend/src/data/articles.ts': 'export const curated = [];' });
   assert.throws(() => collectEntries(dir), /No curated articles/);

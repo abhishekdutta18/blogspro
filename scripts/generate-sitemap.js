@@ -12,6 +12,7 @@
  * Old copies under p/ that are neither curated nor generated (early briefing pages) are left out.
  * Any page that asks search engines not to index it (a robots noindex meta) is left out too.
  * Drafts never reach p/: build-static.js renders only posts the BlogsPro API marks published.
+ * EXCLUDED_PAGES names the few published pages that are test content, not articles, so they stay out too.
  *
  * Fails without writing when no article is found, so a parsing slip cannot publish a sitemap without the archive.
  * Env: BP_SITE_DIR overrides the site root (default: the folder above scripts/).
@@ -26,6 +27,11 @@ const __dirname = path.dirname(__filename);
 export const DOMAIN = 'https://blogspro.in';
 const GENERATOR_MARKER = 'content="blogspro-ssg"';
 const STATIC_PAGES = Object.freeze(['/', '/about.html', '/briefings.html']);
+/**
+ * Published pages that are test content, not articles. The live site renders them like any post, so only
+ * this list keeps them out. institutional-verification-draft is a pipeline mock from Apr 13, 2026.
+ */
+export const EXCLUDED_PAGES = Object.freeze(new Set(['/p/institutional-verification-draft.html']));
 const HOURLY_EDITIONS = new Set(['morning', 'close', 'evening']);
 const SAFE_FILE_NAME = /^[a-z0-9][a-z0-9-]*\.html$/i;
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]*$/;
@@ -133,7 +139,7 @@ export function collectEntries(siteDir) {
   ];
   const seen = new Set();
   return entries
-    .filter(({ loc }) => !pageIsNoindex(siteDir, loc))
+    .filter(({ loc }) => !EXCLUDED_PAGES.has(loc) && !pageIsNoindex(siteDir, loc))
     .filter(({ loc }) => !seen.has(loc) && seen.add(loc));
 }
 
