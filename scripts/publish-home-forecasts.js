@@ -19,7 +19,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleAuth } from 'google-auth-library';
-import { parseHistory } from './lib/market-edition/market-data.js';
+import { completedCloses } from './lib/home-forecasts/closes.js';
 import { HOME_INSTRUMENTS } from './lib/market-edition/home-markets.js';
 import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
 import { localForecaster } from './lib/home-forecasts/local.js';
@@ -38,8 +38,8 @@ const MONTHS_PER_STEP = Object.freeze({ monthly: 1, quarterly: 3 });
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** One year of daily closes per homepage instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
-async function fetchDailyCloses(fetchImpl) {
+/** One year of finished daily closes per homepage instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
+async function fetchDailyCloses(fetchImpl, now) {
   const results = [];
   let next = 0;
   const worker = async () => {
@@ -51,7 +51,7 @@ async function fetchDailyCloses(fetchImpl) {
           headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         if (res.status === 429) break; // leave the rest for tomorrow rather than push a rate limit
-        if (res.ok) results.push({ id: instrument.symbol, closes: parseHistory(await res.json()) });
+        if (res.ok) results.push({ id: instrument.symbol, closes: completedCloses(await res.json(), now) });
       } catch (error) {
         console.warn(`⚠️ [Forecasts] ${instrument.symbol} history unavailable: ${error.message}`);
       }
@@ -117,7 +117,7 @@ export async function forecastWith(engines, name, series, horizon) {
 }
 
 async function forecastDaily(fetchImpl, bonds, engines, now) {
-  const inputs = dailyInputs(await fetchDailyCloses(fetchImpl), bonds?.history);
+  const inputs = dailyInputs(await fetchDailyCloses(fetchImpl, now), bonds?.history);
   if (inputs.length === 0) return null;
   const series = inputs.map((s) => ({ id: s.id, points: sessionPoints(s.values, now) }));
   const { engine, model, forecasts } = await forecastWith(engines, 'daily', series, DAILY_HORIZON);
