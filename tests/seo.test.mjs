@@ -10,7 +10,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { collectEntries, renderSitemap, parseCuratedArticles, toLastmod } from '../scripts/generate-sitemap.js';
+import {
+  collectEntries,
+  renderSitemap,
+  parseCuratedArticles,
+  toLastmod,
+  isNoindex,
+  isDraftPath,
+} from '../scripts/generate-sitemap.js';
 import {
   articleStructuredData,
   siteStructuredData,
@@ -90,6 +97,34 @@ test('sitemap lists real pages only and leaves out login, register and untitled 
   assert.equal(entries.find((e) => e.loc === '/p/rtgs-explained.html').lastmod, '2026-10-20');
   assert.equal(entries.find((e) => e.loc === '/p/api-post.html').lastmod, '2026-12-01');
   assert.equal(entries.find((e) => e.loc === '/briefings/daily/swarm-daily-9.html').lastmod, '2026-12-12');
+});
+
+test('isNoindex reads the robots meta in either attribute order and ignores other metas', () => {
+  assert.equal(isNoindex('<meta name="robots" content="noindex" />'), true);
+  assert.equal(isNoindex("<meta content='noindex, follow' name='robots'>"), true);
+  assert.equal(isNoindex('<meta name="robots" content="index, follow">'), false);
+  assert.equal(isNoindex('<meta name="description" content="why noindex matters">'), false);
+});
+
+test('isDraftPath flags draft file names but not words that only contain "draft"', () => {
+  assert.equal(isDraftPath('/p/institutional-verification-draft.html'), true);
+  assert.equal(isDraftPath('/p/draft-budget-notes.html'), true);
+  assert.equal(isDraftPath('/p/drafted-budget.html'), false);
+  assert.equal(isDraftPath('/'), false);
+});
+
+test('sitemap leaves out drafts and noindex pages, including generated and curated ones', () => {
+  const ssg = (date, extra = '') =>
+    `<meta name="generator" content="blogspro-ssg">${extra}<script>{"datePublished":"${date}"}</script>`;
+  const dir = makeSite({
+    'frontend/src/data/articles.ts': ARTICLES_TS,
+    'p/gift-city-boom.html': '<meta name="robots" content="noindex">',
+    'p/api-post.html': ssg('2026-12-01T10:00:00Z'),
+    'p/hidden-post.html': ssg('2026-12-02T10:00:00Z', '<meta name="robots" content="noindex, nofollow">'),
+    'p/institutional-verification-draft.html': ssg('2026-12-03T10:00:00Z'),
+  });
+  const locs = collectEntries(dir).map((e) => e.loc);
+  assert.deepEqual(locs, ['/', '/about.html', '/briefings.html', '/p/rtgs-explained.html', '/p/api-post.html']);
 });
 
 test('sitemap refuses to build without any articles', () => {

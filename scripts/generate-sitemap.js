@@ -10,6 +10,8 @@
  *    Hourly briefings count only when they are a titled edition (morning, close, evening);
  *    older untitled hourly runs are thin and are left out.
  * Old copies under p/ that are neither curated nor generated (early briefing pages) are left out.
+ * Any page that asks search engines not to index it (a robots noindex meta) and any draft page
+ * (a file name with "draft" as a word, e.g. institutional-verification-draft.html) is left out too.
  *
  * Fails without writing when no article is found, so a parsing slip cannot publish a sitemap without the archive.
  * Env: BP_SITE_DIR overrides the site root (default: the folder above scripts/).
@@ -27,6 +29,8 @@ const STATIC_PAGES = Object.freeze(['/', '/about.html', '/briefings.html']);
 const HOURLY_EDITIONS = new Set(['morning', 'close', 'evening']);
 const SAFE_FILE_NAME = /^[a-z0-9][a-z0-9-]*\.html$/i;
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+const DRAFT_NAME = /(^|[-/])draft([-.]|$)/i;
+const ROBOTS_META = /<meta\b[^>]*>/gi;
 
 /** Folders whose index.json lists published briefings and reviews. */
 const INDEXED_FOLDERS = Object.freeze([
@@ -69,6 +73,25 @@ export function parseCuratedArticles(source) {
   return articles;
 }
 
+/** True when the page's HTML carries <meta name="robots" content="...noindex...">, in either attribute order. */
+export function isNoindex(html) {
+  return (String(html).match(ROBOTS_META) || []).some(
+    (tag) => /name\s*=\s*["']?robots["']?/i.test(tag) && /content\s*=\s*["'][^"']*noindex/i.test(tag),
+  );
+}
+
+/** True when a site path names a draft page, e.g. /p/institutional-verification-draft.html. */
+export function isDraftPath(loc) {
+  return DRAFT_NAME.test(path.posix.basename(loc));
+}
+
+/** True when a page exists under siteDir and asks not to be indexed. Missing pages are not excluded here. */
+function pageIsNoindex(siteDir, loc) {
+  const file = path.join(siteDir, loc);
+  if (!loc.endsWith('.html') || !fs.existsSync(file)) return false;
+  return isNoindex(fs.readFileSync(file, 'utf8'));
+}
+
 function readJson(filePath) {
   try {
     return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -95,7 +118,7 @@ function generatedPostPages(siteDir) {
   return fs.readdirSync(dir)
     .filter((file) => SAFE_FILE_NAME.test(file))
     .map((file) => ({ file, html: fs.readFileSync(path.join(dir, file), 'utf8') }))
-    .filter(({ html }) => html.includes(GENERATOR_MARKER))
+    .filter(({ html }) => html.includes(GENERATOR_MARKER) && !isNoindex(html))
     .map(({ file, html }) => {
       const published = /"datePublished":"([^"]+)"/.exec(html);
       return { loc: `/p/${file}`, lastmod: published ? toLastmod(published[1]) : null };
@@ -115,7 +138,9 @@ export function collectEntries(siteDir) {
     ...INDEXED_FOLDERS.flatMap((folder) => indexedPages(siteDir, folder)),
   ];
   const seen = new Set();
-  return entries.filter(({ loc }) => !seen.has(loc) && seen.add(loc));
+  return entries
+    .filter(({ loc }) => !isDraftPath(loc) && !pageIsNoindex(siteDir, loc))
+    .filter(({ loc }) => !seen.has(loc) && seen.add(loc));
 }
 
 /** The sitemap XML for a list of { loc, lastmod } entries (loc is a site path). */
