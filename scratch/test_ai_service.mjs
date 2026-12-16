@@ -3,7 +3,8 @@ import { askAI } from '../scripts/lib/ai-service.js';
 async function testAIService() {
   console.log('Fetching Vault secrets...');
   const vaultUrl = 'https://blogspro-pulse.abhishek-dutta1996.workers.dev';
-  const vaultSecret = 'BPRO_GIGA_PULSE_2026_HARDENED';
+  const vaultSecret = process.env.VAULT_MASTER_KEY;
+if (!vaultSecret) throw new Error('VAULT_MASTER_KEY is not set');
   const res = await fetch(`${vaultUrl}/vault`, { method: 'POST', headers: { 'X-Vault-Auth': vaultSecret } });
   if (!res.ok) {
     console.error('Failed to fetch vault:', res.status);
@@ -17,7 +18,7 @@ async function testAIService() {
   process.env.GROQ_API_KEY = secrets.GROQ;
   process.env.SAMBANOVA_API_KEY = secrets.SAMBANOVA; // This contains the Cerebras key starting with 'csk-'
   process.env.HF_TOKEN = secrets.HUGGINGFACE;
-  process.env.VAULT_MASTER_KEY = 'bpro_institutional_master_2026_v54';
+  process.env.VAULT_MASTER_KEY = vaultSecret;
   process.env.SWARM_AI_BRIDGE = 'https://blogspro-pulse.abhishek-dutta1996.workers.dev/ai-gateway';
   
   console.log('\n--- 1. Testing Direct Groq ---');
