@@ -55,6 +55,10 @@ function intradayActive(now) {
   return day !== 0 && day !== 6 && minutes >= INTRADAY_FROM_UTC_MIN && minutes <= INTRADAY_UNTIL_UTC_MIN;
 }
 
+const EXTENDED_MARKETS_FILE_CHECK = Object.freeze({
+  id: "file", label: "file", maxAgeMs: HOUR, at: (j) => finitePositive(j?.generatedAt),
+});
+
 /**
  * The files and the timestamps checked in each. `id` names the check in alerts and saved state;
  * `at(json)` returns epoch ms or null; `active(now)` (optional) limits when the check applies;
@@ -112,6 +116,22 @@ export const FEEDS = Object.freeze([
     quietUntilPublished: true,
     checks: [
       { id: "file", label: "intraday bars", maxAgeMs: HOUR, at: (j) => finitePositive(j?.fetchedAt), active: intradayActive },
+    ],
+  },
+  // blogspro-data@markets-extended.timer, every 15 min: one file per group. A group with nothing due (shut
+  // markets) is still re-stamped each run, so generatedAt alone shows whether the job is alive.
+  { file: "markets/indices.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  { file: "markets/fx.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  { file: "markets/commodities.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  {
+    file: "markets/crypto.json",
+    quietUntilPublished: true,
+    checks: [
+      EXTENDED_MARKETS_FILE_CHECK,
+      {
+        id: "quotes", label: "Solana quote (Yahoo canary)", maxAgeMs: 2 * HOUR,
+        at: (j) => finitePositive((Array.isArray(j?.items) ? j.items : []).find((i) => i?.symbol === "SOLUSDT")?.asOf),
+      },
     ],
   },
   {

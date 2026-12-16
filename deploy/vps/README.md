@@ -152,13 +152,14 @@ leaves out `__tests__/`, `test_*` files, `.governor/` and `._*`. Changes outside
 
 ## Homepage data files
 
-Ten timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
+Eleven timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
 `/var/www/blogspro/data/` atomically and copies the result to the web VPS. Only the forecasts job uses a model
 (Google TimesFM through BigQuery `AI.FORECAST`, billed to project `blogspro-ai`); the rest only fetch data.
 
 | Timer | Every | Output | Sources |
 |-------|-------|--------|---------|
 | `blogspro-markets.timer` | 5 min | `data/markets.json` | Yahoo chart API (17 instruments, quote plus today's 5-minute bars) |
+| `blogspro-data@markets-extended.timer` | 15 min | `data/markets/indices.json`, `fx.json`, `commodities.json`, `crypto.json` | Yahoo chart API, 42 more instruments (indices of the ten largest economies, 11 currency pairs, 9 commodities, 8 crypto). Requests go out six at a time with a pause between batches, only for markets that trade (plus one catch-up request per instrument every 20 hours); a group with nothing due is re-stamped so its file stays fresh |
 | `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
 | `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history. Each CCIL page is read with a plain fetch, then headless Chrome (same browser as the PDFs); if CCIL still fails, tenor yields come from worldgovernmentbonds.com (Chrome only) and `tenorsSource` says so. The curve and history have no second source and keep their last good copy |
 | `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
@@ -183,6 +184,7 @@ sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
   blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
   blogspro-data@macros.timer \
   blogspro-data@wickline.timer blogspro-data@stocks.timer blogspro-data@intraday.timer \
+  blogspro-data@markets-extended.timer \
   blogspro-data@calendar.timer blogspro-data@nse-holidays.timer
 journalctl -u blogspro-data@forecasts -n 20 --no-pager
 ```
