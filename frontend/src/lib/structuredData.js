@@ -10,7 +10,12 @@
 /** "Oct 20, 2026" (or any Date.parse-able text) → "2026-10-20"; undefined when unparseable. */
 export function toIsoDate(label) {
   const time = Date.parse(label);
-  return Number.isFinite(time) ? new Date(time).toISOString().slice(0, 10) : undefined;
+  if (!Number.isFinite(time)) return undefined;
+  const date = new Date(time);
+  // "Oct 20, 2026" is parsed as local midnight, so its day is read in local time; the rest are already UTC.
+  const isLocalLabel = !/:|^\d{4}-\d{2}-\d{2}$/.test(label);
+  const utc = isLocalLabel ? new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) : date;
+  return utc.toISOString().slice(0, 10);
 }
 
 function organization(site) {

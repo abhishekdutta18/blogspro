@@ -41,7 +41,12 @@ const INDEXED_FOLDERS = Object.freeze([
 /** "2026-10-20" for a parseable date or epoch-ms value; null otherwise. */
 export function toLastmod(value) {
   const time = typeof value === 'number' ? value : Date.parse(value);
-  return Number.isFinite(time) && time > 0 ? new Date(time).toISOString().slice(0, 10) : null;
+  if (!Number.isFinite(time) || time <= 0) return null;
+  const date = new Date(time);
+  // "Oct 20, 2026" is parsed as local midnight, so its day is read in local time; the rest are already UTC.
+  const isLocalLabel = typeof value === 'string' && !/:|^\d{4}-\d{2}-\d{2}$/.test(value);
+  const utc = isLocalLabel ? new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate())) : date;
+  return utc.toISOString().slice(0, 10);
 }
 
 function escapeXml(text) {
