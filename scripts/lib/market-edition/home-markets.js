@@ -125,6 +125,19 @@ export function formatHomeItem(instrument, quote, now = Date.now()) {
 
 /** Query for the daily bars used when an instrument's intraday window has no bars yet (between sessions). */
 export const DAILY_BARS = 'interval=1d&range=5d';
+/** Query for recent 5-minute bars, used to draw the last session when the one-day window holds none. */
+export const FIVE_DAY_BARS = 'interval=5m&range=5d';
+const DAY_MS = 86_400_000;
+
+/** The bars of the newest UTC day that has at least two of them (a single bar cannot draw a line), else []. */
+export function latestSessionBars(bars = []) {
+  const byDay = new Map();
+  for (const bar of bars) {
+    const day = Math.floor(bar.t / DAY_MS);
+    byDay.set(day, [...(byDay.get(day) ?? []), bar]);
+  }
+  return [...byDay.entries()].filter(([, list]) => list.length >= 2).sort(([a], [b]) => a - b).at(-1)?.[1] ?? [];
+}
 
 const finite = Number.isFinite;
 

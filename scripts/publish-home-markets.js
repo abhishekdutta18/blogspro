@@ -9,7 +9,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchQuotes, INTRADAY } from './lib/market-edition/market-data.js';
-import { HOME_INSTRUMENTS, DAILY_BARS, buildHomeMarkets, sessionQuote } from './lib/market-edition/home-markets.js';
+import { HOME_INSTRUMENTS, DAILY_BARS, FIVE_DAY_BARS, latestSessionBars, buildHomeMarkets, sessionQuote } from './lib/market-edition/home-markets.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 
 /** Fetches, merges with the previous file and writes it. Returns { written, fresh, total, out }. */
@@ -20,7 +20,16 @@ export async function publishHomeMarkets({ out, fetchImpl = fetch, now = Date.no
   const idle = intraday.flatMap((q, i) => (q.ok && q.bars.length === 0 ? [i] : []));
   const daily = await fetchQuotes(idle.map((i) => yahooInstruments[i]), { fetchImpl, query: DAILY_BARS, withBars: true });
   const dailyAt = new Map(idle.map((i, k) => [i, daily[k]]));
-  const quotes = intraday.map((q, i) => (q.ok ? sessionQuote(q, dailyAt.get(i)) : q));
+  // Too few bars to draw (FX just after the day rolls): chart the latest session of the past five days instead.
+  const thin = intraday.flatMap((q, i) => (q.ok && q.bars.length < 2 ? [i] : []));
+  const recent = await fetchQuotes(thin.map((i) => yahooInstruments[i]), { fetchImpl, query: FIVE_DAY_BARS, withBars: true });
+  const pointsAt = new Map(thin.map((i, k) => [i, latestSessionBars(recent[k].ok ? recent[k].bars : [])]));
+  const quotes = intraday.map((q, i) => {
+    if (!q.ok) return q;
+    const points = pointsAt.get(i);
+    const session = sessionQuote(q, dailyAt.get(i));
+    return points?.length ? { ...session, points } : session;
+  });
   const data = buildHomeMarkets(HOME_INSTRUMENTS, quotes, { previous: readJsonFile(out), now });
   if (data.fresh === 0) return { written: false, fresh: 0, total: data.items.length, out };
   writeJsonAtomically(out, data);
