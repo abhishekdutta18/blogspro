@@ -10,8 +10,8 @@
  *    Hourly briefings count only when they are a titled edition (morning, close, evening);
  *    older untitled hourly runs are thin and are left out.
  * Old copies under p/ that are neither curated nor generated (early briefing pages) are left out.
- * Any page that asks search engines not to index it (a robots noindex meta) and any draft page
- * (a file name with "draft" as a word, e.g. institutional-verification-draft.html) is left out too.
+ * Any page that asks search engines not to index it (a robots noindex meta) is left out too.
+ * Drafts never reach p/: build-static.js renders only posts the BlogsPro API marks published.
  *
  * Fails without writing when no article is found, so a parsing slip cannot publish a sitemap without the archive.
  * Env: BP_SITE_DIR overrides the site root (default: the folder above scripts/).
@@ -29,7 +29,6 @@ const STATIC_PAGES = Object.freeze(['/', '/about.html', '/briefings.html']);
 const HOURLY_EDITIONS = new Set(['morning', 'close', 'evening']);
 const SAFE_FILE_NAME = /^[a-z0-9][a-z0-9-]*\.html$/i;
 const SAFE_SLUG = /^[a-z0-9][a-z0-9-]*$/;
-const DRAFT_NAME = /(^|[-/])draft([-.]|$)/i;
 const ROBOTS_META = /<meta\b[^>]*>/gi;
 
 /** Folders whose index.json lists published briefings and reviews. */
@@ -78,11 +77,6 @@ export function isNoindex(html) {
   return (String(html).match(ROBOTS_META) || []).some(
     (tag) => /name\s*=\s*["']?robots["']?/i.test(tag) && /content\s*=\s*["'][^"']*noindex/i.test(tag),
   );
-}
-
-/** True when a site path names a draft page, e.g. /p/institutional-verification-draft.html. */
-export function isDraftPath(loc) {
-  return DRAFT_NAME.test(path.posix.basename(loc));
 }
 
 /** True when a page exists under siteDir and asks not to be indexed. Missing pages are not excluded here. */
@@ -139,7 +133,7 @@ export function collectEntries(siteDir) {
   ];
   const seen = new Set();
   return entries
-    .filter(({ loc }) => !isDraftPath(loc) && !pageIsNoindex(siteDir, loc))
+    .filter(({ loc }) => !pageIsNoindex(siteDir, loc))
     .filter(({ loc }) => !seen.has(loc) && seen.add(loc));
 }
 

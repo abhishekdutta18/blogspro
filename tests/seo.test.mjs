@@ -16,7 +16,6 @@ import {
   parseCuratedArticles,
   toLastmod,
   isNoindex,
-  isDraftPath,
 } from '../scripts/generate-sitemap.js';
 import {
   articleStructuredData,
@@ -106,14 +105,7 @@ test('isNoindex reads the robots meta in either attribute order and ignores othe
   assert.equal(isNoindex('<meta name="description" content="why noindex matters">'), false);
 });
 
-test('isDraftPath flags draft file names but not words that only contain "draft"', () => {
-  assert.equal(isDraftPath('/p/institutional-verification-draft.html'), true);
-  assert.equal(isDraftPath('/p/draft-budget-notes.html'), true);
-  assert.equal(isDraftPath('/p/drafted-budget.html'), false);
-  assert.equal(isDraftPath('/'), false);
-});
-
-test('sitemap leaves out drafts and noindex pages, including generated and curated ones', () => {
+test('sitemap leaves out noindex pages, generated and curated alike', () => {
   const ssg = (date, extra = '') =>
     `<meta name="generator" content="blogspro-ssg">${extra}<script>{"datePublished":"${date}"}</script>`;
   const dir = makeSite({
@@ -121,10 +113,17 @@ test('sitemap leaves out drafts and noindex pages, including generated and curat
     'p/gift-city-boom.html': '<meta name="robots" content="noindex">',
     'p/api-post.html': ssg('2026-12-01T10:00:00Z'),
     'p/hidden-post.html': ssg('2026-12-02T10:00:00Z', '<meta name="robots" content="noindex, nofollow">'),
-    'p/institutional-verification-draft.html': ssg('2026-12-03T10:00:00Z'),
+    'p/rbi-draft-guidelines-explained.html': ssg('2026-12-03T10:00:00Z'),
   });
   const locs = collectEntries(dir).map((e) => e.loc);
-  assert.deepEqual(locs, ['/', '/about.html', '/briefings.html', '/p/rtgs-explained.html', '/p/api-post.html']);
+  assert.deepEqual(locs, [
+    '/',
+    '/about.html',
+    '/briefings.html',
+    '/p/rtgs-explained.html',
+    '/p/api-post.html',
+    '/p/rbi-draft-guidelines-explained.html',
+  ]);
 });
 
 test('sitemap refuses to build without any articles', () => {
