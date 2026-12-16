@@ -55,13 +55,14 @@ function summaryText({ ledger, minCalls }) {
   return `${ledger.graded} of ${ledger.calls} recorded calls graded${since}. Anything resting on fewer than ${minCalls} outcomes is too early to judge.`;
 }
 
-/** { summary, groups: [{ name, rows }], bars } for the page: one group per model, all horizons first. */
+/** { summary, groups: [{ name, rows }], bars } for the page: one group per model, all horizons first when there are several. */
 export function scorecardView(scorecard) {
-  const groups = scorecard.models.map((total) => ({
-    name: shortModel(total.model),
-    model: total.model,
-    rows: [total, ...scorecard.horizons.filter((h) => h.model === total.model && h.kind === total.kind)].map(rowView),
-  }));
+  const groups = scorecard.models.map((total) => {
+    const horizons = scorecard.horizons.filter((h) => h.model === total.model && h.kind === total.kind);
+    // With a single horizon the total is the same row twice.
+    const rows = horizons.length === 1 ? horizons : [total, ...horizons];
+    return { name: shortModel(total.model), model: total.model, rows: rows.map(rowView) };
+  });
   const bars = scorecard.horizons
     .filter((h) => h.direction.rate !== null)
     .map((h) => ({

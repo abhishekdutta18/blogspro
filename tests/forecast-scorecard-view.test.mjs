@@ -44,13 +44,12 @@ test('every percentage in the view carries its sample size', () => {
   const view = scorecardView(parseScorecard(raw()));
   const [timesfm, house] = view.groups;
   assert.equal(timesfm.name, 'TimesFM 2.0');
-  assert.deepEqual(timesfm.rows.map((r) => r.label), ['All horizons', '1 session']);
-  const row = timesfm.rows[1];
+  const row = timesfm.rows[0];
   assert.deepEqual([row.calls, row.tooEarly], ['40 graded', false]);
   assert.deepEqual([row.direction.text, row.direction.sample], ['59%', 'n=39']);
   assert.deepEqual([row.error.text, row.error.sample, row.error.tone, row.error.detail], ['−17%', 'n=40', 'bad', 'error 2.1% · no-change 1.8%']);
   assert.deepEqual([row.range.text, row.range.sample], ['83%', 'n=40']);
-  const stance = house.rows[1];
+  const stance = house.rows[0];
   assert.equal(house.name, 'Briefing house view');
   assert.equal(stance.tooEarly, true);
   assert.deepEqual([stance.direction.text, stance.direction.sample, stance.direction.muted], ['38%', 'n=8', true]);
@@ -72,4 +71,10 @@ test('the chart lists direction hit rates by model and horizon with their sample
     { label: 'Briefing house view · 1 session', width: 38, text: '38% (n=8) · too early', muted: true },
   ]);
   assert.equal(shortModel('TimesFM 2.0 (local, on this server)'), 'TimesFM 2.0 (local)');
+});
+
+test('a model with one horizon shows it once; with several, the total comes first', () => {
+  const rows = (horizons) => scorecardView(parseScorecard(raw({ horizons }))).groups[0].rows.map((r) => r.label);
+  assert.deepEqual(rows([numeric(), stanceRow()]), ['1 session']);
+  assert.deepEqual(rows([numeric(), numeric({ horizon: { unit: 'session', amount: 2 }, label: '2 sessions' }), stanceRow()]), ['All horizons', '1 session', '2 sessions']);
 });
