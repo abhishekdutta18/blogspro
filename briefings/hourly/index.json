@@ -1,5 +1,17 @@
 [
   {
+    "title": "US slide, Europe down, Asia weak – Indian markets brace for a cautious open",
+    "date": "2026-12-16",
+    "timestamp": 1797388484358,
+    "excerpt": "Global equity markets retreated on Tuesday, with the S&P 500, Nasdaq and Dow all slipping more than 1%. European indices mirrored the decline, while Asian futures remain in the red. The Indian pre‑market picture shows modestly lower Nifty and Bank Nifty levels, a thin breadth, and mixed foreign flows, setting the tone for a tentative start.",
+    "fileName": "swarm-hourly-1797388483520.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Europe slides, US markets wobble, Indian indices brace for mixed open",
     "date": "2026-12-15",
     "timestamp": 1797352396125,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides as RBI rate hike looms, global cues mixed",
-    "date": "2026-11-29",
-    "timestamp": 1795948335226,
-    "excerpt": "Indian equities fell across the board on Friday, with the Nifty 50 down 1.07% amid profit‑taking and expectations of a 50‑bp RBI rate hike. Global markets posted gains, but higher US yields and a weaker rupee add pressure ahead of the policy meeting.",
-    "fileName": "swarm-hourly-1795948334519.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
