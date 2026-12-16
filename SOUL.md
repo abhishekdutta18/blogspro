@@ -22,4 +22,4 @@ The pipeline delegates to specialist agents proactively: the AI-Balancer routes 
 - **Recovery**: 65s fleet exhaustion pause (non-negotiable institutional standard).
 
 ## Cross-Harness Vision
-This project is hardened with ECC's full skill catalog (183 skills), agent definitions (48), and command shims (79). Hooks have been rebuilt for Antigravity-native execution (no Claude Code CLI dependency). The governance, quality, and security layers operate via git hooks and npm scripts.
+This project is hardened with ECC's skill catalog (142 skills, trimmed to the ones relevant to this stack), agent definitions (48), and command shims (79). Hooks have been rebuilt for Antigravity-native execution (no Claude Code CLI dependency). The governance, quality, and security layers operate via git hooks and npm scripts.

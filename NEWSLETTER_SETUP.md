@@ -47,7 +47,7 @@ openssl rand -base64 32
 
 **Set the secrets:**
 ```bash
-cd /Users/nandadulaldutta/Desktop/BlogsPro/blogspro-1
+cd path/to/blogspro
 
 # Set Resend API key
 npx wrangler secret put RESEND_API_KEY
@@ -83,7 +83,7 @@ Or, set it in **Firebase Remote Config** (recommended):
 ### Step 4: Deploy Worker
 
 ```bash
-cd /Users/nandadulaldutta/Desktop/BlogsPro/blogspro-1
+cd path/to/blogspro
 
 # Deploy the newsletter worker
 npx wrangler deploy api/newsletter-worker.js

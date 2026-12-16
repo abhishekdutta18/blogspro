@@ -1816,13 +1816,12 @@ The root of the repository holds configuration, a few files the deploy still cop
 
 These are leftovers from experiments and debugging. None of the workflows, services or npm scripts refer to them.
 
-- Archives: `blogspro-bug-fixes.zip`, `blogspro-deploy.zip`.
 - Text dumps: `history_*.txt`, `old_index_js.txt`, `recovered_js.txt`, `models.txt`.
 - Process id files: `pulse.pid`, `pulse_recovery.pid`.
 - Generated reports: `swarm-daily-*.pdf`, `institutional-metadata.json`.
-- Test scripts and their output: `test-gemini-*.mjs`, `test-vault-resolution*.mjs`, `test.js`, `test3.js`, `verify-4.3.mjs`, `test-output.txt`, `test-result.txt`.
+- Test scripts and their output: `test.js`, `test3.js`, `verify-4.3.mjs`, `test-result.txt`.
 
-Before deleting any of them, open them. The text dumps in particular may hold copied output, and the zip files may hold old builds; neither should contain anything you would not want in the repository, but it is worth checking once.
+Before deleting any of them, open them. The text dumps in particular may hold copied output; it is worth checking once.
 
 #### Legacy HTML pages at the root
 
