@@ -41,6 +41,7 @@ const FORMATS = Object.freeze({
   fx4: numberFormat('en-US', 4),
   usd: numberFormat('en-US', 2),
   usd0: numberFormat('en-US', 0),
+  usd4: numberFormat('en-US', 4),
   yield: numberFormat('en-US', 2),
 });
 
@@ -49,7 +50,7 @@ const BASIS_POINTS_PER_PERCENT = 100;
 function formatValue(style, value) {
   if (!Number.isFinite(value)) return null;
   const text = FORMATS[style].format(value);
-  if (style === 'usd' || style === 'usd0') return `$${text}`;
+  if (style === 'usd' || style === 'usd0' || style === 'usd4') return `$${text}`;
   return style === 'yield' ? `${text}%` : text;
 }
 
@@ -83,6 +84,7 @@ const CHART_FORMATS = Object.freeze({
   fx4: { locale: 'en-US', digits: 4, prefix: '', suffix: '' },
   usd: { locale: 'en-US', digits: 2, prefix: '$', suffix: '' },
   usd0: { locale: 'en-US', digits: 0, prefix: '$', suffix: '' },
+  usd4: { locale: 'en-US', digits: 4, prefix: '$', suffix: '' },
   yield: { locale: 'en-US', digits: 2, prefix: '', suffix: '%' },
 });
 const MAX_POINTS = 120;
@@ -123,6 +125,19 @@ export function formatHomeItem(instrument, quote, now = Date.now()) {
 
 /** Query for the daily bars used when an instrument's intraday window has no bars yet (between sessions). */
 export const DAILY_BARS = 'interval=1d&range=5d';
+/** Query for recent 5-minute bars, used to draw the last session when the one-day window holds none. */
+export const FIVE_DAY_BARS = 'interval=5m&range=5d';
+const DAY_MS = 86_400_000;
+
+/** The bars of the newest UTC day that has at least two of them (a single bar cannot draw a line), else []. */
+export function latestSessionBars(bars = []) {
+  const byDay = new Map();
+  for (const bar of bars) {
+    const day = Math.floor(bar.t / DAY_MS);
+    byDay.set(day, [...(byDay.get(day) ?? []), bar]);
+  }
+  return [...byDay.entries()].filter(([, list]) => list.length >= 2).sort(([a], [b]) => a - b).at(-1)?.[1] ?? [];
+}
 
 const finite = Number.isFinite;
 

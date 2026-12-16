@@ -117,3 +117,6 @@ export function direction(last, prevClose) {
   if (last > prevClose) return 'up';
   return last < prevClose ? 'down' : 'flat';
 }
+
+/** What the exports call an instrument's prices: "percent" for yields, the currency prefix, else points. */
+export const unitsOf = (fmt) => (fmt?.suffix === '%' ? 'percent' : fmt?.prefix ? `price in ${fmt.prefix.trim()}` : 'index points or price');
