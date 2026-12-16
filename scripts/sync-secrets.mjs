@@ -32,6 +32,16 @@ const SECRETS_TO_SYNC = [
 
 const WORKER_ENVIRONMENTS = ['data-hub', 'relevance', 'auditor', 'seo', 'pulse', 'mirofish', 'newsletter', 'templates', 'hil-station'];
 
+// SHA-256 of swarm tokens that were committed to this public repo. Hashes only, so the
+// values themselves are not repeated here.
+const LEAKED_TOKEN_HASHES = new Set([
+    '658faaca8561aeb7cf47b27c5e8e7a582caba900690ce0997ea2aec5398aa3a0',
+]);
+
+function isLeakedToken(value) {
+    return LEAKED_TOKEN_HASHES.has(crypto.createHash('sha256').update(value).digest('hex'));
+}
+
 function log(msg, symbol = '🤖') {
     console.log(`${symbol} [Pulse-Sync] ${msg}`);
 }
@@ -88,9 +98,18 @@ async function run() {
         masterKey = crypto.randomBytes(32).toString('hex');
     }
     
-    const swarmToken = localEnv.SWARM_INTERNAL_TOKEN || process.env.SWARM_INTERNAL_TOKEN || "BPRO_SWARM_SECRET_2026";
+    // The swarm token used to fall back to a value typed into this public repo, so any
+    // Worker synced without a GitHub secret holds a token anyone can read in git history.
+    // Replace a missing or leaked token with a random one that nobody ever sees.
+    let swarmToken = localEnv.SWARM_INTERNAL_TOKEN || process.env.SWARM_INTERNAL_TOKEN;
+    const swarmRotated = !swarmToken || isLeakedToken(swarmToken);
+    if (swarmRotated) {
+        log("SWARM_INTERNAL_TOKEN missing or leaked. Generating a new random token...", "🔑");
+        swarmToken = crypto.randomBytes(32).toString('hex');
+    }
 
     // 4. Synchronization Loop
+    let rotationFailed = false;
     for (const secret of SECRETS_TO_SYNC) {
         let value = (process.env[secret] || localEnv[secret]);
         if (secret === 'VAULT_MASTER_KEY') value = masterKey;
@@ -135,11 +154,16 @@ async function run() {
             log(`Successfully synchronized [${secret}] across all 8 tiers.`, "✅");
         } catch (e) {
             log(`Warning: Failed to sync [${secret}]: ${e.message}`, "⚠️");
+            if (secret === 'SWARM_INTERNAL_TOKEN' && swarmRotated) rotationFailed = true;
         } finally {
             if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
         }
     }
 
+    if (rotationFailed) {
+        log("The new SWARM_INTERNAL_TOKEN did not reach every Worker and GitHub. Rerun this workflow.", "🚫");
+        process.exit(1);
+    }
     log("Institutional Synchronization Cycle Complete. Swarm Nodes are now Primed.", "🏆");
 }
 

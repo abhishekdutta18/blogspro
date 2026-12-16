@@ -69,3 +69,12 @@ test("deploy workflow pushes the moved secrets from GitHub secrets", () => {
     assert.match(wf, new RegExp(`wrangler secret put ${name} --env hil-station`), `${name} not pushed to hil-station`);
   }
 });
+
+test("no script falls back to a hardcoded swarm token", () => {
+  const dir = path.join(ROOT, "scripts");
+  const fallback = /SWARM_INTERNAL_TOKEN\s*\|\|\s*["'`][^"'`]+["'`]/;
+  for (const file of readdirSync(dir).filter((f) => /\.(m?js|cjs)$/.test(f))) {
+    const body = readFileSync(path.join(dir, file), "utf8");
+    assert.equal(fallback.test(body), false, `scripts/${file} falls back to a literal SWARM_INTERNAL_TOKEN`);
+  }
+});
