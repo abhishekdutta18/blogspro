@@ -163,3 +163,9 @@ test('the worker bundle imports only relative, Worker-safe modules', () => {
   visit(path.join(repoRoot, 'api/seo-worker.js'));
   assert.ok(seen.size >= 2);
 });
+
+test('the worker is routed to post.html on blogspro.in', () => {
+  const toml = fs.readFileSync(path.join(repoRoot, 'wrangler-seo.toml'), 'utf8');
+  assert.match(toml, /pattern\s*=\s*"blogspro\.in\/post\.html\*"/);
+  assert.match(toml, /zone_name\s*=\s*"blogspro\.in"/);
+});
