@@ -11,8 +11,10 @@
  *   3. answers 404 with X-Robots-Tag: noindex when the API has no such post, so the shell is dropped;
  *   4. otherwise serves post.html with the post's title and social tags filled in, as before.
  * Any error falls back to the untouched origin page. Every other path passes straight through.
+ *
+ * Imports must stay Worker-safe (no node: modules): Cloudflare rejects the upload otherwise, which
+ * is why this worker failed to deploy from April 2026 while it imported storage-bridge.js.
  */
-import { pushTelemetryLog } from "../scripts/lib/storage-bridge.js";
 import { slugify } from "../scripts/lib/slug.js";
 
 const DEFAULT_API_URL = "https://blogspro.in";
@@ -131,12 +133,7 @@ export default {
     }
 
     const html = hydratePostHtml(await response.text(), decision.post, request.url);
-    ctx.waitUntil(pushTelemetryLog("SEO_HYDRATION", {
-      frequency: "pulse",
-      status: "success",
-      message: `Hydrated SEO for post: ${postId}`,
-      details: { title: decision.post.title || "" }
-    }, env));
+    console.log(`SEO: hydrated post.html for post ${postId}`);
     return new Response(html, { status: response.status, statusText: response.statusText, headers: rewrittenHeaders(response) });
   }
 };

@@ -146,3 +146,20 @@ test('the static build may replace the old Firestore shells, never Astro pages',
   assert.equal(canOverwrite('<meta name="generator" content="blogspro-ssg">'), true);
   assert.equal(canOverwrite(null), true);
 });
+
+test('the worker bundle imports only relative, Worker-safe modules', () => {
+  // Cloudflare refuses an upload that pulls in node: built-ins without nodejs_compat
+  // (deploy-seo.yml failed on node:path from April 2026), so walk every relative import.
+  const seen = new Set();
+  const visit = (file) => {
+    if (seen.has(file)) return;
+    seen.add(file);
+    const source = fs.readFileSync(file, 'utf8');
+    for (const [, spec] of source.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)) {
+      assert.ok(spec.startsWith('.'), `${path.relative(repoRoot, file)} imports "${spec}"`);
+      visit(path.resolve(path.dirname(file), spec));
+    }
+  };
+  visit(path.join(repoRoot, 'api/seo-worker.js'));
+  assert.ok(seen.size >= 2);
+});
