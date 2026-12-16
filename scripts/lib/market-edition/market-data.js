@@ -141,7 +141,7 @@ const BAR_CHANGE_GROUPS = new Set(['india', 'sectors']);
 export const INTRADAY = 'interval=5m&range=1d'; // same quote fields as DAILY, plus today's 5-minute bars
 
 /** A timestamp's calendar date ("2026-12-02") in the exchange's timezone, falling back to UTC. */
-function exchangeDate(ms, timeZone) {
+export function exchangeDate(ms, timeZone) {
   try {
     return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(ms));
   } catch {

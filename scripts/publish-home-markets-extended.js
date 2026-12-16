@@ -11,22 +11,27 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTRADAY } from './lib/market-edition/market-data.js';
-import { DAILY_BARS, sessionQuote } from './lib/market-edition/home-markets.js';
+import { DAILY_BARS, FIVE_DAY_BARS, isCurrency, sessionQuote } from './lib/market-edition/home-markets.js';
 import { EXTENDED_INSTRUMENTS, GROUPS } from './lib/market-edition/home-universe.js';
 import { selectDue } from './lib/market-edition/home-markets-schedule.js';
 import { buildExtendedFile, fetchQuotesInBatches, DEFAULT_CONCURRENCY, DEFAULT_PAUSE_MS } from './lib/market-edition/home-markets-extended.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
 
-/** Fresh session quotes (Map of homepage symbol to quote) for `due`, with daily bars for any between sessions. */
+/** Fresh session quotes (Map of homepage symbol to quote) for `due`, with earlier bars for any between sessions. */
 async function fetchDue(due, { fetchImpl, concurrency, pauseMs }) {
   const targets = due.map((i) => ({ symbol: i.yahoo, name: i.symbol }));
   const batch = { fetchImpl, concurrency, pauseMs, withBars: true };
   const intraday = await fetchQuotesInBatches(targets, { ...batch, query: INTRADAY });
   const idle = intraday.flatMap((q, i) => (q.ok && q.bars.length === 0 ? [i] : []));
-  const daily = await fetchQuotesInBatches(idle.map((i) => targets[i]), { ...batch, query: DAILY_BARS });
-  const dailyAt = new Map(idle.map((i, k) => [i, daily[k]]));
-  return new Map(due.map((instrument, i) => [instrument.symbol, intraday[i].ok ? sessionQuote(intraday[i], dailyAt.get(i)) : intraday[i]]));
+  const fetchFor = async (indexes, query) => {
+    const fetched = await fetchQuotesInBatches(indexes.map((i) => targets[i]), { ...batch, query });
+    return new Map(indexes.map((i, k) => [i, fetched[k]]));
+  };
+  // Currencies measure from five-day intraday bars (their daily closes are wrong), the rest from daily bars.
+  const dailyAt = await fetchFor(idle.filter((i) => !isCurrency(targets[i].symbol)), DAILY_BARS);
+  const recentAt = await fetchFor(idle.filter((i) => isCurrency(targets[i].symbol)), FIVE_DAY_BARS);
+  return new Map(due.map((instrument, i) => [instrument.symbol, intraday[i].ok ? sessionQuote(intraday[i], dailyAt.get(i), recentAt.get(i)) : intraday[i]]));
 }
 
 /**
