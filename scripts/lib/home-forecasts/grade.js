@@ -8,13 +8,14 @@
  *
  * Outcomes come from the daily closes and macro history in forecasts.json (Yahoo daily closes, the same
  * source as the markets feed, which only keeps the latest quote and so cannot give a close at a past date):
- *   daily step k  the k-th close after the call's last observation (the model forecasts trading sessions,
- *                 so no exchange calendar is needed)
+ *   daily step k  the close of the k-th session after the call's last observation (NSE calendar for the
+ *                 Indian indices, every day for crypto, weekdays otherwise); a missing bar holds the grade
  *   macro step    the value for the period the forecast named
  *   stance        the Nifty 50 close of the next session: base is the latest close already known when the
  *                 briefing was published (15:30 IST of its trading day), target is the first close after it
  */
 import { NIFTY } from './ledger.js';
+import { tradingDay } from '../market-edition/market-holidays.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -35,11 +36,51 @@ export function historiesOf(forecasts) {
   return new Map(entries);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SETTLED_DAYS = 7; // a weekday still absent this long after later closes arrived was not a session
+const NSE_SERIES = new Set([NIFTY, 'BSE:SENSEX', 'NSE:BANKNIFTY']); // BSE keeps the same holidays
+const ALWAYS_OPEN = new Set(['BTCUSDT', 'ETHUSDT']);
+
+const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+const dayMs = (date) => Date.parse(`${date}T00:00:00Z`);
+const shift = (date, days) => isoDay(dayMs(date) + days * DAY_MS);
+
+function isSession(instrument, date) {
+  if (ALWAYS_OPEN.has(instrument)) return true;
+  if (NSE_SERIES.has(instrument)) return tradingDay(new Date(`${date}T06:00:00Z`)).trading;
+  const weekday = new Date(dayMs(date)).getUTCDay();
+  return weekday !== 0 && weekday !== 6;
+}
+
+/**
+ * The first session from `date` in direction `step` (+1 or -1) that has a close, as [date, close]. Null while
+ * an expected session is still missing (the source fills late bars in), so a call waits for its own day.
+ */
+function nextSession(instrument, closes, date, step, first, last) {
+  for (let day = shift(date, step); day >= first && day <= last; day = shift(day, step)) {
+    if (!isSession(instrument, day)) continue;
+    if (closes.has(day)) return [day, closes.get(day)];
+    if (dayMs(last) - dayMs(day) < SETTLED_DAYS * DAY_MS) return null;
+  }
+  return null;
+}
+
+/** The `count`-th session after `from`. */
+function sessionAfter(instrument, history, from, count) {
+  if (history.length === 0) return null;
+  const closes = new Map(history);
+  let hit = [from];
+  for (let i = 0; i < count && hit; i += 1) hit = nextSession(instrument, closes, hit[0], 1, history[0][0], history.at(-1)[0]);
+  return hit;
+}
+
 /** { base: [date, close], target: [date, close] } for a stance published at `madeAt`, or null while unknown. */
 export function stanceWindow(madeAt, history) {
-  const base = history.filter(([date]) => Date.parse(`${date}T00:00:00Z`) + NSE_CLOSE_UTC_MS <= madeAt).at(-1);
-  if (!base) return null;
-  const target = history.find(([date]) => date > base[0]);
+  if (history.length === 0) return null;
+  const today = isoDay(madeAt);
+  const lastKnown = dayMs(today) + NSE_CLOSE_UTC_MS <= madeAt ? today : shift(today, -1);
+  const base = nextSession(NIFTY, new Map(history), shift(lastKnown, 1), -1, history[0][0], history.at(-1)[0]);
+  const target = base && sessionAfter(NIFTY, history, base[0], 1);
   return target ? { base, target } : null;
 }
 
@@ -49,10 +90,14 @@ function outcome(call, histories) {
     return window && { target: window.target[0], actual: window.target[1], base: window.base[1] };
   }
   const history = histories.get(`${call.series}:${call.instrument}`) ?? [];
-  const hit = call.series === 'macro'
-    ? history.find(([period]) => period === call.target)
-    : history.filter(([date]) => date > call.issued)[call.step - 1];
-  return hit && { target: hit[0], actual: hit[1], base: call.base };
+  if (call.series === 'macro') {
+    const hit = history.find(([period]) => period === call.target);
+    return hit && { target: hit[0], actual: hit[1], base: call.base };
+  }
+  const hit = sessionAfter(call.instrument, history, call.issued, call.step);
+  // Published after the target day was over: not a forecast of it, so it is recorded but never counted.
+  const late = hit && hit[0] < isoDay(call.madeAt) ? { late: true } : {};
+  return hit && { target: hit[0], actual: hit[1], base: call.base, ...late };
 }
 
 /** Grades for every call in `calls` not in `gradedIds` whose outcome is now in `histories`. */

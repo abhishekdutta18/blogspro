@@ -99,7 +99,8 @@ const byModelThenHorizon = (a, b) => a.model.localeCompare(b.model) || a.kind.lo
  */
 export function summarize({ calls, grades, confidence, now, ledger }) {
   const gradeById = new Map(grades.map((g) => [g.id, g]));
-  const points = calls.filter((c) => gradeById.has(c.id)).map((call) => ({ call, grade: gradeById.get(call.id) }));
+  const graded = calls.filter((c) => gradeById.has(c.id)).map((call) => ({ call, grade: gradeById.get(call.id) }));
+  const points = graded.filter((p) => !p.grade.late); // published after the outcome: kept in the ledger, not counted
   const keyOf = (p) => ({ model: p.call.model ?? 'unknown', kind: p.call.kind });
   const models = group(points, keyOf).map(({ key, points: ps }) => buildRow({ ...key, horizon: null }, ps));
   const horizons = group(points, (p) => ({ ...keyOf(p), horizon: p.call.horizon })).map(({ key, points: ps }) => buildRow(key, ps));
@@ -110,6 +111,7 @@ export function summarize({ calls, grades, confidence, now, ledger }) {
     ledger: {
       calls: ledger?.total ?? calls.length,
       graded: points.length,
+      late: graded.length - points.length,
       head: ledger?.head ?? null,
       firstMadeAt: calls.length ? Math.min(...calls.map((c) => c.madeAt)) : null,
     },

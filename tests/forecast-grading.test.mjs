@@ -142,9 +142,49 @@ test('summarize reports the ledger, counts only graded calls, and copes with not
   const graded = numeric({ value: 102, actual: 104 });
   const open = numeric({ value: 102, actual: 104 }).call;
   const summary = summarize({ calls: [graded.call, open], grades: [graded.grade, { id: 'unknown', gradedAt: NOW, target: 't', actual: 1, base: 1 }], confidence: 0.8, now: NOW, ledger: { head: 'abc', total: 2 } });
-  assert.deepEqual(summary.ledger, { calls: 2, graded: 1, head: 'abc', firstMadeAt: NOW });
+  assert.deepEqual(summary.ledger, { calls: 2, graded: 1, late: 0, head: 'abc', firstMadeAt: NOW });
   assert.equal(summary.generatedAt, NOW);
   assert.equal(summary.confidence, 0.8);
   const empty = summarize({ calls: [], grades: [], confidence: 0.8, now: NOW, ledger: { head: 'h', total: 0 } });
   assert.deepEqual([empty.models, empty.horizons, empty.ledger.firstMadeAt], [[], [], null]);
+});
+
+const oneCall = (instrument, issued, step, madeAt = `${issued}T16:00:00Z`) => ({
+  id: `${instrument}:${issued}:${step}`, kind: 'numeric', series: 'daily', instrument, issued, step, base: 100, madeAt: Date.parse(madeAt),
+});
+const gradeOn = (call, history) => gradeCalls({ calls: [call], gradedIds: new Set(), histories: new Map([[`daily:${call.instrument}`, history]]), now: NOW });
+
+test('a session missing from the history holds the grade back instead of shifting it to the next day', () => {
+  // Monday 30 Nov is missing while Tuesday is there: Yahoo has not filled it in yet.
+  const gap = [['2026-11-27', 100], ['2026-12-01', 98]];
+  assert.deepEqual(gradeOn(oneCall(NIFTY, '2026-11-27', 1), gap), []);
+  const stances = callsFromBriefings([briefing('g.html', 'bullish', '2026-11-27T16:30:00Z')]);
+  assert.deepEqual(gradeCalls({ calls: stances, gradedIds: new Set(), histories: new Map([[`daily:${NIFTY}`, gap]]), now: NOW }), []);
+  // Once it arrives the call is graded on the day it named.
+  assert.equal(gradeOn(oneCall(NIFTY, '2026-11-27', 1), [['2026-11-27', 100], ['2026-11-30', 102], ['2026-12-01', 98]])[0].target, '2026-11-30');
+});
+
+test('exchange holidays and weekends are not sessions; round-the-clock markets count every day', () => {
+  // 24 Nov 2026 is an NSE holiday.
+  const around = [['2026-11-23', 100], ['2026-11-25', 103]];
+  assert.equal(gradeOn(oneCall(NIFTY, '2026-11-23', 1), around)[0].target, '2026-11-25');
+  const weekend = [['2026-11-27', 100], ['2026-11-28', 101], ['2026-11-30', 102]];
+  assert.equal(gradeOn(oneCall('BTCUSDT', '2026-11-27', 1), weekend)[0].target, '2026-11-28');
+  assert.equal(gradeOn(oneCall('USDINR', '2026-11-27', 1), weekend)[0].target, '2026-11-30');
+});
+
+test('a weekday still missing a week later was not a session at all', () => {
+  const history = [['2026-11-25', 100], ['2026-11-27', 101], ['2026-12-04', 105]]; // 26 Nov never appears
+  assert.equal(gradeOn(oneCall('SPX', '2026-11-25', 1), history)[0].target, '2026-11-27');
+});
+
+test('a forecast published after its target day is flagged late and not counted', () => {
+  const history = [['2026-11-27', 100], ['2026-11-30', 102], ['2026-12-01', 98]];
+  const late = oneCall(NIFTY, '2026-11-27', 1, '2026-12-01T01:30:00Z'); // 30 Nov had already closed
+  const [grade] = gradeOn(late, history);
+  assert.equal(grade.late, true);
+  assert.equal(gradeOn(oneCall(NIFTY, '2026-11-27', 2, '2026-12-01T01:30:00Z'), history)[0].late, undefined, 'the 1 Dec session had not opened');
+  const call = { ...late, model: 'M', horizon: { unit: 'session', amount: 1 }, value: 101, lower: 90, upper: 110 };
+  const summary = summarize({ calls: [call], grades: [grade], confidence: 0.8, now: NOW, ledger: { head: 'h', total: 1 } });
+  assert.deepEqual([summary.ledger.graded, summary.ledger.late, summary.horizons], [0, 1, []]);
 });
