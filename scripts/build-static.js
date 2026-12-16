@@ -16,6 +16,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { listPublicDocuments } from './lib/vps-store.js';
+import { slugify } from './lib/slug.js';
+
+export { slugify };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,15 +37,18 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-/** Same slug rule the previous generator used, so existing URLs keep working. */
-export function slugify(title, fallback) {
-  const slug = String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
-  return slug || fallback;
-}
+/**
+ * The old Firestore pages left in p/: an empty canonical that their script filled in later,
+ * pointing at post.html?id=. Firestore is gone, so they now show "Loading…" for good.
+ */
+const LEGACY_SHELL = /<link\b[^>]*\bid="canonLink"[^>]*\bhref=""/;
 
-/** True when it is safe to (re)write `existingHtml` — i.e. no file yet, or one we generated. */
+/**
+ * True when it is safe to (re)write `existingHtml`: no file yet, one we generated, or an old
+ * Firestore shell (it has no content of its own to lose). Astro-built pages are never touched.
+ */
 export function canOverwrite(existingHtml) {
-  return existingHtml === null || existingHtml.includes(GENERATOR_MARKER);
+  return existingHtml === null || existingHtml.includes(GENERATOR_MARKER) || LEGACY_SHELL.test(existingHtml);
 }
 
 /** Formats an ISO timestamp like the Astro archive ("Oct 24, 2026"). */
