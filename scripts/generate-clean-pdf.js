@@ -94,7 +94,7 @@ async function generatePDFs() {
 
     // 2. Render PDF from the perfectly clean HTML
     const browser = await puppeteer.launch({ headless: "new" });
-    const outputDir = '/Users/nandadulaldutta/.gemini/antigravity/brain/e6ec49bb-f90f-4b55-a43a-5dfcb780edf8';
+    const outputDir = path.join(process.cwd(), 'dist');
 
     console.log("Generating Unbreakable Clean Weekly PDF from:", cleanHtmlPath);
     const page = await browser.newPage();
