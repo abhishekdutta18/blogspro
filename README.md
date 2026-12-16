@@ -1164,6 +1164,7 @@ One detail is worth knowing. With the `file` build format, Astro reports the hom
 | Yield curve | `YieldCurve` | `/data/bonds.json` | Hourly |
 | Markets table | `MarketsTable` | Snapshot, then `/data/markets.json` | Re-checked every two minutes in the browser |
 | Market forecast | `MarketForecast` | `/data/forecasts.json` | Daily |
+| Forecast scorecard | `ForecastScorecard` (homepage pointer), page `/scorecard.html` | `/data/forecast-scorecard.json` | Daily |
 | Sector heatmap | `SectorHeatmap` | `/data/wickline.json` | Every 15 minutes |
 | Stock explorer | `StockExplorer` | `/data/stocks.json`, and `/data/intraday.json` on first use of an intraday range | Server schedule |
 | Index movers | `IndexMovers` | `/data/movers.json` | Every 15 minutes while each market trades |
@@ -1184,6 +1185,8 @@ The home page is built once, but most of what it shows changes during the day. R
 | `/data/wickline.json` | `scripts/publish-home-wickline.js` | `lib/wickline.js` |
 | `/data/policy.json` | the policy publisher (RBI, MoSPI and calendar feeds) | `lib/policy.js` |
 | `/data/forecasts.json` | the forecast publisher (TimesFM) | `MarketForecast`, `MacroCharts`, `lib/insights.js` |
+| `/data/forecast-scorecard.json` | the forecast publisher (grades recorded calls; per model and horizon) | `/scorecard.html`, `ForecastScorecard` |
+| `/data/forecast-ledger.jsonl`, `forecast-grades.jsonl` | the forecast publisher (append-only, hash-chained; check with `scripts/verify-forecast-ledger.js`) | public download |
 | `/data/stocks.json`, `/data/intraday.json` | the stocks publisher | `lib/stocks.js`, `lib/stockIntraday.js` |
 | `/data/charts/*.svg` | the server-side chart renderer | Linked as static copies of the charts |
 | `/briefings/{hourly,daily}/index.json` | the briefing runs | `BriefingFeed.astro`, `lib/briefings.js` |
@@ -1615,7 +1618,8 @@ It runs only for a push to `main` (not for pull requests or manual runs on other
 4. **Sync the site.** Two `rsync` copies go to the web root (`/var/www/blogspro`) as the `ubuntu` user:
    - `frontend/dist/` is copied without `--delete`, because the web root also holds the briefings the VPS pulse writes every hour. `sitemap.xml` and `robots.txt` are excluded, because the server owns them (see the pipeline section).
    - A fixed list of legacy files is copied too: `account.html`, `admin.html`, `dashboard.html`, `endpoints.js`, `logo-crop.png`, and the `js/` and `css/` folders. These are the parts of the old site that are still in use.
-5. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
+5. **Sync the pipeline.** `scripts/` is copied to the web root, along with the one source file the pipeline reads there, `frontend/src/data/articles.ts` (the sitemap lists the curated articles from it).
+6. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
 
 **Secrets:** `ORACLE_SSH_KEY` or `VPS_SSH_KEY` (either one works as the deploy key), and optionally `VPS_KNOWN_HOSTS`. If neither key is set, the job fails with a message saying the site was not updated.
 
@@ -1812,13 +1816,12 @@ The root of the repository holds configuration, a few files the deploy still cop
 
 These are leftovers from experiments and debugging. None of the workflows, services or npm scripts refer to them.
 
-- Archives: `blogspro-bug-fixes.zip`, `blogspro-deploy.zip`.
 - Text dumps: `history_*.txt`, `old_index_js.txt`, `recovered_js.txt`, `models.txt`.
 - Process id files: `pulse.pid`, `pulse_recovery.pid`.
 - Generated reports: `swarm-daily-*.pdf`, `institutional-metadata.json`.
-- Test scripts and their output: `test-gemini-*.mjs`, `test-vault-resolution*.mjs`, `test.js`, `test3.js`, `verify-4.3.mjs`, `test-output.txt`, `test-result.txt`.
+- Test scripts and their output: `test.js`, `test3.js`, `verify-4.3.mjs`, `test-result.txt`.
 
-Before deleting any of them, open them. The text dumps in particular may hold copied output, and the zip files may hold old builds; neither should contain anything you would not want in the repository, but it is worth checking once.
+Before deleting any of them, open them. The text dumps in particular may hold copied output; it is worth checking once.
 
 #### Legacy HTML pages at the root
 

@@ -12,6 +12,9 @@
  * Engines: BigQuery AI.FORECAST (TimesFM 2.0) first; when it fails for a section (sign-in, quota, query
  * error) the same series go to TimesFM running locally on this server (lib/home-forecasts/local.js). Each
  * section records { engine, model } so the page can say which one answered.
+ * Each run also records what it published in forecast-ledger.jsonl (with briefing stances), grades calls
+ * whose outcome has arrived in forecast-grades.jsonl and rewrites forecast-scorecard.json
+ * (lib/home-forecasts/track-record.js).
  * Usage: node scripts/publish-home-forecasts.js [--out <path>]  (reads data/bonds.json and data/policy.json
  * next to the output). Runs once a day. A section both engines failed keeps its previous copy. Exits 1
  * when nothing was forecast.
@@ -19,10 +22,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleAuth } from 'google-auth-library';
-import { parseHistory } from './lib/market-edition/market-data.js';
+import { completedCloses } from './lib/home-forecasts/closes.js';
 import { HOME_INSTRUMENTS } from './lib/market-edition/home-markets.js';
-import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
+import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MONTHS_PER_STEP, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
 import { localForecaster } from './lib/home-forecasts/local.js';
+import { updateTrackRecord, fetchBriefingIndex } from './lib/home-forecasts/track-record.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
 
@@ -34,12 +38,11 @@ const SHOWN_SESSIONS = 120; // history kept in the file for the chart (about six
 const CHART_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/';
 const REQUEST_TIMEOUT_MS = 15_000;
 const YAHOO_CONCURRENCY = 3;
-const MONTHS_PER_STEP = Object.freeze({ monthly: 1, quarterly: 3 });
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** One year of daily closes per homepage instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
-async function fetchDailyCloses(fetchImpl) {
+/** One year of finished daily closes per homepage instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
+async function fetchDailyCloses(fetchImpl, now) {
   const results = [];
   let next = 0;
   const worker = async () => {
@@ -51,7 +54,7 @@ async function fetchDailyCloses(fetchImpl) {
           headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         if (res.status === 429) break; // leave the rest for tomorrow rather than push a rate limit
-        if (res.ok) results.push({ id: instrument.symbol, closes: parseHistory(await res.json()) });
+        if (res.ok) results.push({ id: instrument.symbol, closes: completedCloses(await res.json(), now) });
       } catch (error) {
         console.warn(`⚠️ [Forecasts] ${instrument.symbol} history unavailable: ${error.message}`);
       }
@@ -117,7 +120,7 @@ export async function forecastWith(engines, name, series, horizon) {
 }
 
 async function forecastDaily(fetchImpl, bonds, engines, now) {
-  const inputs = dailyInputs(await fetchDailyCloses(fetchImpl), bonds?.history);
+  const inputs = dailyInputs(await fetchDailyCloses(fetchImpl, now), bonds?.history);
   if (inputs.length === 0) return null;
   const series = inputs.map((s) => ({ id: s.id, points: sessionPoints(s.values, now) }));
   const { engine, model, forecasts } = await forecastWith(engines, 'daily', series, DAILY_HORIZON);
@@ -178,7 +181,10 @@ export async function publishHomeForecasts({ out, fetchImpl = fetch, query, loca
   const fresh = [daily && `daily (${daily.engine})`, macro && `macro (${macro.engine})`].filter(Boolean);
   if (fresh.length === 0) return { written: false, fresh, out };
   const kept = { daily: daily ?? previous?.daily ?? null, macro: macro ?? previous?.macro ?? null };
-  writeJsonAtomically(out, { generatedAt: now, model: modelsUsed(kept.daily, kept.macro), confidence: CONFIDENCE, ...kept });
+  const published = { generatedAt: now, model: modelsUsed(kept.daily, kept.macro), confidence: CONFIDENCE, ...kept };
+  writeJsonAtomically(out, published);
+  const freshSections = { generatedAt: now, daily: daily ?? undefined, macro: macro ?? undefined };
+  await attempt('track record', async () => updateTrackRecord({ dir, fresh: freshSections, published, briefings: await fetchBriefingIndex(fetchImpl), now }));
   return { written: true, fresh, out };
 }
 

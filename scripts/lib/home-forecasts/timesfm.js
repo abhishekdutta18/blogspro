@@ -96,6 +96,9 @@ export async function runQuery(body, { client, project }) {
   return response;
 }
 
+/** Months between consecutive points of a macro series, by its published frequency. */
+export const MONTHS_PER_STEP = Object.freeze({ monthly: 1, quarterly: 3 });
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Trading sessions re-indexed onto consecutive days ending on the last session, as [[ISO, value]]. */
