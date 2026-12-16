@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slides 1% as banks and IT bleed, volatility eases",
+    "date": "2026-12-16",
+    "timestamp": 1797417203065,
+    "excerpt": "The Nifty 50 fell 1.02% to 25,666.70 points, led by losses in Bank Nifty and IT. Broad market weakness, a modest drop in India VIX and mixed sector performance were underpinned by FII short positioning and a net equity inflow of over ₹2,700 crore.",
+    "fileName": "swarm-hourly-1797417202239.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US slide, Europe down, Asia weak – Indian markets brace for a cautious open",
     "date": "2026-12-16",
     "timestamp": 1797388484358,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Global rally stalls as Indian markets slip ahead of RBI and Tata decisions",
-    "date": "2026-11-29",
-    "timestamp": 1795969949926,
-    "excerpt": "US and European equities closed higher, but Indian indices fell sharply on profit booking and rate‑hike expectations. A weaker rupee, rising US yields and modest oil gains add pressure to Indian stocks ahead of tomorrow’s opening.",
-    "fileName": "swarm-hourly-1795969949202.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
