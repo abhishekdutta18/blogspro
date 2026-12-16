@@ -3,6 +3,7 @@
  *   /data/bonds.json      CCIL zero-coupon yield curve (today and the previous day) and benchmark yields
  *   /data/movers.json     best and worst five members of each index today
  *   /data/forecasts.json  TimesFM forecasts for the instruments and the MoSPI macro series
+ *   /data/forecast-scorecard.json  those forecasts graded against the prices that followed
  * Every file is network data: each parser keeps only well-formed values and returns null when nothing is
  * usable. Rendering code uses textContent only.
  */
@@ -88,6 +89,50 @@ export function parseForecasts(raw) {
   return { model: text(raw?.model, 120) ?? 'TimesFM', confidence: confidence > 0 && confidence < 1 ? confidence : null, generatedAt: num(raw?.generatedAt), daily, macro };
 }
 
+const SCORE_KINDS = Object.freeze(['numeric', 'stance']);
+const HASH = /^[0-9a-f]{64}$/;
+const DEFAULT_MIN_CALLS = 30;
+
+const share = (value) => (num(value) !== null && value >= 0 && value <= 1 ? value : null);
+const count = (value) => (Number.isInteger(value) && value >= 0 ? value : null);
+
+/** { n, hits, rate, tooEarly } of one percentage; rate is null unless it is a real share. */
+const toShare = (raw) => (raw && count(raw.n) !== null ? { n: raw.n, hits: count(raw.hits), rate: share(raw.rate), tooEarly: raw.tooEarly === true } : null);
+
+function toRow(raw) {
+  const model = text(raw?.model, 120);
+  const label = text(raw?.label, 24);
+  const n = count(raw?.n);
+  const direction = toShare(raw?.direction);
+  if (!model || !label || n === null || !direction || !SCORE_KINDS.includes(raw?.kind)) return null;
+  const error = raw.error && count(raw.error.n) !== null
+    ? { n: raw.error.n, pct: num(raw.error.pct), baselinePct: num(raw.error.baselinePct), skill: num(raw.error.skill), tooEarly: raw.error.tooEarly === true }
+    : null;
+  const stance = raw.stance && count(raw.stance.neutral) !== null
+    ? { neutral: raw.stance.neutral, alwaysUp: toShare(raw.stance.alwaysUp) }
+    : null;
+  return { model, kind: raw.kind, label, hasHorizon: raw.horizon !== null, n, tooEarly: raw.tooEarly === true, direction, error, coverage: toShare(raw.coverage), stance };
+}
+
+/** { generatedAt, confidence, minCalls, ledger, models, horizons } from forecast-scorecard.json, or null. */
+export function parseScorecard(raw) {
+  if (!Array.isArray(raw?.models) || !Array.isArray(raw?.horizons)) return null;
+  const confidence = num(raw.confidence);
+  return {
+    generatedAt: num(raw.generatedAt),
+    confidence: confidence > 0 && confidence < 1 ? confidence : null,
+    minCalls: Number.isInteger(raw.minCalls) && raw.minCalls > 0 ? raw.minCalls : DEFAULT_MIN_CALLS,
+    ledger: {
+      calls: count(raw.ledger?.calls) ?? 0,
+      graded: count(raw.ledger?.graded) ?? 0,
+      head: HASH.test(raw.ledger?.head) ? raw.ledger.head : null,
+      firstMadeAt: num(raw.ledger?.firstMadeAt),
+    },
+    models: raw.models.map(toRow).filter(Boolean),
+    horizons: raw.horizons.map(toRow).filter(Boolean),
+  };
+}
+
 const pending = new Map();
 
 /** The parsed file at `url`, fetched once per page; null when it cannot be loaded or parsed. */
@@ -107,3 +152,4 @@ export function loadOnce(url, parse) {
 export const loadBonds = () => loadOnce('/data/bonds.json', parseBonds);
 export const loadMovers = () => loadOnce('/data/movers.json', parseMovers);
 export const loadForecasts = () => loadOnce('/data/forecasts.json', parseForecasts);
+export const loadScorecard = () => loadOnce('/data/forecast-scorecard.json', parseScorecard);
