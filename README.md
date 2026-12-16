@@ -1618,7 +1618,8 @@ It runs only for a push to `main` (not for pull requests or manual runs on other
 4. **Sync the site.** Two `rsync` copies go to the web root (`/var/www/blogspro`) as the `ubuntu` user:
    - `frontend/dist/` is copied without `--delete`, because the web root also holds the briefings the VPS pulse writes every hour. `sitemap.xml` and `robots.txt` are excluded, because the server owns them (see the pipeline section).
    - A fixed list of legacy files is copied too: `account.html`, `admin.html`, `dashboard.html`, `endpoints.js`, `logo-crop.png`, and the `js/` and `css/` folders. These are the parts of the old site that are still in use.
-5. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
+5. **Sync the pipeline.** `scripts/` is copied to the web root, along with the one source file the pipeline reads there, `frontend/src/data/articles.ts` (the sitemap lists the curated articles from it).
+6. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
 
 **Secrets:** `ORACLE_SSH_KEY` or `VPS_SSH_KEY` (either one works as the deploy key), and optionally `VPS_KNOWN_HOSTS`. If neither key is set, the job fails with a message saying the site was not updated.
 

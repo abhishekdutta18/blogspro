@@ -38,6 +38,8 @@ env:
   WEB_ROOT: /var/www/blogspro
   # Legacy pages still served beside the Astro build (admin, account, dashboard and their scripts).
   LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js logo-crop.png js css
+  # Source files the pulse reads inside the web root. generate-sitemap.js lists the curated articles from this one.
+  PIPELINE_DATA: frontend/src/data/articles.ts
 
 jobs:
   build:
@@ -134,6 +136,7 @@ jobs:
           # build job has already run the pipeline tests, so only code that passed them is copied.
           rsync -az --exclude '__tests__/' --exclude 'test_*' --exclude '.governor/' --exclude '._*' \
             -e "$SSH" scripts/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/scripts/"
+          rsync -azR -e "$SSH" $PIPELINE_DATA "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
 
       - name: Smoke check
         run: |
