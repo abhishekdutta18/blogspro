@@ -12,8 +12,9 @@
  * Engines: BigQuery AI.FORECAST (TimesFM 2.0) first; when it fails for a section (sign-in, quota, query
  * error) the same series go to TimesFM running locally on this server (lib/home-forecasts/local.js). Each
  * section records { engine, model } so the page can say which one answered.
- * Each run also records what it published in forecast-ledger.json and grades earlier forecasts against the
- * closes that have arrived since (forecast-scorecard.json; lib/home-forecasts/scorecard.js).
+ * Each run also records what it published in forecast-ledger.jsonl (with briefing stances), grades calls
+ * whose outcome has arrived in forecast-grades.jsonl and rewrites forecast-scorecard.json
+ * (lib/home-forecasts/track-record.js).
  * Usage: node scripts/publish-home-forecasts.js [--out <path>]  (reads data/bonds.json and data/policy.json
  * next to the output). Runs once a day. A section both engines failed keeps its previous copy. Exits 1
  * when nothing was forecast.
@@ -23,9 +24,9 @@ import { fileURLToPath } from 'node:url';
 import { GoogleAuth } from 'google-auth-library';
 import { parseHistory } from './lib/market-edition/market-data.js';
 import { HOME_INSTRUMENTS } from './lib/market-edition/home-markets.js';
-import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
+import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MONTHS_PER_STEP, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
 import { localForecaster } from './lib/home-forecasts/local.js';
-import { updateScorecard } from './lib/home-forecasts/scorecard.js';
+import { updateTrackRecord, fetchBriefingIndex } from './lib/home-forecasts/track-record.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
 
@@ -33,13 +34,10 @@ export const DAILY_HORIZON = 5;
 export const MACRO_HORIZON = 3;
 export const MIN_DAILY_POINTS = 30;
 export const MIN_MACRO_POINTS = 6;
-const LEDGER_FILE = 'forecast-ledger.json'; // every forecast published, kept to grade it later
-const SCORECARD_FILE = 'forecast-scorecard.json'; // grades of those forecasts against what happened
 const SHOWN_SESSIONS = 120; // history kept in the file for the chart (about six months)
 const CHART_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/';
 const REQUEST_TIMEOUT_MS = 15_000;
 const YAHOO_CONCURRENCY = 3;
-const MONTHS_PER_STEP = Object.freeze({ monthly: 1, quarterly: 3 });
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
@@ -165,16 +163,6 @@ async function attempt(name, task) {
   }
 }
 
-/** Records the forecasts just published, grades the ones whose outcomes have arrived, and writes both files. */
-function writeScorecard(dir, forecasts, now) {
-  const ledgerFile = path.join(dir, LEDGER_FILE);
-  const previous = readJsonFile(ledgerFile);
-  if (previous && !Array.isArray(previous.entries)) console.warn(`⚠️ [Forecasts] ${LEDGER_FILE} is damaged; starting the scorecard over.`);
-  const { ledger, summary } = updateScorecard({ ledger: previous, forecasts, now });
-  writeJsonAtomically(ledgerFile, ledger);
-  writeJsonAtomically(path.join(dir, SCORECARD_FILE), summary);
-}
-
 /** The model line for the file: each distinct model that answered. */
 const modelsUsed = (...sections) => [...new Set(sections.filter(Boolean).map((s) => s.model))].join('; ') || `${MODEL} (Google)`;
 
@@ -195,7 +183,8 @@ export async function publishHomeForecasts({ out, fetchImpl = fetch, query, loca
   const kept = { daily: daily ?? previous?.daily ?? null, macro: macro ?? previous?.macro ?? null };
   const published = { generatedAt: now, model: modelsUsed(kept.daily, kept.macro), confidence: CONFIDENCE, ...kept };
   writeJsonAtomically(out, published);
-  await attempt('scorecard', () => writeScorecard(dir, published, now));
+  const freshSections = { generatedAt: now, daily: daily ?? undefined, macro: macro ?? undefined };
+  await attempt('track record', async () => updateTrackRecord({ dir, fresh: freshSections, published, briefings: await fetchBriefingIndex(fetchImpl), now }));
   return { written: true, fresh, out };
 }
 

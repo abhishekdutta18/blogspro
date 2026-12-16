@@ -1,173 +1,119 @@
 /**
- * Grades the published home forecasts against the prices that arrived afterwards.
+ * The public scorecard: how the recorded calls did, per model and per model and horizon.
  *
- * forecasts.json is overwritten every day, so the forecasts themselves are kept in a ledger
- * (data/forecast-ledger.json): one entry per series and issue date,
- *   { kind: 'daily' | 'macro', id, label, issued, base, engine, issuedAt,
- *     steps: [{ step, value, lower, upper, target, actual }] }
- * `issued` is the date (daily) or period (macro) of the last observation the forecast was made from and
- * `base` is that observation. A step is resolved the first time the series history contains its outcome:
- * for daily series the step-th close after `issued` (the model forecasts trading sessions, so no exchange
- * calendar is needed); for macro series the period the forecast named. A resolved step is never rewritten,
- * so later data revisions cannot change a score.
+ * Every row counts graded calls (`n`) and carries the sample size of each percentage next to it. A row with
+ * fewer than MIN_GRADED_CALLS graded calls is `tooEarly`, and so is any single percentage resting on fewer
+ * than that many outcomes. All graded calls ever recorded are counted: there is no window to pick.
  *
- * The scorecard (data/forecast-scorecard.json) reports, per series: mean absolute error, percent error,
- * the same error for a "no change" forecast (`naiveMae`), `skill` = 1 - mae / naiveMae (above 0 beats
- * doing nothing), the share of outcomes inside the published 80% interval, and how often the forecast
- * called the direction of the move. All functions are pure: they return new arrays and objects.
+ *   direction  of the calls that made a directional call on a move that happened (a flat outcome has none),
+ *              the share that called it right
+ *   error      mean absolute error as a share of the base value, next to the same error for a "no change"
+ *              forecast; skill = 1 - error / baseline, above 0 means the forecast beat doing nothing
+ *   coverage   share of outcomes inside the published interval (numeric forecasts only)
+ *   stance     neutral calls (no direction to grade) and how an always-up call would have done on the same
+ *              windows, so a bullish tilt in a rising market is not mistaken for skill
+ * Calls made by the same forecast overlap (five steps of one forecast share a start), so the count of calls
+ * overstates the number of independent forecasts.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-export const RETENTION_MS = 90 * DAY_MS;
-export const MIN_GRADED_POINTS = 20; // scored steps a series needs before it is graded
-export const COVERAGE_TOLERANCE = 0.1; // how far coverage may sit from the nominal level and still be "calibrated"
+export const MIN_GRADED_CALLS = 30;
 const DECIMALS = 4;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
+const UNIT_ORDER = Object.freeze({ session: 0, month: 1 });
 
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const round = (n) => (n === null ? null : Number(n.toFixed(DECIMALS)));
 const mean = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
-const entryKey = (e) => `${e.kind}:${e.id}:${e.issued}`;
+const share = (hits, n) => (n > 0 ? round(hits / n) : null);
+const metric = (hits, n) => ({ n, hits, rate: share(hits, n), tooEarly: n < MIN_GRADED_CALLS });
 
-/** [[label, value]] pairs of a history array whose label matches `isLabel` and value is finite. */
-const cleanHistory = (raw, isLabel) => (Array.isArray(raw) ? raw : []).filter((p) => Array.isArray(p) && isLabel.test(p[0]) && isNum(p[1]));
-
-/** Every { kind, id, section, history } the forecast file carries, daily then macro. */
-function* seriesOf(forecasts) {
-  for (const s of forecasts?.daily?.series ?? []) {
-    if (typeof s?.id === 'string') yield { kind: 'daily', id: s.id, section: forecasts.daily, history: cleanHistory(s.history, DAY), raw: s };
-  }
-  for (const s of forecasts?.macro?.series ?? []) {
-    if (typeof s?.key === 'string') yield { kind: 'macro', id: s.key, section: forecasts.macro, history: cleanHistory(s.history, PERIOD), raw: s };
-  }
+/** 'Next session' is one session; amounts are sessions for daily calls and months for macro calls. */
+export function horizonLabel({ unit, amount }) {
+  return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
 }
 
-const validStep = (f) => [f?.value, f?.lower, f?.upper].every(isNum);
+const moved = (p) => p.grade.actual !== p.grade.base;
 
-function stepsOf(kind, raw) {
-  const steps = (Array.isArray(raw?.forecast) ? raw.forecast : []).filter(validStep);
-  return steps.map((f, i) => ({
-    step: kind === 'daily' ? f.step : i + 1,
-    value: f.value, lower: f.lower, upper: f.upper,
-    target: kind === 'macro' && PERIOD.test(f.period) ? f.period : null,
-    actual: null,
-  })).filter((s) => Number.isInteger(s.step) && s.step >= 1);
+function directionOf(points) {
+  const hits = (p) => {
+    const { call, grade } = p;
+    if (call.kind === 'stance') return (call.call === 'up') === (grade.actual > grade.base);
+    return Math.sign(grade.actual - grade.base) === Math.sign(call.value - grade.base);
+  };
+  const judged = points.filter((p) => moved(p) && (p.call.kind === 'numeric' || p.call.call !== 'none'));
+  return { judged, ...metric(judged.filter(hits).length, judged.length) };
 }
 
-/** The ledger plus an entry for every series in `forecasts` not already recorded for its issue date. */
-export function recordForecasts(entries, forecasts, now) {
-  const known = new Set(entries.map(entryKey));
-  const added = [];
-  for (const { kind, id, section, history, raw } of seriesOf(forecasts)) {
-    const last = history.at(-1);
-    const steps = stepsOf(kind, raw);
-    if (!last || steps.length === 0) continue;
-    const label = typeof raw.label === 'string' ? raw.label : null;
-    const entry = { kind, id, label, issued: last[0], base: last[1], engine: section.engine ?? null, issuedAt: now, steps };
-    if (known.has(entryKey(entry))) continue;
-    known.add(entryKey(entry));
-    added.push(entry);
-  }
-  return [...entries, ...added];
-}
-
-/** The outcome of step `s` of `entry` in `history`, as { target, actual }, or null while it is not known yet. */
-function outcome(entry, s, history) {
-  if (entry.kind === 'macro') {
-    const hit = history.find(([period]) => period === s.target);
-    return hit ? { target: s.target, actual: hit[1] } : null;
-  }
-  const hit = history.filter(([date]) => date > entry.issued)[s.step - 1];
-  return hit ? { target: hit[0], actual: hit[1] } : null;
-}
-
-/** Entries with every still-open step filled in from the histories in `forecasts`. */
-export function resolveActuals(entries, forecasts) {
-  const histories = new Map([...seriesOf(forecasts)].map((s) => [`${s.kind}:${s.id}`, s.history]));
-  return entries.map((entry) => {
-    const history = histories.get(`${entry.kind}:${entry.id}`);
-    if (!history) return entry;
-    return { ...entry, steps: entry.steps.map((s) => (s.actual === null ? { ...s, ...outcome(entry, s, history) } : s)) };
-  });
-}
-
-const sign = (n) => Math.sign(n);
-
-function metrics(points) {
-  const errors = points.map((p) => Math.abs(p.actual - p.value));
-  const naive = points.map((p) => Math.abs(p.actual - p.base));
-  const mae = mean(errors);
-  const naiveMae = mean(naive);
-  const moved = points.filter((p) => p.actual !== p.base);
-  const nonZero = points.filter((p) => p.actual !== 0);
+function errorOf(points) {
+  const usable = points.filter((p) => p.grade.base !== 0);
+  const errors = usable.map((p) => Math.abs(p.grade.actual - p.call.value) / Math.abs(p.grade.base));
+  const baseline = usable.map((p) => Math.abs(p.grade.actual - p.grade.base) / Math.abs(p.grade.base));
+  const pct = mean(errors);
+  const baselinePct = mean(baseline);
   return {
-    n: points.length,
-    mae, naiveMae,
-    mape: nonZero.length ? mean(nonZero.map((p) => Math.abs(p.actual - p.value) / Math.abs(p.actual))) : null,
-    skill: naiveMae > 0 ? 1 - mae / naiveMae : null,
-    coverage: mean(points.map((p) => (p.actual >= p.lower && p.actual <= p.upper ? 1 : 0))),
-    hitRate: moved.length ? mean(moved.map((p) => (sign(p.actual - p.base) === sign(p.value - p.base) ? 1 : 0))) : null,
+    n: usable.length, pct: round(pct), baselinePct: round(baselinePct),
+    skill: baselinePct > 0 ? round(1 - pct / baselinePct) : null,
+    tooEarly: usable.length < MIN_GRADED_CALLS,
   };
 }
 
-function grade(m, confidence) {
-  const graded = m.n >= MIN_GRADED_POINTS;
-  let accuracy = 'pending';
-  if (graded && m.skill !== null) accuracy = m.skill > 0 ? 'beats-naive' : 'trails-naive';
-  let calibration = 'pending';
-  if (graded) {
-    if (m.coverage < confidence - COVERAGE_TOLERANCE) calibration = 'too-narrow';
-    else if (m.coverage > confidence + COVERAGE_TOLERANCE) calibration = 'too-wide';
-    else calibration = 'calibrated';
-  }
-  return { accuracy, calibration };
+function coverageOf(points) {
+  const hits = points.filter((p) => p.grade.actual >= p.call.lower && p.grade.actual <= p.call.upper).length;
+  return metric(hits, points.length);
 }
 
-const roundMetrics = (m) => ({ ...m, mae: round(m.mae), naiveMae: round(m.naiveMae), mape: round(m.mape), skill: round(m.skill), coverage: round(m.coverage), hitRate: round(m.hitRate) });
-
-/** Per-series grades and an overall line, from the resolved steps in `entries`. */
-export function summarize(entries, confidence) {
-  const groups = new Map();
-  for (const e of entries) {
-    for (const s of e.steps) {
-      if (!isNum(s.actual)) continue;
-      const key = `${e.kind}:${e.id}`;
-      const list = groups.get(key) ?? { kind: e.kind, id: e.id, label: e.label ?? null, points: [] };
-      list.points.push({ value: s.value, lower: s.lower, upper: s.upper, actual: s.actual, base: e.base });
-      groups.set(key, list);
-    }
-  }
-  const series = [...groups.values()]
-    .sort((a, b) => a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id))
-    .map(({ kind, id, label, points }) => {
-      const m = metrics(points);
-      return { kind, id, label, ...roundMetrics(m), ...grade(m, confidence) };
-    });
-  const all = metrics([...groups.values()].flatMap((g) => g.points));
+function buildRow({ model, kind, horizon }, points) {
+  const direction = directionOf(points);
+  const { judged, ...directionMetric } = direction;
+  const numeric = kind === 'numeric';
+  const alwaysUpHits = judged.filter((p) => p.grade.actual > p.grade.base).length;
   return {
-    confidence,
-    minPoints: MIN_GRADED_POINTS,
-    series,
-    overall: {
-      n: all.n,
-      coverage: round(all.coverage),
-      hitRate: round(all.hitRate),
-      graded: series.filter((s) => s.accuracy !== 'pending').length,
-      beatsNaive: series.filter((s) => s.accuracy === 'beats-naive').length,
+    model, kind, horizon,
+    label: horizon ? horizonLabel(horizon) : 'All horizons',
+    n: points.length,
+    tooEarly: points.length < MIN_GRADED_CALLS,
+    direction: directionMetric,
+    error: numeric ? errorOf(points) : null,
+    coverage: numeric ? coverageOf(points) : null,
+    stance: numeric ? null : {
+      neutral: points.filter((p) => p.call.call === 'none').length,
+      alwaysUp: { n: judged.length, hits: alwaysUpHits, rate: share(alwaysUpHits, judged.length) },
     },
   };
 }
 
-const isEntry = (e) => e && typeof e.id === 'string' && (e.kind === 'daily' || e.kind === 'macro') && isNum(e.base) && isNum(e.issuedAt) && Array.isArray(e.steps);
+function group(points, keyOf) {
+  const groups = new Map();
+  for (const p of points) {
+    const key = keyOf(p);
+    const id = JSON.stringify(key);
+    groups.set(id, { key, points: [...(groups.get(id)?.points ?? []), p] });
+  }
+  return [...groups.values()];
+}
+
+const byModelThenHorizon = (a, b) => a.model.localeCompare(b.model) || a.kind.localeCompare(b.kind)
+  || (UNIT_ORDER[a.horizon?.unit] ?? -1) - (UNIT_ORDER[b.horizon?.unit] ?? -1) || (a.horizon?.amount ?? 0) - (b.horizon?.amount ?? 0);
 
 /**
- * One pass: record `forecasts`, resolve every open step against their histories, drop entries older than
- * the retention window. Returns { ledger, summary } ready to be written. A damaged ledger starts over.
+ * { generatedAt, confidence, minCalls, ledger, models, horizons } from the recorded calls and their grades.
+ * `ledger` is { head, total } of the calls file, so readers can compare it with the file they download.
  */
-export function updateScorecard({ ledger, forecasts, now }) {
-  const existing = (Array.isArray(ledger?.entries) ? ledger.entries : []).filter(isEntry).filter((e) => e.issuedAt >= now - RETENTION_MS);
-  const entries = resolveActuals(recordForecasts(existing, forecasts, now), forecasts);
-  const confidence = isNum(forecasts?.confidence) ? forecasts.confidence : 0.8;
-  return { ledger: { generatedAt: now, entries }, summary: { generatedAt: now, ...summarize(entries, confidence) } };
+export function summarize({ calls, grades, confidence, now, ledger }) {
+  const gradeById = new Map(grades.map((g) => [g.id, g]));
+  const points = calls.filter((c) => gradeById.has(c.id)).map((call) => ({ call, grade: gradeById.get(call.id) }));
+  const keyOf = (p) => ({ model: p.call.model ?? 'unknown', kind: p.call.kind });
+  const models = group(points, keyOf).map(({ key, points: ps }) => buildRow({ ...key, horizon: null }, ps));
+  const horizons = group(points, (p) => ({ ...keyOf(p), horizon: p.call.horizon })).map(({ key, points: ps }) => buildRow(key, ps));
+  return {
+    generatedAt: now,
+    confidence,
+    minCalls: MIN_GRADED_CALLS,
+    ledger: {
+      calls: ledger?.total ?? calls.length,
+      graded: points.length,
+      head: ledger?.head ?? null,
+      firstMadeAt: calls.length ? Math.min(...calls.map((c) => c.madeAt)) : null,
+    },
+    models: models.sort(byModelThenHorizon),
+    horizons: horizons.sort(byModelThenHorizon),
+  };
 }
