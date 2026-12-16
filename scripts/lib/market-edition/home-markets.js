@@ -41,6 +41,7 @@ const FORMATS = Object.freeze({
   fx4: numberFormat('en-US', 4),
   usd: numberFormat('en-US', 2),
   usd0: numberFormat('en-US', 0),
+  usd4: numberFormat('en-US', 4),
   yield: numberFormat('en-US', 2),
 });
 
@@ -49,7 +50,7 @@ const BASIS_POINTS_PER_PERCENT = 100;
 function formatValue(style, value) {
   if (!Number.isFinite(value)) return null;
   const text = FORMATS[style].format(value);
-  if (style === 'usd' || style === 'usd0') return `$${text}`;
+  if (style === 'usd' || style === 'usd0' || style === 'usd4') return `$${text}`;
   return style === 'yield' ? `${text}%` : text;
 }
 
@@ -83,6 +84,7 @@ const CHART_FORMATS = Object.freeze({
   fx4: { locale: 'en-US', digits: 4, prefix: '', suffix: '' },
   usd: { locale: 'en-US', digits: 2, prefix: '$', suffix: '' },
   usd0: { locale: 'en-US', digits: 0, prefix: '$', suffix: '' },
+  usd4: { locale: 'en-US', digits: 4, prefix: '$', suffix: '' },
   yield: { locale: 'en-US', digits: 2, prefix: '', suffix: '%' },
 });
 const MAX_POINTS = 120;

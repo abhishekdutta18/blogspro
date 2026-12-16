@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Homepage data files on blogspro-ai-vps, one job per name:
 #   markets    blogspro-markets.timer,           every 5 min  -> data/markets.json   (Yahoo quotes, intraday points)
+#   markets-extended blogspro-data@markets-extended.timer, every 15 min -> data/markets/{indices,fx,commodities,crypto}.json
+#                (Yahoo quotes for the ten largest economies' indices, more FX, commodities, crypto; markets that are
+#                shut are not requested)
 #   policy     blogspro-policy.timer,            every 30 min -> data/policy.json    (RBI, Forex Factory, MoSPI macro + history)
 #   bonds      blogspro-data@bonds.timer,        hourly       -> data/bonds.json     (CCIL yield curve, tenor yields)
 #   movers     blogspro-data@movers.timer,       every 15 min -> data/movers.json    (index best/worst 5; idles while markets are shut)
@@ -29,6 +32,7 @@ copy_to_web=1
 case "$name" in
   markets | policy | bonds | forecasts | wickline | stocks | intraday) OUT="data/${name}.json" ;;
   movers) OUT="data/movers.json"; extra=(--state "$STATE_DIR/constituents.json") ;;
+  markets-extended) OUT="data/markets" ;;
   charts) OUT="data/charts" ;;
   calendar) OUT="data/market-calendar.json"; copy_to_web=0 ;;
   nse-holidays)
@@ -40,7 +44,7 @@ case "$name" in
         echo "usage: $0 nse-holidays [https://nsearchives.nseindia.com/content/circulars/<ref>.pdf]" >&2; exit 2; }
       extra=(--circular "$circular")
     fi ;;
-  *) echo "usage: $0 markets|policy|bonds|movers|forecasts|wickline|stocks|intraday|charts|calendar|nse-holidays [url]" >&2; exit 2 ;;
+  *) echo "usage: $0 markets|markets-extended|policy|bonds|movers|forecasts|wickline|stocks|intraday|charts|calendar|nse-holidays [url]" >&2; exit 2 ;;
 esac
 readonly OUT
 

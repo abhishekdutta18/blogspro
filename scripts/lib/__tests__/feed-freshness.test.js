@@ -26,6 +26,10 @@ function freshFiles(now = NOW) {
     "wickline.json": { generatedAt: now - 5 * MIN, heatmap: { fetchedAt: now - 5 * MIN }, calendar: { fetchedAt: now - 5 * MIN } },
     "stocks.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN, historyFetchedAt: now - 12 * HOUR },
     "intraday.json": { generatedAt: now - 5 * MIN, fetchedAt: now - 5 * MIN },
+    "markets/indices.json": { generatedAt: now - 5 * MIN },
+    "markets/fx.json": { generatedAt: now - 5 * MIN },
+    "markets/commodities.json": { generatedAt: now - 5 * MIN },
+    "markets/crypto.json": { generatedAt: now - 5 * MIN, items: [{ symbol: "SOLUSDT", asOf: now - 4 * MIN }] },
   };
 }
 
@@ -33,7 +37,7 @@ const problemsFor = (files, now = NOW, missing = []) =>
   findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "markets.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -182,4 +186,29 @@ test("runFreshnessCheck treats a failed fetch as an unreadable file", async () =
     loadState: async () => ({}), saveState: async () => {}, send: async () => {},
   });
   assert.equal(result.problems.size, FEEDS.length);
+});
+
+test("each extended markets file is stale after an hour, four times its 15-minute timer", () => {
+  for (const file of ["markets/indices.json", "markets/fx.json", "markets/commodities.json", "markets/crypto.json"]) {
+    const ok = freshFiles();
+    ok[file] = { ...ok[file], generatedAt: NOW - 59 * MIN };
+    assert.equal(problemsFor(ok).has(`${file}:file`), false, `${file} at 59m`);
+    const stale = freshFiles();
+    stale[file] = { ...stale[file], generatedAt: NOW - 61 * MIN };
+    assert.match(problemsFor(stale).get(`${file}:file`), /limit 1h 00m/, file);
+  }
+});
+
+test("the crypto file also checks a Solana quote, which trades all week and shows whether Yahoo still answers", () => {
+  const files = freshFiles();
+  files["markets/crypto.json"].items[0].asOf = NOW - 3 * HOUR;
+  assert.deepEqual([...problemsFor(files).keys()], ["markets/crypto.json:quotes"]);
+});
+
+test("the extended markets feeds stay quiet until the VPS timer has published them once", () => {
+  const files = freshFiles();
+  for (const file of Object.keys(files).filter((f) => f.startsWith("markets/"))) delete files[file];
+  const missing = Object.keys(freshFiles()).filter((f) => f.startsWith("markets/"));
+  assert.deepEqual([...problemsFor(files, NOW, missing).keys()], []);
+  assert.equal(problemsFor(files, NOW, []).has("markets/indices.json:file"), true, "a server error is not 'not published yet'");
 });

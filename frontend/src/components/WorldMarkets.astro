@@ -1,0 +1,81 @@
+---
+/**
+ * WorldMarkets — the ten largest economies' equity indices grouped by country, then currencies, commodities
+ * and crypto. Rows are built from the instrument universe (scripts/lib/market-edition/home-universe.js), so
+ * names cannot drift from what the publishers fetch, and start as dashes: nothing here is a made-up snapshot.
+ * Core instruments fill from /data/markets.json (lib/markets.js, shared with the strip and table); the rest
+ * from /data/markets/<group>.json (lib/marketsExtended.js), requested only when this section nears the
+ * viewport. Changes carry their sign, so colour is never the only cue; a missing file leaves dashes and the
+ * label says the figures are unavailable.
+ */
+import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, GROUPS, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
+
+interface Row { symbol: string; name: string; group: string; region: string }
+
+const rows: Row[] = [...CORE_DISPLAY, ...EXTENDED_INSTRUMENTS];
+const inGroup = (group: string) => rows.filter((row) => row.group === group);
+
+// The ten largest economies by nominal GDP, then the euro-area benchmark.
+const ECONOMIES = ['US', 'CN', 'DE', 'JP', 'IN', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU'];
+const economies = ECONOMIES
+  .map((region) => ({ region, title: REGIONS[region as keyof typeof REGIONS], rows: inGroup('indices').filter((row) => row.region === region) }))
+  .filter((economy) => economy.rows.length > 0);
+
+const otherGroups = GROUPS.filter((group) => group.id !== 'indices').map((group) => ({ ...group, rows: inGroup(group.id) }));
+---
+
+<section id="world-markets" class="pt-16 scroll-mt-6" aria-labelledby="world-markets-heading">
+  <div class="section-head">
+    <h2 id="world-markets-heading" class="section-title">World markets</h2>
+    <span class="text-sm text-ink-3" data-world-label>Loading…</span>
+  </div>
+  <p class="mb-6 text-sm text-ink-3">
+    Indices of the ten largest economies, major currencies, commodities and the largest crypto assets. Quotes
+    come from Yahoo Finance and can be delayed; a market that is shut shows its last trade.
+  </p>
+
+  <h3 class="mb-3 text-xs uppercase tracking-[0.14em] text-ink-3">Equity indices by economy</h3>
+  <div class="grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+    {economies.map((economy) => (
+      <div class="min-w-0">
+        <h4 class="border-b border-rule-strong pb-1 text-sm font-semibold">{economy.title}</h4>
+        <ul class="divide-y divide-rule text-sm" aria-label={`${economy.title} equity indices`}>
+          {economy.rows.map((row) => (
+            <li class="flex items-baseline gap-2 py-1.5 num" data-market-symbol={row.symbol}>
+              <span class="min-w-0 flex-1">
+                <span class="block leading-tight text-ink-2">{row.name}</span>
+                <span class="block text-xs text-ink-3" data-field="asof">—</span>
+              </span>
+              <span class="font-mono" data-field="price">—</span>
+              <span class="w-16 text-right font-mono" data-field="change">—</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </div>
+
+  {otherGroups.map((group) => (
+    <div class="mt-10">
+      <h3 class="mb-3 text-xs uppercase tracking-[0.14em] text-ink-3">{group.title}</h3>
+      <ul class="grid gap-x-10 text-sm sm:grid-cols-2 lg:grid-cols-3" aria-label={group.title}>
+        {group.rows.map((row) => (
+          <li class="flex items-baseline gap-2 border-b border-rule py-1.5 num" data-market-symbol={row.symbol}>
+            <span class="min-w-0 flex-1">
+                <span class="block leading-tight text-ink-2">{row.name}</span>
+                <span class="block text-xs text-ink-3" data-field="asof">—</span>
+              </span>
+            <span class="font-mono" data-field="price">—</span>
+            <span class="w-16 text-right font-mono" data-field="change">—</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</section>
+
+<script>
+  import { watchExtendedMarkets } from '../lib/marketsExtended.js';
+  const root = document.getElementById('world-markets');
+  if (root) watchExtendedMarkets(root);
+</script>
