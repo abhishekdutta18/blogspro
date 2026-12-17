@@ -7,6 +7,7 @@
  * and dates come from event-calendar.js (official schedules), never from the model.
  */
 
+import { unsupportedNumbers } from './figure-check.js';
 import { cleanList, cleanText, extractJson } from './json-reply.js';
 import { boardToText, callSection, headlinesToText, sectionPrompt, SECTOR_CALLS } from './edition-writer.js';
 import { eventWhen, upcomingEvents } from './event-calendar.js';
@@ -59,6 +60,16 @@ export function keyLevels(histories, quotes = new Map()) {
         closes,
       };
     });
+}
+
+const levelNumber = (value) => value.toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+/** The key levels as MARKET DATA text, so a level the model cites in a trade idea is one it was actually given. */
+export function levelsToText(levels) {
+  if (!levels.length) return '';
+  const lines = levels.map((l) => `- ${l.name}: last close ${levelNumber(l.last)}; 1-month low ${levelNumber(l.low)}; ` +
+    `20-session average ${levelNumber(l.average)}; 1-month high ${levelNumber(l.high)}`);
+  return `KEY LEVELS (closes):\n${lines.join('\n')}`;
 }
 
 /**
@@ -143,6 +154,17 @@ function cleanIdea(idea) {
   return out.title && out.thesis && out.invalidation ? out : null;
 }
 
+/**
+ * Whether every figure in an idea is in the data the model was shown. Without data text (older callers, tests) nothing
+ * is checked. An idea citing an invented level ("closes below 63,200") is dropped, not edited: its logic rests on it.
+ */
+function figuresSupported(idea, dataText) {
+  if (!dataText) return true;
+  const bad = unsupportedNumbers(`${idea.title} ${idea.thesis} ${idea.invalidation}`, dataText);
+  if (bad.length) console.warn(`⚠️ [Desk] Dropped trade idea "${idea.title}": figures not in the data (${bad.join(', ')})`);
+  return bad.length === 0;
+}
+
 /** Every fixed event, in time order, with the model's reason attached by id (unknown ids and invented events dropped). */
 function calendarRows(list, events, now) {
   const why = new Map((Array.isArray(list) ? list : []).map((row) => [cleanText(row?.id, 60), cleanText(row?.why, 300)]));
@@ -173,10 +195,10 @@ function cleanStories(list, headlines) {
 }
 
 /** The brief from a desk reply; null when it has no title or no complete idea. */
-export function parseDesk(reply, { headlines = [], sectorNames = [], events = [], now = new Date(), lenient = false } = {}) {
+export function parseDesk(reply, { headlines = [], sectorNames = [], events = [], now = new Date(), lenient = false, dataText = '' } = {}) {
   const json = extractJson(reply, { repair: lenient });
   const title = cleanText(json?.title, 120);
-  const ideas = (Array.isArray(json?.ideas) ? json.ideas : []).map(cleanIdea).filter(Boolean).slice(0, IDEA_LIMIT);
+  const ideas = (Array.isArray(json?.ideas) ? json.ideas : []).map(cleanIdea).filter(Boolean).filter((i) => figuresSupported(i, dataText)).slice(0, IDEA_LIMIT);
   if (!title || ideas.length === 0) return null;
   return {
     title,
@@ -204,7 +226,7 @@ export function deskWords(desk) {
 /** The brief (one call, retried once). `desk` is null when both attempts failed. */
 export async function writeDesk({ askAI, env, sectorNames = [], now = new Date(), ...context }) {
   const events = upcomingEvents(now);
-  const parse = (reply, opts) => parseDesk(reply, { ...opts, headlines: context.headlines || [], sectorNames, events, now });
+  const parse = (reply, opts) => parseDesk(reply, { ...opts, headlines: context.headlines || [], sectorNames, events, now, dataText: context.marketText || '' });
   const { parsed, attempts } = await callSection('Desk', { askAI, env }, deskPrompt({ ...context, events, now }), parse);
   return { desk: parsed, replies: attempts };
 }

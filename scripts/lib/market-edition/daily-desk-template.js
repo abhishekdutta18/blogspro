@@ -19,7 +19,7 @@ const STANCE_TONE = Object.freeze({ bullish: 'pos', constructive: 'pos', neutral
 const HEADLINE_FALLBACK = 5;
 /** Tiles in reading order. Only equity indices are tinted by direction: "up" is not good or bad for VIX, FX, yields or commodities. */
 const TILES = Object.freeze([
-  ['^NSEI', true], ['^BSESN', true], ['^NSEBANK', true], ['^INDIAVIX', false],
+  ['^NSEI', true], ['^BSESN', true], ['^NSEBANK', true], ['^CNXIT', true], ['^INDIAVIX', false],
   ['^GSPC', true], ['^IXIC', true], ['^N225', true], ['^HSI', true],
   ['USDINR=X', false], ['^TNX', false], ['BZ=F', false], ['GC=F', false],
 ]);
