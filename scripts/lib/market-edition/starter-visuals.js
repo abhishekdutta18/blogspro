@@ -123,12 +123,12 @@ export function miniTile({ name, level, kind, year, closes }) {
 }
 
 /** Styles for the starter body, scoped to .starter and built on the site's tokens (page chrome comes from site-page.js). */
-/** Mulish for the whole starter page, served from Google Fonts next to the site's own font link. */
+/** Mulish for the article area only (the masthead and footer keep the site's fonts), served from Google Fonts next to the site's own font link. */
 export const STARTER_FONT_HREF = 'https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap';
 
 export const STARTER_STYLES = `
-:root{--sans:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif;--serif:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif}
-body,h1,h2,h3,p,.standfirst,.prose-article{font-family:var(--sans)}
+.piece{--sans:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif;--serif:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif;font-family:var(--sans)}
+.piece h1,.piece .standfirst,.piece .prose-article,.piece .prose-article p{font-family:var(--sans)}
 .starter{font-family:var(--sans)}
 .starter h2{font:600 12px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:2.2rem 0 .8rem;padding-bottom:.55rem;border-bottom:1px solid ${RULE}}
 .starter .glance{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:0 0 .5rem}
