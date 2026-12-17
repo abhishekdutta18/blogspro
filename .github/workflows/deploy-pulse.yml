@@ -107,6 +107,8 @@ jobs:
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: "Push Secrets to All Tiers"
+        # SWARM_INTERNAL_TOKEN and VAULT_MASTER_KEY are set only by sync-secrets.yml, which
+        # replaces leaked values with random ones. Pushing them here would restore a leaked value.
         env:
           CLOUDFLARE_API_TOKEN: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
@@ -117,18 +119,14 @@ jobs:
           CEREBRAS_API_KEY: "${{ secrets.CEREBRAS_API_KEY }}"
           HF_TOKEN: "${{ secrets.HF_TOKEN }}"
           QWEB_KEY: "${{ secrets.QWEB_KEY }}"
-          SWARM_INTERNAL_TOKEN: "${{ secrets.SWARM_INTERNAL_TOKEN }}"
           GH_PAT: "${{ secrets.GH_PAT }}"
           SENTRY_DSN: "${{ secrets.SENTRY_DSN }}"
           TELEGRAM_BOT_TOKEN: "${{ secrets.TELEGRAM_BOT_TOKEN }}"
           TELEGRAM_CHAT_ID: "${{ secrets.TELEGRAM_CHAT_ID }}"
           INNGEST_EVENT_KEY: "${{ secrets.INNGEST_EVENT_KEY }}"
           INNGEST_SIGNING_KEY: "${{ secrets.INNGEST_SIGNING_KEY }}"
-          VAULT_MASTER_KEY: "${{ secrets.VAULT_MASTER_KEY }}"
         run: |
           echo "🔐 Pushing HIL station secrets..."
-          # sync-secrets.yml may hold the swarm token only in the Workers; never overwrite it with an empty value
-          [ -z "$SWARM_INTERNAL_TOKEN" ] || echo "$SWARM_INTERNAL_TOKEN" | npx wrangler secret put SWARM_INTERNAL_TOKEN --env hil-station --config wrangler.toml
           [ -z "$TELEGRAM_BOT_TOKEN" ] || echo "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN --env hil-station --config wrangler.toml
           [ -z "$TELEGRAM_CHAT_ID" ] || echo "$TELEGRAM_CHAT_ID" | npx wrangler secret put TELEGRAM_ADMIN_CHAT_ID --env hil-station --config wrangler.toml
 
@@ -149,10 +147,7 @@ jobs:
             echo "$HF_TOKEN" | npx wrangler secret put HF_TOKEN $OPTS --config $CONF
             echo "$QWEB_KEY" | npx wrangler secret put QWEB_KEY $OPTS --config $CONF
             echo "$GH_PAT" | npx wrangler secret put GH_TOKEN $OPTS --config $CONF
-            [ -z "$SWARM_INTERNAL_TOKEN" ] || echo "$SWARM_INTERNAL_TOKEN" | npx wrangler secret put SWARM_INTERNAL_TOKEN $OPTS --config $CONF
             
-            # [V12.0] Direct Vault Propagation for Bridge Authentication
-            [ -z "$VAULT_MASTER_KEY" ] || echo "$VAULT_MASTER_KEY" | npx wrangler secret put VAULT_MASTER_KEY $OPTS --config $CONF
             
             # [V10.6 Hardening] Syncing Sentry & Standardized Telegram
             [ -z "$SENTRY_DSN" ] || echo "$SENTRY_DSN" | npx wrangler secret put SENTRY_DSN $OPTS --config $CONF

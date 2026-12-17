@@ -111,8 +111,12 @@ async function run() {
     // The swarm token used to fall back to a value typed into this public repo, so any
     // Worker synced without a GitHub secret holds a token anyone can read in git history.
     // Replace a missing or leaked token with a random one that nobody ever sees.
+    // A vault key that was committed to this public repo opens the pulse Worker's AI gateway
+    // to anyone. Replace it on the Workers with a random key nobody sees. A host that still
+    // sends the old key loses only the bridge route; the AI balancer falls back to direct providers.
     if (LEAKED_VAULT_HASHES.has(sha256(masterKey))) {
-        log("VAULT_MASTER_KEY matches a value leaked in this repo. Replace it by hand: hosts that call the AI gateway use it too.", "🚨");
+        log("VAULT_MASTER_KEY matches a leaked value. Generating a new random key...", "🔑");
+        masterKey = crypto.randomBytes(32).toString('hex');
     }
 
     let swarmToken = localEnv.SWARM_INTERNAL_TOKEN || process.env.SWARM_INTERNAL_TOKEN;
