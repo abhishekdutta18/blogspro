@@ -2,8 +2,10 @@
 /**
  * MacroComparison — the ten largest economies side by side: real GDP growth, CPI inflation, unemployment,
  * policy rate, current account and government debt. Every figure shows its period and source underneath;
- * a figure the sources lack is a dash with the reason. Annual figures are the latest year published (the
- * period says which), the policy rate is the latest BIS observation with its date.
+ * a figure the sources lack is a dash with the reason. Unemployment for China, India and Brazil and Japan's CPI come
+ * from those countries' statistics offices first. GDP growth, inflation and unemployment come from the OECD's
+ * quarterly and monthly releases where it has them, otherwise the latest year the IMF or World Bank published (the
+ * period says which); the policy rate is the latest BIS observation with its date.
  * Data: /data/macros.json (scripts/publish-home-macros.js, daily) via lib/macros.js; rendered with textContent.
  */
 ---
@@ -11,7 +13,7 @@
 <section id="macro-world" class="pt-16 scroll-mt-6" aria-labelledby="macro-world-heading">
   <div class="section-head">
     <h2 id="macro-world-heading" class="section-title">Top 10 economies: macro comparison</h2>
-    <span class="text-sm text-ink-3" data-macro-world-label>Loading World Bank, IMF and BIS data…</span>
+    <span class="text-sm text-ink-3" data-macro-world-label>Loading OECD, IMF, World Bank and BIS data…</span>
   </div>
 
   <div class="overflow-x-auto" role="region" aria-labelledby="macro-world-heading" tabindex="0" data-macro-world-wrap hidden>
@@ -27,8 +29,10 @@
 
   <ul class="mt-3 space-y-1 text-xs text-ink-3" data-macro-world-notes hidden></ul>
   <p class="mt-3 text-xs text-ink-3" data-macro-world-legend hidden>
-    WB = World Bank (World Development Indicators), IMF = IMF DataMapper, BIS = Bank for International Settlements.
-    Annual figures are the latest year each source has published, so periods can differ between countries.
+    OECD = OECD Data Explorer (quarterly GDP, monthly CPI and unemployment), IMF = IMF DataMapper,
+    WB = World Bank (World Development Indicators), BIS = Bank for International Settlements. National offices:
+    NBS (China), MoSPI (India), IBGE (Brazil), SBJ = Statistics Bureau of Japan. Each figure is the
+    most recent one any of these sources has published for that country, so periods can differ between countries.
   </p>
 </section>
 

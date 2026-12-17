@@ -32,6 +32,10 @@ jobs:
         working-directory: server
         run: npm test
 
+      # Homepage macro comparison: feed parsers, source fallbacks, publisher and page loader. No packages.
+      - name: Macro comparison tests
+        run: node --test tests/home-macros.test.mjs tests/home-macros-publish.test.mjs tests/home-macros-client.test.mjs
+
       # Imports frontend TypeScript directly; Node 24 strips types natively.
       - name: Article content tests
         run: node --test tests/articleContent.test.mjs

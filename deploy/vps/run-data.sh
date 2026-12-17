@@ -8,7 +8,7 @@
 #   bonds      blogspro-data@bonds.timer,        hourly       -> data/bonds.json     (CCIL yield curve, tenor yields)
 #   movers     blogspro-data@movers.timer,       every 15 min -> data/movers.json    (index best/worst 5; idles while markets are shut)
 #   forecasts  blogspro-data@forecasts.timer,    daily        -> data/forecasts.json (TimesFM via BigQuery)
-#   macros     blogspro-data@macros.timer,       daily        -> data/macros.json    (top-10 economies: World Bank, IMF, BIS)
+#   macros     blogspro-data@macros.timer,       daily        -> data/macros.json    (top-10 economies: OECD, IMF, World Bank, BIS, NBS, MoSPI, IBGE, e-Stat)
 #   wickline   blogspro-data@wickline.timer,     every 15 min -> data/wickline.json  (NSE sector heatmap, economic calendar)
 #   stocks     blogspro-data@stocks.timer,       every 15 min -> data/stocks.json    (100 largest NSE stocks: quotes, 6 months of closes)
 #   intraday   blogspro-data@intraday.timer,     every 15 min -> data/intraday.json  (same stocks: last hour, day and week; idles while NSE is shut)
