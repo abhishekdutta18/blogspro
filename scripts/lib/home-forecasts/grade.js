@@ -41,12 +41,15 @@ const SETTLED_DAYS = 7; // a weekday still absent this long after later closes a
 const NSE_SERIES = new Set([NIFTY, 'BSE:SENSEX', 'NSE:BANKNIFTY']); // BSE keeps the same holidays
 const ALWAYS_OPEN = new Set(['BTCUSDT', 'ETHUSDT']);
 
+/** Markets that trade every day, all day. */
+export const isAlwaysOpen = (instrument) => ALWAYS_OPEN.has(instrument);
+
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 const dayMs = (date) => Date.parse(`${date}T00:00:00Z`);
 const shift = (date, days) => isoDay(dayMs(date) + days * DAY_MS);
 
 function isSession(instrument, date) {
-  if (ALWAYS_OPEN.has(instrument)) return true;
+  if (isAlwaysOpen(instrument)) return true;
   if (NSE_SERIES.has(instrument)) return tradingDay(new Date(`${date}T06:00:00Z`)).trading;
   const weekday = new Date(dayMs(date)).getUTCDay();
   return weekday !== 0 && weekday !== 6;
