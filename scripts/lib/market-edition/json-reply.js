@@ -6,6 +6,7 @@
  */
 
 import { withRupeeSign } from './rupee.js';
+import { humanize } from './humanize.js';
 
 const SENTENCE_END = /[.!?]["')\]]?$/;
 
@@ -189,7 +190,8 @@ export function cleanText(value, max = 1500) {
   if (typeof value !== 'string') return '';
   // Trailing brackets and commas are JSON debris from a malformed reply (`exposure.},{`); prose never ends with them.
   const text = value.replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().replace(/[\s,[\]{}]+$/, '');
-  return truncateAtSentence(withRupeeSign(text), max);
+  // Plain-prose repairs (hype verbs, AI vocabulary, em dashes, advice openers); numbers are never touched.
+  return truncateAtSentence(withRupeeSign(humanize(text).text), max);
 }
 
 // A list item needs at least one letter or digit; "]", "],", '"}' and the like are JSON debris, not text.
