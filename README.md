@@ -730,8 +730,21 @@ settings (relay mode).
 
 ### Deploying the API
 
-The files in `server/deploy/` describe how the API runs on the VPS. No workflow installs them; they are put in
-place by hand when the server is set up or changed.
+The files in `server/deploy/` describe how the API runs on the VPS. The service files are put in place by hand when
+the server is set up or changed. New builds of `server/` are deployed by `deploy.yml` once the one-time setup below
+is done.
+
+**One-time setup for automatic deploys** (on the web VPS, then set the repository variable `DEPLOY_API` to `true`):
+
+```bash
+sudo install -o root -g root -m 0755 deploy/vps/deploy-api.sh /usr/local/sbin/blogspro-deploy-api
+echo 'ubuntu ALL=(root) NOPASSWD: /usr/local/sbin/blogspro-deploy-api' | sudo tee /etc/sudoers.d/blogspro-deploy-api
+sudo chmod 0440 /etc/sudoers.d/blogspro-deploy-api && sudo visudo -c
+```
+
+The rule lets the deploy user run only that script as root. Re-run the `install` line when `deploy/vps/deploy-api.sh`
+changes. The script keeps the previous release in `/opt/blogspro-api.prev`; the database in `/var/lib/blogspro-api` is
+not touched.
 
 - **`blogspro-api.service`** is the systemd unit. It runs as the `blogspro-api` user from `/opt/blogspro-api`,
   reads `/etc/blogspro-api.env`, and restarts on failure after 3 seconds. It is hardened: the file system is
@@ -1581,7 +1594,7 @@ If you only read part of this section, read this table. These are the workflows 
 
 | Workflow | Why it matters |
 |---|---|
-| `deploy.yml` ("BlogsPro CI") | Runs every test suite and builds the site on every push and pull request to `main`. On `main` it also deploys the site to the web VPS and checks that it loads. |
+| `deploy.yml` ("BlogsPro CI") | Runs every test suite and builds the site on every push and pull request to `main`. On `main` it also deploys the site, relays it to the web VPS, optionally deploys the API, and fails unless the public site serves the new commit. |
 | `pr-tests.yml` | A second, lighter test run on every pull request. |
 | `smoke-test.yml` | A browser test of the live site after each deploy from `main`. |
 | `deploy-pulse.yml` | Deploys the Cloudflare Workers that make up the older "swarm" hierarchy and sets their secrets. |
@@ -1619,7 +1632,10 @@ It runs only for a push to `main` (not for pull requests or manual runs on other
    - `frontend/dist/` is copied without `--delete`, because the web root also holds the briefings the VPS pulse writes every hour. `sitemap.xml` and `robots.txt` are excluded, because the server owns them (see the pipeline section).
    - A fixed list of legacy files is copied too: `account.html`, `admin.html`, `dashboard.html`, `endpoints.js`, `logo-crop.png`, and the `js/` and `css/` folders. These are the parts of the old site that are still in use.
 5. **Sync the pipeline.** `scripts/` is copied to the web root, along with the one source file the pipeline reads there, `frontend/src/data/articles.ts` (the sitemap lists the curated articles from it).
-6. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
+6. **Relay to web VPS.** `blogspro.in` is served by the web VPS, whose address (`10.0.0.159`) is private, so the runner can only reach the pulse VPS, and steps 4 and 5 stop there. This step pipes `deploy/vps/relay-to-web.sh` into an `ssh` session on the pulse VPS, which `rsync`s exactly the paths just deployed to the web VPS with the key `run-pulse.sh` already uses. Nothing is installed on either host. Before this step, a merge reached the public site only when the next pulse timer ran, up to eight hours later. The script refuses unsafe path names and uses the same credential exclusions as `run-pulse.sh`.
+7. **Deploy API** (only when the repository variable `DEPLOY_API` is `true`). It streams a tarball of `server/` (without `test/`, `deploy/`, and with a `REVISION` file holding the commit) through the pulse VPS to `sudo /usr/local/sbin/blogspro-deploy-api` on the web VPS. That script (`deploy/vps/deploy-api.sh`) unpacks the release beside `/opt/blogspro-api`, swaps it in, restarts `blogspro-api`, polls `/api/health` on the API's own port and, if the service does not become healthy, swaps the previous release back and fails. The step finishes by requesting `/api/health` through nginx. See "Deploying the API" for the one-time setup on the web VPS.
+8. **Verify the public site.** The build job writes `version.json` (`{commit, builtAt}`) into the site before it is uploaded. `scripts/deploy/verify-live.mjs` requests `https://blogspro.in/version.json` with a unique query string for up to five minutes and fails the run unless it names this commit. A green run therefore means the public site, not just the pulse VPS, has the new files.
+9. **Smoke check.** It requests `/`, `/login.html`, `/js/main.js`, `/js/hil-view.js` and `/js/chart-engine/index.js` from `https://blogspro.in`, each with a query string unique to the run so a cached 404 cannot hide a fix. Each must return 200. It then requests `/admin.html`, which nginx puts behind an Authentik sign-in. That page passes with a 200, or with a 302 to the Authentik outpost on `blogspro.in`. Any other answer fails the deploy.
 
 **Secrets:** `ORACLE_SSH_KEY` or `VPS_SSH_KEY` (either one works as the deploy key), and optionally `VPS_KNOWN_HOSTS`. If neither key is set, the job fails with a message saying the site was not updated.
 
@@ -1732,7 +1748,7 @@ A quick map of which change reaches production by which route:
 |---|---|
 | Anything in `frontend/` | `deploy.yml` (on merge to `main`) |
 | `account.html`, `admin.html`, `dashboard.html`, `endpoints.js`, `js/`, `css/` | `deploy.yml` (the legacy paths list) |
-| `server/` (the API) | By hand on the web VPS; no workflow deploys the API |
+| `server/` (the API) | `deploy.yml` "Deploy API" when `DEPLOY_API` is `true` (after the one-time setup in "Deploying the API"); otherwise by hand on the web VPS |
 | `scripts/` used by the VPS jobs | The next timer run on the generation VPS, once its checkout is updated with `git pull` |
 | `deploy/vps/` units or scripts | By hand on the generation VPS (copy, `daemon-reload`) |
 | A Cloudflare Worker | The matching `deploy-*.yml` workflow |
@@ -1751,6 +1767,9 @@ That last row catches people out. The repository root still has many old HTML pa
 | Require a deploy key | Both `ORACLE_SSH_KEY` and `VPS_SSH_KEY` are missing or empty. |
 | Configure SSH or Sync site | The web host's SSH host key changed, or the host is down. Do not turn host key checking off; update `VPS_KNOWN_HOSTS` once you have checked the new key on the host itself. |
 | pages build and deployment | Not part of this repository's workflows. GitHub Pages is still switched on, so GitHub builds the repository as a Pages site on every push to `main`, and that build fails. Turn Pages off in the repository settings. |
+| Relay to web VPS | The pulse VPS could not reach the web VPS over the private network, or `ubuntu` on the pulse VPS has no working key for it (`ssh -o BatchMode=yes ubuntu@10.0.0.159 true` from the pulse VPS). |
+| Deploy API | `blogspro-deploy-api` is not installed on the web VPS, the sudoers rule is missing, or the new release failed its health check (the log shows `rolling back`; the failed release stays in `/opt/blogspro-api.failed`). |
+| Verify the public site | The files reached the pulse VPS but `blogspro.in` serves an older `version.json`: the relay step did not run, the web VPS nginx serves a different root, or a Cloudflare rule caches `/version.json` ignoring the query string. |
 | Smoke check | A page returned something other than 200 (or, for `/admin.html`, other than 200 or the Authentik redirect). Check nginx on the web host and whether the sync copied the file. |
 
 ## Repository map, tests and tooling
