@@ -1,5 +1,17 @@
 [
   {
+    "title": "US, Europe tumble, Asia steadies; Indian markets set for cautious open",
+    "date": "2026-12-17",
+    "timestamp": 1797474799047,
+    "excerpt": "Global equities closed mixed with the S&P 500 down 0.15% and Nasdaq up 1.48%, while Europe slipped sharply. Asian markets are live, with the Nikkei up 2.54% and Hang Seng down 0.47%. The Indian pre‑market outlook points to a modestly lower open as breadth remains weak and FII futures remain net short.",
+    "fileName": "swarm-hourly-1797474798166.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Evening wrap 16 Dec 2026: Indian markets close lower on weak breadth and FPI selling",
     "date": "2026-12-16",
     "timestamp": 1797438871533,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "bullish"
-  },
-  {
-    "title": "Nifty surges past 26,150 as banks and IT drive a broad rally",
-    "date": "2026-11-30",
-    "timestamp": 1796034798618,
-    "excerpt": "The Nifty 50 jumped 2.12% to 26,150.55, led by strong gains in banks and IT stocks. A softer rupee, lower India VIX and upbeat global cues set a bullish tone for the start of the week.",
-    "fileName": "swarm-hourly-1796034797845.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "bullish"
   }
 ]
