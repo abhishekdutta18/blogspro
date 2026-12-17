@@ -45,7 +45,7 @@ export async function generateStarterEdition({ askAI, env, now, edition, timeLab
       askAI, env, dateLabel: timeLabel, dataText: roundupToText(groups), readings, headlines,
     }).catch((error) => { console.warn(`⚠️ [Starter] Writer stage failed: ${error.message}`); return null; }),
   });
-  const title = page.note?.title || `Morning starter: global markets at the ${page.dateLabel} close`;
+  const title = page.note?.title || `Morning starter: global markets, close of ${page.dateLabel}`;
   const summary = page.note?.summary || 'Where each market closed, and how far it has moved over a day, a month and a year.';
   console.log(`🌅 [Starter] ${page.groups.flatMap((g) => g.rows).length} rows, writer note ${page.note ? `${page.note.sections.length} sections` : 'absent (data-only sentences)'}`);
   return {
