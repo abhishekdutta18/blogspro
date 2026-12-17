@@ -17,6 +17,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { listPublicDocuments } from './lib/vps-store.js';
 import { slugify } from './lib/slug.js';
+import { backfillAnalytics } from './backfill-analytics.mjs';
 
 export { slugify };
 
@@ -161,6 +162,14 @@ async function buildStaticPosts() {
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isDirectRun) {
+  // Every pulse runs this script, so it also tags briefing/article pages written before the pulse
+  // added GA, Tag Manager and Clarity. Never fatal: a failure here must not stop the post build.
+  try {
+    const { updated } = backfillAnalytics(process.env.BP_SITE_DIR || path.join(__dirname, '..'));
+    if (updated) console.log(`Analytics: tagged ${updated} existing briefing/article page(s).`);
+  } catch (err) {
+    console.error('Analytics backfill failed:', err.message);
+  }
   buildStaticPosts().catch(err => {
     console.error('SSG Error:', err);
     process.exit(1);
