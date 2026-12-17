@@ -17,7 +17,7 @@ function load({ pathname = '/', scrollHeight = 4000, innerHeight = 800 } = {}) {
     readyState: 'complete',
     visibilityState: 'visible',
     documentElement: { scrollHeight, scrollTop: 0 },
-    addEventListener: (type, fn) => { listeners[`doc:${type}`] = fn; },
+    addEventListener: (type, fn) => { const key = `doc:${type}`; const prev = listeners[key]; listeners[key] = prev ? (e) => { prev(e); fn(e); } : fn; },
   };
   const window = {
     location: { pathname },
@@ -40,9 +40,11 @@ function load({ pathname = '/', scrollHeight = 4000, innerHeight = 800 } = {}) {
 
 test('pageContext names each kind of page', () => {
   const { pageContext } = load().window.bpAnalytics;
-  assert.deepEqual(plain(pageContext('/briefings/hourly/swarm-hourly-1.html')), { page_type: 'briefing', frequency: 'hourly' });
-  assert.deepEqual(plain(pageContext('/briefings/daily/x.html')), { page_type: 'briefing', frequency: 'daily' });
-  assert.deepEqual(plain(pageContext('/articles/weekly/x.html')), { page_type: 'article', frequency: 'weekly' });
+  assert.deepEqual(plain(pageContext('/briefings/hourly/swarm-hourly-1794676152826.html')),
+    { page_type: 'briefing', frequency: 'hourly', briefing_id: 'swarm-hourly-1794676152826', briefing_date: '2026-11-14' });
+  assert.deepEqual(plain(pageContext('/briefings/daily/x.html')), { page_type: 'briefing', frequency: 'daily', briefing_id: 'x' });
+  assert.deepEqual(plain(pageContext('/articles/weekly/x.html')), { page_type: 'article', frequency: 'weekly', briefing_id: 'x' });
+  assert.deepEqual(plain(pageContext('/briefings/daily/')), { page_type: 'briefing', frequency: 'daily' });
   assert.deepEqual(plain(pageContext('/')), { page_type: 'home' });
   assert.deepEqual(plain(pageContext('/index.html')), { page_type: 'home' });
   assert.deepEqual(plain(pageContext('/p/rtgs-liquidity.html')), { page_type: 'post' });
@@ -53,9 +55,14 @@ test('pageContext names each kind of page', () => {
 
 test('page context is set on GA4 and as Clarity tags', () => {
   const { calls } = load({ pathname: '/briefings/daily/a.html' });
-  assert.deepEqual(plain(calls.gtag[0]), ['set', { page_type: 'briefing', frequency: 'daily' }]);
+  assert.deepEqual(plain(calls.gtag[0]), ['set', { page_type: 'briefing', frequency: 'daily', briefing_id: 'a' }]);
   assert.ok(calls.clarity.some(c => c[0] === 'set' && c[1] === 'page_type' && c[2] === 'briefing'));
   assert.ok(calls.clarity.some(c => c[0] === 'set' && c[1] === 'frequency' && c[2] === 'daily'));
+});
+
+test('each page pushes bp_page_context to the dataLayer', () => {
+  const page = load({ pathname: '/briefings/hourly/a.html' });
+  assert.deepEqual(plain(page.window.dataLayer[0]), { event: 'bp_page_context', page_type: 'briefing', frequency: 'hourly', briefing_id: 'a' });
 });
 
 test('bpTrack sends to GA4, Tag Manager and Clarity with the page context', () => {
@@ -92,10 +99,24 @@ test('no reading events on pages that are not content', () => {
 test('share and copy-link clicks are tracked', () => {
   const page = load({ pathname: '/p/x.html' });
   const click = page.listeners['doc:click'];
-  click({ target: { closest: () => ({ id: 'copyLinkBtn' }) } });
-  click({ target: { closest: () => ({ id: '' }) } });
-  click({ target: { closest: () => null } });
+  const on = (hit) => ({ target: { closest: (sel) => (sel === 'a[href]' ? null : hit) } });
+  click(on({ id: 'copyLinkBtn' }));
+  click(on({ id: '' }));
+  click(on(null));
   assert.deepEqual(page.events('share').map(e => e.method), ['copy_link', 'share_button']);
+});
+
+test('file link clicks go to Tag Manager and Clarity but not GA4', () => {
+  const page = load({ pathname: '/briefings/daily/swarm-daily-1795445775347.html' });
+  const clicks = page.listeners['doc:click'];
+  clicks({ target: { closest: (sel) => sel === 'a[href]' ? { href: 'https://blogspro.in/briefings/daily/swarm-daily-1795445775347.pdf', pathname: '/briefings/daily/swarm-daily-1795445775347.pdf' } : null } });
+  clicks({ target: { closest: (sel) => sel === 'a[href]' ? { href: 'https://blogspro.in/', pathname: '/' } : null } });
+  const pushed = plain(page.window.dataLayer.filter(e => e.event === 'bp_download'));
+  assert.equal(pushed.length, 1);
+  assert.equal(pushed[0].file_extension, 'pdf');
+  assert.equal(pushed[0].briefing_id, 'swarm-daily-1795445775347');
+  assert.equal(page.events('download').length, 0, 'GA4 records downloads itself');
+  assert.deepEqual(plain(page.calls.clarity.at(-1)), ['event', 'download']);
 });
 
 test('loading the script twice binds once', () => {
