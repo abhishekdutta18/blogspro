@@ -19,6 +19,51 @@ plus the RBI, Fed and BLS dates in `market-events.js`; at the 08:30 run a Telegr
 any of these lists has under a month left, naming the source to copy the next dates from. Install with
 `sudo cp -r blogspro-pulse@daily.service.d /etc/systemd/system/ && sudo systemctl daemon-reload`.
 
+### Starting a run from the admin portal
+
+The Intelligence Swarm buttons (Dispatch Daily, Dispatch Weekly, Trigger Weekly Pipeline) ask the API server to queue a
+pulse run here. The API server connects over SSH with a key that can do one thing: run `dispatch-pulse.sh`, which accepts
+only `hourly`, `daily` or `weekly` and queues that unit with `systemctl start --no-block` (the units are oneshot and run
+for hours, so the click returns once the run is queued). Telemetry and the 90-day archive need no setup; they read the
+`telemetry_logs` records the pulse already writes.
+
+One-off setup. On this VPS, as an admin:
+
+```bash
+sudo adduser --disabled-password --gecos '' pulse-dispatch
+sudo install -m 0755 deploy/vps/dispatch-pulse.sh /opt/blogspro-pulse/dispatch-pulse.sh
+sudo install -m 0440 deploy/vps/blogspro-pulse-dispatch.sudoers /etc/sudoers.d/blogspro-pulse-dispatch
+sudo visudo -cf /etc/sudoers.d/blogspro-pulse-dispatch
+```
+
+On the API server, create the key and pin this VPS's host key (the connection refuses any other host):
+
+```bash
+sudo install -d -m 0750 -o root -g blogspro-api /etc/blogspro-api
+sudo ssh-keygen -t ed25519 -N '' -C blogspro-api-dispatch -f /etc/blogspro-api/pulse_dispatch
+sudo chgrp blogspro-api /etc/blogspro-api/pulse_dispatch && sudo chmod 0640 /etc/blogspro-api/pulse_dispatch
+ssh-keyscan -t ed25519 <this-vps-private-ip> | sudo tee /etc/blogspro-api/pulse_known_hosts
+sudo cat /etc/blogspro-api/pulse_dispatch.pub
+```
+
+Back here, add the public key to `/home/pulse-dispatch/.ssh/authorized_keys` (directory 0700, file 0600, owned by
+`pulse-dispatch`) as a single line that starts with the forced command:
+
+```text
+command="/opt/blogspro-pulse/dispatch-pulse.sh",restrict ssh-ed25519 AAAA... blogspro-api-dispatch
+```
+
+Then set `PULSE_SSH_HOST=pulse-dispatch@<this-vps-private-ip>`, `PULSE_SSH_KEY=/etc/blogspro-api/pulse_dispatch` and
+`PULSE_SSH_KNOWN_HOSTS=/etc/blogspro-api/pulse_known_hosts` in `/etc/blogspro-api.env` and restart `blogspro-api`.
+The API server must be able to reach this VPS on port 22 (a security-list rule is needed if it cannot). Test from the
+API server before using the portal:
+
+```bash
+sudo -u blogspro-api ssh -F /dev/null -i /etc/blogspro-api/pulse_dispatch -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o UserKnownHostsFile=/etc/blogspro-api/pulse_known_hosts pulse-dispatch@<this-vps-private-ip> pages
+# expected: "refused: expected hourly, daily or weekly" (the script is reachable and the pulse did not start)
+```
+
 ### Keeping the calendar current
 
 The hand-copied lists are extended from the publishers' own schedules (`scripts/lib/market-edition/calendar-store.js`

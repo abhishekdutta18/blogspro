@@ -196,7 +196,7 @@ test('subscribe refuses quoting characters but keeps apostrophes, and cleans the
 test('pipeline actions answer 501 instead of pretending to work', async () => {
   const admin = client();
   await googleSignIn(admin, ADMIN);
-  assert.equal((await admin.call('POST', '/api/data/swarm/dispatch', {})).status, 501);
+  assert.equal((await admin.call('POST', '/api/data/newsletter/send', {})).status, 501);
 });
 
 test('logout ends the session server-side', async () => {
