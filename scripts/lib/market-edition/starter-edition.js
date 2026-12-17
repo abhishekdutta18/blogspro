@@ -6,6 +6,7 @@
 import { fetchHistories } from './market-data.js';
 import { fetchGovernmentYields } from './government-yields.js';
 import { fetchMonthlyYields } from './monthly-yields.js';
+import { fetchAggregatorYields } from './aggregator-yields.js';
 import { fetchHeadlines } from './news-feed.js';
 import { ROUNDUP_INSTRUMENTS } from './morning-roundup.js';
 import { roundupToText } from './starter-note.js';
@@ -24,12 +25,13 @@ const bodyWords = (html) => html.replace(/<style[\s\S]*?<\/style>|<svg[\s\S]*?<\
  * @returns {Promise<null | { title: string, summary: string, body: string, wordCount: number, hasCommentary: boolean,
  *   snapshot: object, renderPage: Function }>}
  */
-export async function generateStarterEdition({ askAI, env, now, edition, timeLabel, fetchImpl }) {
+export async function generateStarterEdition({ askAI, env, now, edition, timeLabel, fetchImpl, render }) {
   const yahoo = ROUNDUP_INSTRUMENTS.filter((i) => !i.symbol.startsWith('GOV:'));
-  const [market, government, monthly, headlines] = await Promise.all([
+  const [market, government, monthly, aggregator, headlines] = await Promise.all([
     fetchHistories({ fetchImpl, instruments: yahoo, range: HISTORY_RANGE }),
     fetchGovernmentYields({ fetchImpl, now, onError: warn('government yield feed') }),
     fetchMonthlyYields({ fetchImpl, onError: warn('monthly yield feed') }),
+    fetchAggregatorYields({ now, ...(render ? { render } : {}), onError: warn('aggregator yield') }),
     fetchHeadlines({ fetchImpl }).catch((error) => { warn('headlines')(error); return []; }),
   ]);
   const histories = [...market, ...government];
@@ -38,7 +40,7 @@ export async function generateStarterEdition({ askAI, env, now, edition, timeLab
     return null;
   }
   const page = await buildStarterPage({
-    histories, monthly, headlines,
+    histories, monthly, aggregator, headlines,
     writeNote: ({ groups, readings }) => writeStarter({
       askAI, env, dateLabel: timeLabel, dataText: roundupToText(groups), readings, headlines,
     }).catch((error) => { console.warn(`⚠️ [Starter] Writer stage failed: ${error.message}`); return null; }),

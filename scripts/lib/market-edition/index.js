@@ -106,13 +106,13 @@ const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.qu
  * Builds one edition. `askAI` and `fetchImpl` are injectable for tests.
  * Returns the fields the tome generator publishes, plus `renderPage(canonicalUrl)` for the final HTML.
  */
-export async function generateMarketEdition({ askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '' }) {
+export async function generateMarketEdition({ askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', render }) {
   const edition = (editionId && getEdition(editionId)) || resolveEdition(now);
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
 
   if (edition.layout === 'starter') {
-    const starter = await generateStarterEdition({ askAI, env, now, edition, timeLabel, fetchImpl }).catch((error) => {
+    const starter = await generateStarterEdition({ askAI, env, now, edition, timeLabel, fetchImpl, render }).catch((error) => {
       console.warn(`⚠️ [Edition] Starter failed (${error.message}); building the standard ${edition.label}`);
       return null;
     });

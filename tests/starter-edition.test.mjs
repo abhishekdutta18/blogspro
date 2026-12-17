@@ -25,6 +25,8 @@ const fetchWithHistory = async (url) => {
   return { ok: false, status: 503 };
 };
 const refuseAll = async () => ({ ok: false, status: 503 });
+// No browser in tests: the aggregator pages come back empty, so those countries are simply left out.
+const noPages = async () => '<html></html>';
 const brokenWriter = async () => { throw new Error('FLEET_EXHAUSTION_PERMANENT'); };
 
 test('the morning edition asks for the starter layout', () => {
@@ -33,13 +35,13 @@ test('the morning edition asks for the starter layout', () => {
 
 test('too few instruments with history hands back to the standard morning edition (null)', async () => {
   const result = await generateStarterEdition({
-    askAI: brokenWriter, env: {}, now: NOW, edition: MORNING, timeLabel: '18 Dec 2026, 08:00 IST', fetchImpl: refuseAll,
+    askAI: brokenWriter, env: {}, now: NOW, edition: MORNING, timeLabel: '18 Dec 2026, 08:00 IST', fetchImpl: refuseAll, render: noPages,
   });
   assert.equal(result, null);
 });
 
 test('a failed writer still publishes the starter from the data alone', async () => {
-  const result = await generateMarketEdition({ askAI: brokenWriter, env: {}, now: NOW, editionId: 'morning', fetchImpl: fetchWithHistory });
+  const result = await generateMarketEdition({ askAI: brokenWriter, env: {}, now: NOW, editionId: 'morning', fetchImpl: fetchWithHistory, render: noPages });
   assert.equal(result.edition.id, 'morning');
   assert.equal(result.hasCommentary, false);
   assert.match(result.final, /Global markets/);

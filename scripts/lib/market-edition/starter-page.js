@@ -38,13 +38,27 @@ const lastYear = (pts) => {
 
 const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
 
-function monthlyTableHtml(monthly) {
-  if (!monthly.length) return '';
-  const rows = monthly.map((m) => `<tr><td>${escapeHtml(m.name)}</td><td>${m.month}</td><td>${m.level.toFixed(2)}%</td><td>${bp(m.monthChange)}</td><td>${bp(m.yearChange)}</td></tr>`).join('');
-  return `<h2>Other 10-year yields (monthly OECD data, not daily)</h2>
-<p class="lede-note">These countries publish no daily official feed here, so each row is a monthly average that arrives a month or two late. The month shown differs by row.</p>
-<table class="roundup"><thead><tr><th>Country</th><th>Month</th><th>Yield</th><th>1 month</th><th>1 year</th></tr></thead><tbody>${rows}</tbody></table>`;
+function yieldsTableHtml({ heading, note, periodLabel, rows }) {
+  if (!rows.length) return '';
+  const body = rows.map((m) => `<tr><td>${escapeHtml(m.name)}</td><td>${m.period}</td><td>${m.level.toFixed(2)}%</td><td>${bp(m.monthChange)}</td><td>${bp(m.yearChange)}</td></tr>`).join('');
+  return `<h2>${heading}</h2>
+<p class="lede-note">${note}</p>
+<table class="roundup"><thead><tr><th>Country</th><th>${periodLabel}</th><th>Yield</th><th>1 month</th><th>1 year</th></tr></thead><tbody>${body}</tbody></table>`;
 }
+
+const monthlyTableHtml = (monthly) => yieldsTableHtml({
+  heading: 'Other 10-year yields (monthly OECD data, not daily)',
+  note: 'These countries publish no daily official feed here, so each row is a monthly average that arrives a month or two late. The month shown differs by row.',
+  periodLabel: 'Month',
+  rows: monthly.map((m) => ({ ...m, period: m.month })),
+});
+
+const aggregatorTableHtml = (aggregator) => yieldsTableHtml({
+  heading: 'Emerging-market 10-year yields (aggregator, latest close)',
+  note: 'No official machine-readable feed exists for these countries, so the yields come from worldgovernmentbonds.com, a third-party aggregator. Treat them as indicative.',
+  periodLabel: 'As of',
+  rows: aggregator.map((m) => ({ ...m, period: m.date })),
+});
 
 /** Throws when any deterministic sentence carries a style tell: those are bugs in the templates, not data. */
 function assertNoTells(sentences, label) {
@@ -53,12 +67,12 @@ function assertNoTells(sentences, label) {
 }
 
 /**
- * @param {{ histories: object[], monthly?: object[], headlines?: object[], writeNote?: Function }} input
+ * @param {{ histories: object[], monthly?: object[], aggregator?: object[], headlines?: object[], writeNote?: Function }} input
  * `writeNote({ groups, readings })` returns the writer's checked note, or null; without a note the page keeps the
  * data-only "What moved" sentences.
  * Returns the page body, the table's rows, and the newest close's date label.
  */
-export async function buildStarterPage({ histories, monthly = [], headlines = [], writeNote = async () => null }) {
+export async function buildStarterPage({ histories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
   const groups = buildRoundup(histories);
   const rows = groups.flatMap((g) => g.rows);
   const row = (id) => rows.find((r) => r.id === id);
@@ -95,6 +109,7 @@ ${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}`}
 ${readings.map((r) => `<div class="reading"><h3>${escapeHtml(r.heading)}</h3><p>${escapeHtml(r.observation)}</p><p class="why"><b>Usual reading.</b> ${escapeHtml(r.inference)}</p></div>`).join('\n')}
 <h2>Global markets</h2>
 ${roundupTable(groups, closesById, notes)}
+${aggregatorTableHtml(aggregator)}
 ${monthlyTableHtml(monthly)}
 <h2>Twelve months in four equity markets</h2>
 ${chart}
