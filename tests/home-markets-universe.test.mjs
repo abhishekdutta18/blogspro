@@ -75,5 +75,5 @@ test('CORE_DISPLAY names every core instrument once, in the same order, for the 
   }
   const byGroup = (g) => CORE_DISPLAY.filter((i) => i.group === g).map((i) => i.symbol);
   assert.deepEqual(byGroup('indices'), ['NSE:NIFTY', 'BSE:SENSEX', 'NSE:BANKNIFTY', 'SPX', 'IXIC', 'NI225']);
-  assert.deepEqual(byGroup('rates'), ['US10Y'], 'yields belong to the bonds feed and are not shown in the world markets section');
+  assert.deepEqual(byGroup('rates'), ['US10Y'], 'yields come only from the core file');
 });
