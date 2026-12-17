@@ -38,3 +38,17 @@ test('core rows carry the build snapshot and wider rows start empty', () => {
   assert.deepEqual(nifty.snapshot, { price: '1', change: '+0.10%', isPositive: true, range: '0.9 – 1.1', open: '1' });
   for (const i of EXTENDED_INSTRUMENTS) assert.equal(rows.find((r) => r.symbol === i.symbol).snapshot, null, i.symbol);
 });
+
+test('every Markets-table row gets a daily forecast, core instruments first', async () => {
+  const { FORECAST_INSTRUMENTS } = await import('../scripts/publish-home-forecasts.js');
+  const forecastSymbols = FORECAST_INSTRUMENTS.map((i) => i.symbol);
+  assert.deepEqual(new Set(forecastSymbols), new Set(rows.map((r) => r.symbol)), 'same set as the table');
+  assert.deepEqual(forecastSymbols.slice(0, CORE_DISPLAY.length), CORE_DISPLAY.map((i) => i.symbol));
+  for (const i of FORECAST_INSTRUMENTS) assert.ok(i.yahoo, `${i.symbol} has a Yahoo symbol to fetch closes`);
+});
+
+test('forecast grading treats every crypto row as trading every day', async () => {
+  const { isAlwaysOpen } = await import('../scripts/lib/home-forecasts/grade.js');
+  for (const r of rows.filter((x) => x.cls === 'crypto')) assert.ok(isAlwaysOpen(r.symbol), r.symbol);
+  assert.ok(!isAlwaysOpen('DAX') && !isAlwaysOpen('GBPUSD'));
+});

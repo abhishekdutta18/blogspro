@@ -169,8 +169,10 @@ const COLUMNS = 7;
       picks.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       selected = button.closest('tr');
       renderDetail();
-      // The forecast panel (MarketForecast.astro) follows the same pick.
-      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol: selected.dataset.marketSymbol, name: selected.dataset.marketName } }));
+      // The forecast panel (MarketForecast.astro) follows the same pick. `fmt` lets it format a wider row's
+      // figures, which it does not get from the 5-minute file it listens to.
+      const symbol = selected.dataset.marketSymbol;
+      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol, name: selected.dataset.marketName, fmt: itemFor(symbol)?.fmt ?? null } }));
     }));
 
     onMarkets((data) => {

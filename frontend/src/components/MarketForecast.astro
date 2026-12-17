@@ -55,6 +55,8 @@ const HEIGHT = 220;
 
     document.addEventListener('market:pick', (event) => {
       Object.assign(state, { symbol: event.detail.symbol, name: event.detail.name });
+      // Wider Markets rows bring their own display format; core rows get theirs from onMarkets below.
+      if (event.detail.fmt && !state.formats.has(state.symbol)) state.formats.set(state.symbol, event.detail.fmt);
       render();
     });
     onMarkets((data) => {

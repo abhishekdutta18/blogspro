@@ -16,6 +16,7 @@
  */
 import { NIFTY } from './ledger.js';
 import { tradingDay } from '../market-edition/market-holidays.js';
+import { EXTENDED_INSTRUMENTS } from '../market-edition/home-universe.js';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -39,7 +40,8 @@ export function historiesOf(forecasts) {
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SETTLED_DAYS = 7; // a weekday still absent this long after later closes arrived was not a session
 const NSE_SERIES = new Set([NIFTY, 'BSE:SENSEX', 'NSE:BANKNIFTY']); // BSE keeps the same holidays
-const ALWAYS_OPEN = new Set(['BTCUSDT', 'ETHUSDT']);
+// Bitcoin and Ether (core) plus the wider crypto rows, which the universe marks as trading always.
+const ALWAYS_OPEN = new Set(['BTCUSDT', 'ETHUSDT', ...EXTENDED_INSTRUMENTS.filter((i) => i.hours === 'ALWAYS').map((i) => i.symbol)]);
 
 /** Markets that trade every day, all day. */
 export const isAlwaysOpen = (instrument) => ALWAYS_OPEN.has(instrument);
