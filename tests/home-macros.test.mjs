@@ -5,6 +5,8 @@
  * The OECD SDMX-JSON fixtures and the IMF NGDP_RPCH, PCPIPCH, LUR and BCA_NGDPD fixtures are trimmed copies in
  * the live responses' shape: the newest OECD values (and the IMF CPI and unemployment values for 2024 to 2026)
  * are what the live APIs returned on 2026-12-17, the earlier points are filler for the history.
+ * National offices: the IBGE and e-Stat fixtures carry the live values of 2026-12-17; the NBS and MoSPI fixtures
+ * follow those APIs' documented shapes (MoSPI's as read by lib/home-policy) with filler values.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +17,7 @@ import { imfUrl, parseImf } from '../scripts/lib/home-macros/imf.js';
 import { bisUrls, parseCsv, parseBisPolicy } from '../scripts/lib/home-macros/bis.js';
 import { oecdUrl, parseOecd } from '../scripts/lib/home-macros/oecd.js';
 import { periodEnd, pickFreshest } from '../scripts/lib/home-macros/combine.js';
+import { nbsUrl, parseNbs, mospiUrl, parseMospi, loadMospi, SIDRA_URL, parseSidra, estatUrl, parseEstat } from '../scripts/lib/home-macros/national.js';
 
 const fixture = (name) => fs.readFileSync(new URL(`./fixtures/macros/${name}`, import.meta.url), 'utf8');
 const json = (name) => JSON.parse(fixture(name));
@@ -193,4 +196,63 @@ test('pickFreshest takes the latest period, the earlier source on a tie, and ski
   assert.deepEqual(pickFreshest([c(1, '2026-Q3', 0), c(2, '2026-11', 1)]), c(2, '2026-11', 1));
   assert.equal(pickFreshest([c(null, '2026', 0), c(Number.NaN, '2026', 1)]), null);
   assert.equal(pickFreshest([]), null);
+});
+
+test('national feed URLs: NBS monthly query, MoSPI PLFS pages, IBGE table 6381, e-Stat CPI on both bases', () => {
+  const nbs = new URL(nbsUrl(1_700_000_000_000));
+  assert.equal(nbs.origin + nbs.pathname, 'https://data.stats.gov.cn/english/easyquery.htm');
+  assert.deepEqual(JSON.parse(nbs.searchParams.get('dfwds')), [{ wdcode: 'zb', valuecode: 'A0E01' }, { wdcode: 'sj', valuecode: 'LAST13' }]);
+  assert.equal(nbs.searchParams.get('dbcode'), 'hgyd');
+  assert.match(mospiUrl(2026, 2), /^https:\/\/api\.mospi\.gov\.in\/api\/plfs\/getData\?indicator_code=3&frequency_code=3&year=2025,2026&.*&page=2$/);
+  assert.equal(SIDRA_URL, 'https://apisidra.ibge.gov.br/values/t/6381/n1/all/v/4099/p/last%2010');
+  const estat = new URL(estatUrl(Date.UTC(2026, 11, 17)));
+  assert.equal(estat.searchParams.get('IndicatorCode'), '0703010601010030000,0703010501010030000');
+  assert.deepEqual([estat.searchParams.get('TimeFrom'), estat.searchParams.get('TimeTo'), estat.searchParams.get('RegionCode')], ['20241200', '20261200', '00000']);
+});
+
+test('parseNbs reads the urban surveyed rate by month, skipping other indicators and empty months', () => {
+  const { CN } = parseNbs(json('nbs-unemployment.json'));
+  assert.deepEqual([CN.period, CN.value], ['2026-10', 5.1]);
+  assert.equal(CN.history.length, 10);
+  assert.ok(CN.history.every((p, i, all) => i === 0 || all[i - 1].period < p.period));
+  assert.throws(() => parseNbs({ returncode: 501, returndata: 'error' }), /NBS/);
+  assert.throws(() => parseNbs({ returncode: 200, returndata: { datanodes: [] } }), /no data/);
+});
+
+test('parseMospi keeps only the all-persons, 15+, rural + urban row of each month', () => {
+  const { IN } = parseMospi(json('mospi-unemployment.json').data);
+  assert.equal(IN.period, '2026-11');
+  assert.equal(IN.history.length, 10);
+  assert.ok(IN.history.every((p) => p.value >= 5.2 && p.value < 5.7), 'no urban, female or youth rows');
+  assert.throws(() => parseMospi([]), /MoSPI: no data/);
+});
+
+test('loadMospi follows 100-row pages and rejects an error body', async () => {
+  const rows = json('mospi-unemployment.json').data;
+  const pages = [rows.concat(rows.slice(0, 8)).slice(0, 100), rows.slice(8)];
+  const asked = [];
+  const result = await loadMospi(async (url) => { asked.push(url); return { data: pages[asked.length - 1] ?? [] }; }, 2026);
+  assert.equal(asked.length, 2);
+  assert.equal(result.IN.period, '2026-11');
+  await assert.rejects(loadMospi(async () => ({ error: 'Invalid parameter' }), 2026), /MoSPI: Invalid parameter/);
+});
+
+test('parseSidra dates the rolling quarter by its last month and adds a note saying so', () => {
+  const { BR } = parseSidra(json('ibge-unemployment.json'));
+  assert.deepEqual([BR.period, BR.value], ['2026-10', 5.1]);
+  assert.deepEqual(BR.history.slice(0, 2), [{ period: '2026-01', value: 5.4 }, { period: '2026-02', value: 5.8 }]);
+  assert.match(BR.note, /three months ending/);
+  assert.throws(() => parseSidra('Tabela não encontrada'), /IBGE/);
+  assert.throws(() => parseSidra([json('ibge-unemployment.json')[0], { D3C: '202610', V: '...' }]), /IBGE: no data/);
+});
+
+test('parseEstat prefers the 2025-base CPI over the 2020 base for the same month', () => {
+  const { JP } = parseEstat(json('estat-cpi.json'));
+  assert.deepEqual([JP.period, JP.value], ['2026-10', 2.3]);
+  assert.deepEqual(JP.history.find((p) => p.period === '2026-06'), { period: '2026-06', value: 1.6 });
+  const only2020 = json('estat-cpi.json');
+  only2020.GET_STATS.STATISTICAL_DATA.DATA_INF.DATA_OBJ = only2020.GET_STATS.STATISTICAL_DATA.DATA_INF.DATA_OBJ.filter((o) => o.VALUE['@indicator'] === '0703010501010030000');
+  assert.equal(parseEstat(only2020).JP.value, 2.4);
+  assert.throws(() => parseEstat({ GET_STATS: { RESULT: { status: '100', errorMsg: 'bad IndicatorCode' } } }), /e-Stat: bad IndicatorCode/);
+  assert.throws(() => parseEstat({ GET_STATS: { RESULT: { status: '0' }, STATISTICAL_DATA: {} } }), /no data/);
 });

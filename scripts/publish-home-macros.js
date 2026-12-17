@@ -52,7 +52,7 @@ function sectionState({ indicator, results, error }, previous, now) {
 /** Fetches every indicator, merges with the previous file and writes it. Returns { written, fresh, failed, out }. */
 export async function publishHomeMacros({ out, fetchImpl = fetch, now = Date.now(), retryDelayMs }) {
   const previous = readJsonFile(out);
-  const context = { ...makeFetchers({ fetchImpl, retryDelayMs }), year: new Date(now).getUTCFullYear() };
+  const context = { ...makeFetchers({ fetchImpl, retryDelayMs }), year: new Date(now).getUTCFullYear(), now };
   const outcomes = [];
   for (const indicator of INDICATORS) outcomes.push(await fetchSection(indicator, context));
   const fresh = outcomes.filter((o) => o.error === undefined).map((o) => o.indicator.key);

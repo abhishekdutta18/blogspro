@@ -77,7 +77,7 @@ test('formatValue shows one decimal and a real minus sign; formatPeriod labels y
   assert.deepEqual([2.1566, -3.83, 0, 124.4, 13.75].map(formatValue), ['2.2%', '−3.8%', '0.0%', '124.4%', '13.8%']);
   assert.equal(formatValue(4.125, 'policyRate'), '4.13%');
   assert.deepEqual([formatPeriod('2025', 'annual'), formatPeriod('2026-12-10', 'current'), formatPeriod('2026-09', 'current')], ['2025', '10 Dec 2026', 'Sep 2026']);
-  assert.deepEqual(['World Bank', 'IMF', 'BIS', 'OECD', 'Other'].map(shortSource), ['WB', 'IMF', 'BIS', 'OECD', 'Other']);
+  assert.deepEqual(['World Bank', 'IMF', 'BIS', 'OECD', 'NBS', 'MoSPI', 'IBGE', 'Statistics Bureau of Japan', 'Other'].map(shortSource), ['WB', 'IMF', 'BIS', 'OECD', 'NBS', 'MoSPI', 'IBGE', 'SBJ', 'Other']);
   assert.equal(formatPeriod('2026-Q3'), 'Q3 2026');
 });
 

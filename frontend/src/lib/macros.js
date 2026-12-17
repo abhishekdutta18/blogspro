@@ -1,6 +1,6 @@
 /**
  * Homepage macro comparison data — reads /data/macros.json, published daily on the server by
- * scripts/publish-home-macros.js from the OECD, IMF, World Bank and BIS. The file comes over the network, so every
+ * scripts/publish-home-macros.js from the OECD, IMF, World Bank, BIS and four national statistics offices. The file comes over the network, so every
  * field is validated here and rendered with textContent only; source links must be https on those providers.
  * A figure the sources lack arrives as null with a reason and is shown as a dash.
  */
@@ -14,7 +14,9 @@ const COUNTRY_CODE = /^[A-Z]{2}$/;
 const SOURCE_LINK = /^https:\/\/(data\.worldbank\.org|www\.imf\.org|data\.bis\.org|data-explorer\.oecd\.org)\//;
 // The page's column order; indicators the file adds beyond these are ignored until the page knows them.
 const COLUMNS = Object.freeze(['gdpGrowth', 'inflation', 'unemployment', 'policyRate', 'currentAccount', 'debt']);
-const SOURCE_SHORT = Object.freeze({ 'World Bank': 'WB', IMF: 'IMF', BIS: 'BIS', OECD: 'OECD' });
+const SOURCE_SHORT = Object.freeze({
+  'World Bank': 'WB', IMF: 'IMF', BIS: 'BIS', OECD: 'OECD', NBS: 'NBS', MoSPI: 'MoSPI', IBGE: 'IBGE', 'Statistics Bureau of Japan': 'SBJ',
+});
 const TWO_DECIMALS = Object.freeze(['policyRate']);
 const MONTHS = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 
