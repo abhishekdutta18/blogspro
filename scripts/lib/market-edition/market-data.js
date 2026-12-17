@@ -79,6 +79,17 @@ export function quoteUnit(quote) {
 
 const BASIS_POINTS = 100;
 
+/**
+ * Fixed-decimal text with the same rounding as the pages (Intl.NumberFormat, decimal ties round up), no grouping.
+ * Number.prototype.toFixed rounds the binary value instead, so 92.145 gave "92.14" in the model's data while the
+ * page printed "92.15", and the prose disagreed with its own tiles.
+ */
+const FIXED = new Map();
+export function fixed(value, digits = 2) {
+  if (!FIXED.has(digits)) FIXED.set(digits, new Intl.NumberFormat('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false }));
+  return FIXED.get(digits).format(value);
+}
+
 /** True for a yield quote, whose change is a difference in percentage points and reads in basis points. */
 export const isYieldQuote = (quote) => quoteUnit(quote) === '% yield';
 
@@ -93,7 +104,7 @@ export function moveText(quote, digits = 2) {
     const bp = Math.round(Math.abs(quote.change) * BASIS_POINTS); // symmetric: Math.round(-12.5) would give -12
     return `${bp === 0 ? '' : sign(quote.change)}${bp} bp`;
   }
-  return `${sign(quote.changePct)}${Math.abs(quote.changePct).toFixed(digits)}%`;
+  return `${sign(quote.changePct)}${fixed(Math.abs(quote.changePct), digits)}%`;
 }
 
 /** A positive finite number, else null (Yahoo reports an unknown day high/low as 0). */
@@ -347,7 +358,7 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
       const lines = group.quotes.map((q) => {
         if (!q.ok) return `- ${q.name}: unavailable`;
         const move = q.changePct === null ? 'change n/a' : `${moveText(q)} ${period.text}`;
-        return `- ${q.name}: ${q.price.toFixed(2)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
+        return `- ${q.name}: ${fixed(q.price)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
       });
       return `${group.title}:\n${lines.join('\n')}`;
     })
