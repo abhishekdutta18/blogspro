@@ -12,7 +12,8 @@ const SCRIPT = fileURLToPath(new URL('../deploy/vps/dispatch-pulse.sh', import.m
 function run(original) {
   const dir = mkdtempSync(join(tmpdir(), 'dispatch-'));
   const log = join(dir, 'sudo.log');
-  writeFileSync(join(dir, 'sudo'), `#!/bin/sh\necho "$@" > "${log}"\n`);
+  // printf, not echo: dash (CI) treats a leading -n as an echo flag and drops it.
+  writeFileSync(join(dir, 'sudo'), `#!/bin/sh\nprintf '%s\\n' "$*" > "${log}"\n`);
   chmodSync(join(dir, 'sudo'), 0o755);
   const env = { PATH: `${dir}:/usr/bin:/bin` };
   if (original !== undefined) env.SSH_ORIGINAL_COMMAND = original;
