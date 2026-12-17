@@ -23,7 +23,7 @@ const normalizeEnv = () => {
         'QWEB_API_KEY', 'QWEN_API_KEY', 'DASHSCOPE_API_KEY', 'QWEB_KEY',
         'CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN', 'CF_API_KEY',
         'CF_ACCOUNT_ID', 'CLOUDFLARE_ACCOUNT_ID',
-        'GEMINI_API_KEY', 'GEMINI_KEY', 'GOOGLE_API_KEY'
+        'GEMINI_API_KEY', 'GEMINI_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY_2'
     ];
     for (const k of cleanKeys) {
         if (process.env[k] !== undefined) {
@@ -151,6 +151,27 @@ export function secondGroqNode(node, key) {
 }
 
 /**
+ * Gemma 4 sizes the Gemini API hosts. They sit behind the Flash models in the fallback list: they have the
+ * largest daily allowance (14,400 requests) on the free tier, so they catch the calls the Flash rows reject.
+ */
+const GEMINI_GEMMA_MODELS = ["gemma-4-31b-it", "gemma-4-26b-a4b-it"];
+
+/**
+ * A copy of a Gemini node for a second Google project (GEMINI_API_KEY_2): it calls with that key, even when the
+ * caller's context carries GEMINI_API_KEY. Gemini quota is per project, so the copy has its own allowance.
+ * @param {object} node a Gemini pool node
+ * @param {string} key the second project's key
+ * @returns {object}
+ */
+export function secondGeminiNode(node, key) {
+    return {
+        ...node,
+        name: `${node.name}-2`,
+        fn: (p, m, c) => node.fn(p, m, { ...c, GEMINI_API_KEY: key }),
+    };
+}
+
+/**
  * Extra request fields for a gpt-oss JSON call. By default Groq caps a reply at 3,072 completion tokens and gpt-oss
  * spent 3,070 of them reasoning on an edition overview, returning empty content every run (diagnosed 30 Nov 2026).
  * Low reasoning leaves the room to the answer. The explicit cap stays modest: Groq counts it against the 8,000
@@ -262,14 +283,14 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
     }
 }
 
-async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite-preview", context = {}) {
+async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite", context = {}) {
     const key = context?.GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY;
     if (!key) throw new Error("GEMINI_API_KEY missing.");
 
     // [V21.0] Prompt Sanitizer: Callers may pass objects; normalize to string before dispatch.
     const promptStr = (typeof prompt === 'string') ? prompt : JSON.stringify(prompt);
 
-    let models = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite-preview", "gemini-flash-latest", "gemini-2.5-pro", "gemini-3.1-pro-preview"];
+    let models = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite", ...GEMINI_GEMMA_MODELS, "gemini-flash-latest", "gemini-2.5-pro", "gemini-3.1-pro-preview"];
     if (model?.includes('gemini')) {
         const mappedModel = mapLegacyModel(model);
         models = [mappedModel, ...models.filter(m => m !== mappedModel)];
@@ -827,6 +848,7 @@ export const ResourceManager = {
             Groq: sanitize(env.GROQ_API_KEY || process.env.GROQ_API_KEY || process.env.GROQ_KEY, 'Groq', true),
             Groq2: sanitize(env.GROQ_API_KEY_2 || process.env.GROQ_API_KEY_2, 'Groq-2', false),
             Gemini: sanitize(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY, 'Gemini', true),
+            Gemini2: sanitize(env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_2, 'Gemini-2', false),
             Cerebras: sanitize(rawCerebras, 'Cerebras', true),
             HF_TOKEN: sanitize(env.HF_TOKEN || process.env.HF_TOKEN, 'HuggingFace', true),
             SambaNova: sanitize(rawSamba, 'SambaNova', true),
@@ -882,10 +904,16 @@ export const ResourceManager = {
         }
         if (activeKeys.Gemini) {
             this.pool.push({ name: 'Gemini-3.1-Pro', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-pro-preview", c), tier: 0, roles: ['research', 'edit', 'draft', 'audit', 'generate', 'manager', 'consolidate'], match: /gemini|pro|vertex|node-draft/i });
-            this.pool.push({ name: 'Gemini-3.1-Flash', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite-preview", c), tier: 1, roles: ['draft', 'audit', 'generate', 'edit'], match: /gemini|flash/i });
+            this.pool.push({ name: 'Gemini-3.1-Flash', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite", c), tier: 1, roles: ['draft', 'audit', 'generate', 'edit'], match: /gemini|flash/i });
             // [V21.0] Vertex nodes now route through Gemini API (Vertex SDK deprecated June 2025)
             this.pool.push({ name: 'Vertex-Gemini-Pro-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-pro-preview", c), tier: 2, roles: ['research', 'edit'], match: /vertex.*pro/i });
-            this.pool.push({ name: 'Vertex-Gemini-Flash-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite-preview", c), tier: 3, roles: ['draft', 'audit'], match: /vertex.*flash/i });
+            this.pool.push({ name: 'Vertex-Gemini-Flash-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite", c), tier: 3, roles: ['draft', 'audit'], match: /vertex.*flash/i });
+            // A second Google project's key runs copies of the Gemini nodes on that project's quota. The same key
+            // pasted twice would only double-count one quota, so it is ignored.
+            if (activeKeys.Gemini2 && activeKeys.Gemini2 !== activeKeys.Gemini) {
+                const firstProject = this.pool.filter((n) => /^(Gemini-3\.1-(Pro|Flash)|Vertex-Gemini-(Pro|Flash)-Fallback)$/.test(n.name));
+                for (const node of firstProject) this.pool.push(secondGeminiNode(node, activeKeys.Gemini2));
+            }
         }
 
         // [V1.0] GKE Native: Vertex AI Fallback (Zero-Key Resilience)
@@ -894,7 +922,7 @@ export const ResourceManager = {
         if (gcpProject) {
             // Downgraded tier because billing is permanently disabled
             this.pool.push({ name: 'Vertex-Gemini-Pro', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-pro-preview", c), tier: 5, roles: ['research', 'manager', 'edit', 'draft', 'audit', 'generate'], match: /vertex|institutional|pro|gemini|node-editor|node-draft/i });
-            this.pool.push({ name: 'Vertex-Gemini-Flash', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-flash-lite-preview", c), tier: 6, roles: ['audit', 'generate'], match: /vertex|flash/i });
+            this.pool.push({ name: 'Vertex-Gemini-Flash', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-flash-lite", c), tier: 6, roles: ['audit', 'generate'], match: /vertex|flash/i });
             console.log("🏙️ [AI-Balancer] GKE Native Vertex AI nodes activated.");
         }
         */
