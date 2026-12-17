@@ -93,6 +93,10 @@ export function v2SyncModel(val) {
 }
 window.v2SyncModel = v2SyncModel;
 
+// admin.html's inline handlers use the unprefixed names.
+window.onModelChange = (val) => window._onModelChange?.(val);
+window.applyCustomWordTarget = (input) => window._applyCustomWordTarget?.(input);
+
 // ── Generate button — sync all v2 fields then fire
 export function v2BeforeGenerate() {
   // Sync topic

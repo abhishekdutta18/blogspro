@@ -19,7 +19,11 @@ export async function loadProfile() {
     }
 
     // 2. Load Public Blog "About" (site/about)
-    const a = await api.data.get('site', 'about');
+    // No About section saved yet is an empty form, not a failure.
+    const a = await api.data.get('site', 'about').catch(err => {
+      if (err.message === 'Not found') return null;
+      throw err;
+    });
     if (a) {
       document.getElementById('aboutHeading').value = a.heading || '';
       document.getElementById('aboutTagline').value = a.tagline || '';

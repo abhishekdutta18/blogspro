@@ -6,6 +6,7 @@ import { showToast } from './config.js';
 import { state } from './state.js';
 import { subscriberRowsHtml, subscribersCsv } from './subscribers-view.js';
 import { bindRowActions } from './row-actions.js';
+import { isSubscribed } from './subscriber-lookup.js';
 
 export async function loadSubscribers() {
   const tbody = document.getElementById('subsTableBody');
@@ -46,6 +47,29 @@ async function deleteSub(id) {
     showToast('Subscriber removed.','success');
   } catch(e) { showToast('Failed: '+e.message,'error'); }
 }
+window.addSubscriberManual = async () => {
+  const input = document.getElementById('addSubEmail');
+  const status = document.getElementById('addSubStatus');
+  const email = input?.value.trim().toLowerCase();
+  if (!email || !input.checkValidity() || !email.includes('@')) {
+    showToast('Please enter a valid email.', 'error');
+    return;
+  }
+  try {
+    if (await isSubscribed(api.data, email)) {
+      showToast('That address is already subscribed.', 'error');
+      return;
+    }
+    await api.data.save('subscribers', email, { email, source: 'admin', status: 'active', createdAt: new Date().toISOString() });
+    input.value = '';
+    if (status) status.textContent = `✓ Added ${email}`;
+    showToast('Subscriber added.', 'success');
+    await loadSubscribers();
+  } catch (e) {
+    showToast('Failed to add subscriber: ' + e.message, 'error');
+  }
+};
+
 window.loadSubscriberAnalytics = async () => {
   try {
     const all = await api.data.getAll('subscribers');

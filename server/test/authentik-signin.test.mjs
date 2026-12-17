@@ -89,3 +89,11 @@ test('chart routes take the site session, not Authentik headers', async () => {
 test('a proxy secret under 32 characters stops the service starting', () => {
   assert.throws(() => loadConfig({ AUTHENTIK_PROXY_SECRET: 'short' }), /AUTHENTIK_PROXY_SECRET/);
 });
+
+test('sign-in returns to an allowed page and ignores any other destination', async () => {
+  const { call } = await start();
+  assert.equal((await call(`${LOGIN}?next=/admin.html`, viaAuthentik())).location, '/admin.html');
+  for (const next of ['https://evil.example/', '//evil.example', '/post.html', '']) {
+    assert.equal((await call(`${LOGIN}?next=${encodeURIComponent(next)}`, viaAuthentik())).location, '/stock.html');
+  }
+});

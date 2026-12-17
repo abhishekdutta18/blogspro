@@ -20,10 +20,13 @@
   <!-- Production Proxy Services -->
   <script type="module">
     import { api } from './js/services/api.js?v=vps1';
+    import { redirectToAdminSignIn } from './js/admin-signin.js';
     // IMMEDIATE AUTH GUARD
     api.auth.me().then(res => {
-      if (!res.authenticated || res.user.role !== 'admin') {
-        window.location.href = 'login.html?error=unauthorized&reason=' + (res.authenticated ? res.user.role : 'logged_out');
+      if (!res.authenticated) {
+        redirectToAdminSignIn();
+      } else if (res.user.role !== 'admin') {
+        window.location.href = 'login.html?error=unauthorized&reason=' + res.user.role;
       }
     }).catch(() => {
       window.location.href = 'login.html?error=network_failure';
@@ -180,7 +183,6 @@ window.addEventListener('load', () => {
       <div class="nav-item" data-view="profile" style="padding:0.6rem 0;border:none;background:transparent;justify-content:center;font-size:0.75rem;font-weight:600;letter-spacing:0.05em;color:var(--gold);border-radius:3px;border:1px solid rgba(201,168,76,0.15)" onmouseover="this.style.background='rgba(201,168,76,0.05)'" onmouseout="this.style.background='transparent'">
         <span>👤</span> Profile
       </div>
-      <button id="themeBtn" onclick="toggleTheme()" style="background:transparent; border:1px solid rgba(201,168,76,0.15); border-radius:3px; color:var(--muted); cursor:pointer; font-size:1.1rem; display:flex; align-items:center; justify-content:center; transition:all 0.2s">☀️</button>
     </div>
     <button class="btn-logout" onclick="doLogout()">Sign Out</button>
   </div>
@@ -241,16 +243,6 @@ window.addEventListener('load', () => {
               <div id="siteImagesStatus" style="font-size:0.76rem;color:var(--muted);margin-top:0.25rem">Loading setting...</div>
             </div>
             <div class="toggle-switch on" id="siteImagesSwitch" onclick="toggleSiteImages()">
-              <div class="toggle-track"></div>
-              <div class="toggle-dot"></div>
-            </div>
-          </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:0.92rem;font-weight:600;color:var(--cream)">AI Audio Briefings</div>
-              <div id="siteAudioStatus" style="font-size:0.76rem;color:var(--muted);margin-top:0.25rem">Loading setting...</div>
-            </div>
-            <div class="toggle-switch" id="siteAudioSwitch" onclick="toggleSiteAudio()">
               <div class="toggle-track"></div>
               <div class="toggle-dot"></div>
             </div>
@@ -659,7 +651,6 @@ window.addEventListener('load', () => {
             <button class="v2-btn-top" id="btnRunAudit" onclick="triggerPostAudit()" title="Run Post Quality Audit — checks structure, content, refs, images and auto-fixes issues" style="border-color:rgba(201,168,76,0.4);color:var(--gold)">🛡 Audit</button>
             <button class="v2-btn-top" onclick="savePost(false)">Save Draft</button>
             <button class="v2-btn-pub" onclick="savePost(true)">Publish</button>
-            <button class="v2-btn-pub" onclick="savePostAndNotify()" style="background:#2563eb;color:#fff;border-color:#1e40af;margin-left:5px">🚀 Publish & Notify</button>
           </div>
         </div>
         <div class="v2-editor-scroll" id="v2EditorScrollArea">
@@ -1694,7 +1685,7 @@ window.addEventListener('load', () => {
   window.__POST_AUDIT_AUTO_SAVE__ = true;
   window.__POST_AUDIT_GITHUB_PUSH__ = false;
 </script>
-<script type="module" src="js/main.js?v=vps1"></script>
+<script type="module" src="js/main.js?v=vps2"></script>
   <!-- Floating scroll buttons -->
   <div id="scrollFloats" style="position:fixed;bottom:80px;right:18px;display:flex;flex-direction:column;gap:6px;z-index:400;opacity:0;transition:opacity 0.3s;pointer-events:none">
     <button onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Scroll to top"
