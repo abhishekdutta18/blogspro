@@ -75,6 +75,14 @@ const canonicalURL = canonicalUrl ?? new URL(canonicalPath, Astro.site || 'https
       gtag('js', new Date());
       gtag('config', 'G-DED9GTRR3E');
     </script>
+    <!-- Microsoft Clarity (project "Blogspro"). Keep the ID in step with scripts/lib/analytics-tags.js. -->
+    <script is:inline>
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', 'w1simalsnj');
+    </script>
   </head>
   <body class="min-h-screen flex flex-col bg-paper text-ink font-sans">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>

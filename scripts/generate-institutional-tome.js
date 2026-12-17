@@ -5,6 +5,7 @@ import { executeMultiAgentSwarm } from "./lib/swarm-orchestrator.js";
 import { getBaseTemplate } from "./lib/templates.js";
 import { getBriefingTemplate } from "./lib/briefing-template.js";
 import { getTerminalV2Template } from "./lib/terminal-v2-template.js";
+import { injectAnalytics } from "./lib/analytics-tags.js";
 import { getRecentSnapshots, 
   getHistoricalData, 
   saveRecord,
@@ -542,6 +543,9 @@ async function runInstitutionalSwarm() {
     if (finalHtml.includes('</head>')) {
         finalHtml = finalHtml.replace('</head>', `<meta name="swarm-status" content="${auditStatus}">\n</head>`);
     }
+
+    // Google Analytics + Microsoft Clarity, as on the Astro pages (lib/analytics-tags.js).
+    finalHtml = injectAnalytics(finalHtml);
 
     fs.writeFileSync(outPath, finalHtml);
     console.log(`💾 [Swarm] Archive Phase: Saved locally to ${outPath} [Status: ${auditStatus}]`);
