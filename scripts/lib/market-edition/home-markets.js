@@ -77,7 +77,7 @@ function formatChange(move) {
 }
 
 // How the browser formats chart axis and tooltip values for each style (it has no Intl presets of its own).
-const CHART_FORMATS = Object.freeze({
+export const CHART_FORMATS = Object.freeze({
   inr: { locale: 'en-IN', digits: 2, prefix: '', suffix: '' },
   num: { locale: 'en-US', digits: 2, prefix: '', suffix: '' },
   fx2: { locale: 'en-US', digits: 2, prefix: '', suffix: '' },
