@@ -1,5 +1,5 @@
 /**
- * backfill-analytics.mjs — adds the analytics tags (GA4 + Clarity, see lib/analytics-tags.js) to the
+ * backfill-analytics.mjs — adds the analytics tags (GA4, Tag Manager and Clarity, see lib/analytics-tags.js) to the
  * briefing and article pages already in the web root, which were written before the pulse added them.
  *
  * Walks <site>/briefings and <site>/articles for .html files and rewrites only the pages that lack the tags,

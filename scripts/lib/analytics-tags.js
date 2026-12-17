@@ -1,26 +1,40 @@
 /**
- * analytics-tags.js — the site's analytics tags (Google Analytics 4 + Microsoft Clarity) for pipeline pages.
+ * analytics-tags.js — the site's analytics tags (Google Analytics 4, Google Tag Manager, Microsoft Clarity)
+ * for pipeline pages.
  *
  * The Astro pages get the same tags from frontend/src/layouts/BaseLayout.astro. The pages the pulse writes
  * (briefings/<freq>/*.html, articles/<freq>/*.html) come from string templates instead, so they get the tags
  * here: injectAnalytics() runs on every new page before it is saved, and backfill-analytics.mjs adds them to
- * pages already in the web root. Both are idempotent: a page that already has the tags is left as it is.
+ * pages already in the web root. Both are idempotent: each tag is added only when the page lacks it.
  *
  * Keep the IDs in step with BaseLayout.astro (tests/analytics-tags.test.mjs checks that they match).
  */
 
 export const GA_MEASUREMENT_ID = 'G-DED9GTRR3E';
+export const GTM_CONTAINER_ID = 'GTM-PD4ZWFM7';
 export const CLARITY_PROJECT_ID = 'w1simalsnj';
 
-/** Marks pages that already carry these tags, so a second pass never adds them twice. */
+/** Comment in front of the tags this module adds, so they are easy to find in a page. */
 export const ANALYTICS_MARKER = '<!-- blogspro-analytics -->';
 
+// GA4 runs through gtag.js directly. GTM's container script shares the same dataLayer, so a GA4 tag added
+// inside the GTM container for this same measurement ID would count every page view twice.
 const GA_TAGS = `<script async src="https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}"></script>
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag() { dataLayer.push(arguments); }
   gtag('js', new Date());
   gtag('config', '${GA_MEASUREMENT_ID}');
+</script>
+`;
+
+// Google's standard Tag Manager head snippet.
+const GTM_TAG = `<script>
+  (function (w, d, s, l, i) {
+    w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+    var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
+    j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+  })(window, document, 'script', 'dataLayer', '${GTM_CONTAINER_ID}');
 </script>
 `;
 
@@ -33,27 +47,33 @@ const CLARITY_TAG = `<script>
 </script>
 `;
 
-const hasGa = (html) => html.includes(`gtag/js?id=${GA_MEASUREMENT_ID}`);
-const hasClarity = (html) => html.includes('clarity.ms/tag/') || html.includes('js/clarity-init.js');
+/** Each tag, with how to tell that a page already loads it (by this module or a hand-added snippet). */
+const TAGS = [
+  { html: GA_TAGS, present: (page) => page.includes(`gtag/js?id=${GA_MEASUREMENT_ID}`) },
+  { html: GTM_TAG, present: (page) => page.includes(`'${GTM_CONTAINER_ID}'`) || page.includes(`gtm.js?id=${GTM_CONTAINER_ID}`) },
+  { html: CLARITY_TAG, present: (page) => page.includes('clarity.ms/tag/') || page.includes('js/clarity-init.js') },
+];
 
-/** The <head> block with GA4 (gtag.js) and Clarity's standard async loader. */
+/** The full <head> block: GA4, Tag Manager and Clarity. */
 export function analyticsHeadTags() {
-  return `${ANALYTICS_MARKER}\n${GA_TAGS}${CLARITY_TAG}`;
+  return `${ANALYTICS_MARKER}\n${TAGS.map(tag => tag.html).join('')}`;
 }
 
-/** True when the page already loads both tags (by our marker or hand-added snippets). */
+/** True when the page already loads every tag. */
 export function hasAnalytics(html) {
-  return html.includes(ANALYTICS_MARKER) || (hasGa(html) && hasClarity(html));
+  return TAGS.every(tag => tag.present(html));
 }
 
 /**
  * Returns `html` with whichever tags it lacks inserted just before its first </head>.
- * Leaves the page unchanged when it already has both, or has no </head> (a fragment, not a page).
+ * Leaves the page unchanged when it already has them all, or has no </head> (a fragment, not a page).
  */
 export function injectAnalytics(html) {
-  if (typeof html !== 'string' || hasAnalytics(html)) return html;
+  if (typeof html !== 'string') return html;
+  const missing = TAGS.filter(tag => !tag.present(html));
+  if (missing.length === 0) return html;
   const headEnd = html.search(/<\/head\s*>/i);
   if (headEnd === -1) return html;
-  const block = `${ANALYTICS_MARKER}\n${hasGa(html) ? '' : GA_TAGS}${hasClarity(html) ? '' : CLARITY_TAG}`;
-  return html.slice(0, headEnd) + block + html.slice(headEnd);
+  const marker = html.includes(ANALYTICS_MARKER) ? '' : `${ANALYTICS_MARKER}\n`;
+  return html.slice(0, headEnd) + marker + missing.map(tag => tag.html).join('') + html.slice(headEnd);
 }

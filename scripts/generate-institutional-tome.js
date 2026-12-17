@@ -544,7 +544,7 @@ async function runInstitutionalSwarm() {
         finalHtml = finalHtml.replace('</head>', `<meta name="swarm-status" content="${auditStatus}">\n</head>`);
     }
 
-    // Google Analytics + Microsoft Clarity, as on the Astro pages (lib/analytics-tags.js).
+    // Google Analytics, Tag Manager and Microsoft Clarity, as on the Astro pages (lib/analytics-tags.js).
     finalHtml = injectAnalytics(finalHtml);
 
     fs.writeFileSync(outPath, finalHtml);

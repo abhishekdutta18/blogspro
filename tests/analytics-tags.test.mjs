@@ -4,20 +4,22 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-  ANALYTICS_MARKER, CLARITY_PROJECT_ID, GA_MEASUREMENT_ID, injectAnalytics
+  ANALYTICS_MARKER, CLARITY_PROJECT_ID, GA_MEASUREMENT_ID, GTM_CONTAINER_ID, injectAnalytics
 } from '../scripts/lib/analytics-tags.js';
 import { backfillAnalytics } from '../scripts/backfill-analytics.mjs';
 
 const PAGE = '<!DOCTYPE html><html><head><title>Briefing</title></head><body><p>Body</p></body></html>';
 const count = (text, needle) => text.split(needle).length - 1;
 
-test('injectAnalytics adds GA and Clarity inside <head>', () => {
+test('injectAnalytics adds GA, Tag Manager and Clarity inside <head>', () => {
   const html = injectAnalytics(PAGE);
   const head = html.slice(0, html.indexOf('</head>'));
   assert.ok(head.includes(`gtag/js?id=${GA_MEASUREMENT_ID}`));
   assert.ok(head.includes(`gtag('config', '${GA_MEASUREMENT_ID}')`));
   assert.ok(head.includes('https://www.clarity.ms/tag/'));
   assert.ok(head.includes(`'${CLARITY_PROJECT_ID}'`));
+  assert.ok(head.includes('googletagmanager.com/gtm.js?id='));
+  assert.ok(head.includes(`'${GTM_CONTAINER_ID}'`));
   assert.ok(html.endsWith('</head><body><p>Body</p></body></html>'));
 });
 
@@ -33,6 +35,16 @@ test('injectAnalytics adds only the tag a page is missing', () => {
   const html = injectAnalytics(withGa);
   assert.equal(count(html, `gtag/js?id=${GA_MEASUREMENT_ID}`), 1);
   assert.ok(html.includes('clarity.ms/tag/'));
+  assert.ok(html.includes(`'${GTM_CONTAINER_ID}'`));
+});
+
+test('injectAnalytics adds Tag Manager to a page tagged before it was configured', () => {
+  const gaAndClarity = injectAnalytics(PAGE).replace(/<script>\s*\(function \(w, d, s, l, i\)[\s\S]*?<\/script>\n/, '');
+  assert.ok(!gaAndClarity.includes(GTM_CONTAINER_ID));
+  const html = injectAnalytics(gaAndClarity);
+  assert.equal(count(html, `'${GTM_CONTAINER_ID}'`), 1);
+  assert.equal(count(html, ANALYTICS_MARKER), 1);
+  assert.equal(count(html, `gtag/js?id=${GA_MEASUREMENT_ID}`), 1);
 });
 
 test('injectAnalytics leaves fragments and non-strings alone', () => {
@@ -74,9 +86,10 @@ test('backfillAnalytics is fine when the folders do not exist', () => {
   }
 });
 
-test('the Astro layout uses the same GA and Clarity IDs', () => {
+test('the Astro layout uses the same GA, Tag Manager and Clarity IDs', () => {
   const layout = fs.readFileSync(new URL('../frontend/src/layouts/BaseLayout.astro', import.meta.url), 'utf8');
   assert.ok(layout.includes(`gtag('config', '${GA_MEASUREMENT_ID}')`));
   assert.ok(layout.includes('https://www.clarity.ms/tag/'));
   assert.ok(layout.includes(`'${CLARITY_PROJECT_ID}'`));
+  assert.ok(layout.includes(`'${GTM_CONTAINER_ID}'`));
 });
