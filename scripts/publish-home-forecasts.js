@@ -23,6 +23,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleAuth } from 'google-auth-library';
 import { completedCloses } from './lib/home-forecasts/closes.js';
+import { isAlwaysOpen } from './lib/home-forecasts/grade.js';
 import { HOME_INSTRUMENTS } from './lib/market-edition/home-markets.js';
 import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MONTHS_PER_STEP, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
 import { localForecaster } from './lib/home-forecasts/local.js';
@@ -54,7 +55,7 @@ async function fetchDailyCloses(fetchImpl, now) {
           headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         if (res.status === 429) break; // leave the rest for tomorrow rather than push a rate limit
-        if (res.ok) results.push({ id: instrument.symbol, closes: completedCloses(await res.json(), now) });
+        if (res.ok) results.push({ id: instrument.symbol, closes: completedCloses(await res.json(), now, { continuous: isAlwaysOpen(instrument.symbol) }) });
       } catch (error) {
         console.warn(`⚠️ [Forecasts] ${instrument.symbol} history unavailable: ${error.message}`);
       }
