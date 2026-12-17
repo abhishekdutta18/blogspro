@@ -91,6 +91,23 @@ later step, not part of the first PR.
 | Views, Write | Text | Gemma 4 first (14,400/day), Flash Lite (500/day) as backup | Order from the AI Studio quota screenshots; exact API ids still needed. |
 | Cover image | Image generation | Gemini | Blocked until an image-model row with nonzero quota is confirmed. |
 
+### Model ids (searched 18 Dec; confirm each in AI Studio "Get code" before relying on it)
+
+| Use | Id | Source quality |
+|---|---|---|
+| Text, primary | `gemma-4-31b-it`, then `gemma-4-26b-a4b-it` | Gemma docs: these two are the Gemma 4 sizes the Gemini API hosts |
+| Text, backup | `gemini-3.1-flash-lite` (stable, GA May 2026) | Google docs |
+| Dead id in code | `gemini-3.1-flash-lite-preview` | Google docs say it shut down 25 May 2026. `ai-service.js` still lists it 5 times, so calls to it fail before the fleet moves on |
+| Not found | `gemini-3.5-flash-lite` | No page lists it. Needs the id from AI Studio |
+| Decision | `GEMINI_DECISION_MODELS=gemini-decision-2,gemini-decision-1` | Both ids appear in Google pages. All request examples found use Decision 1 |
+
+Decisions API: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header
+`x-goog-api-key`. Body: `model`, `input`, `questions`. Question types are yes/no (probability
+0.01-0.99), `choice` (2-255 options) and `score`. The client tries the models in the
+configured order and moves to the next on a model-not-found or quota error, so Decision 1
+works without a code change if Decision 2 is unavailable. Probabilities differ between the
+two, so thresholds are stored per model.
+
 Live API models (Live 1: 20/day, Duplex 1: 5/day, 65K tokens/min) are not used. Embeddings
 are not needed while Decision 2 handles dedup.
 
