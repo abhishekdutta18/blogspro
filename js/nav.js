@@ -4,11 +4,12 @@
 import { state }                   from './state.js';
 import { loadAll, renderPostsTable, loadIntelligence } from './posts.js';
 import { loadUsers }               from './users.js?v=vps1';
-import { loadSubscribers }         from './subscribers.js';
+import { loadSubscribers }         from './subscribers.js?v=vps2';
 import { populateAnalyzeSelect }   from './seo-page.js';
 import { clearEditor }             from './editor.js';
 import { closeAIDrawer }           from './ai-drawer.js';
 import { loadAdminAccount }        from './admin-account.js';
+import { loadProfile }             from './profile.js?v=vps2';
 
 export function showView(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -26,6 +27,7 @@ export function showView(name) {
   if (name === 'intelligence') { loadIntelligence(); if (window.updateSwarmTelemetry) window.updateSwarmTelemetry(); }
   if (name === 'users')        loadUsers();
   if (name === 'account')      loadAdminAccount();
+  if (name === 'profile')      loadProfile();
   if (name === 'subscribers-list') loadSubscribers();
   if (name === 'seotools')     populateAnalyzeSelect();
 
