@@ -5,7 +5,8 @@
  *     daily: { horizon, series: [{ id, history: [['YYYY-MM-DD', close]], forecast: [{ step, value, lower, upper }] }] },
  *     macro: { horizon, series: [{ key, label, frequency, history: [['YYYY-MM', value]],
  *                                  forecast: [{ period: 'YYYY-MM', value, lower, upper }] }] } }
- * Daily series are the homepage instruments' last year of closes (Yahoo) plus the CCIL 10-year zero rate
+ * Daily series are the last year of closes (Yahoo) of every instrument in the homepage Markets table, the
+ * 17 core ones first and then the wider set (home-universe.js), plus the CCIL 10-year zero rate
  * ('IN10Y', from data/bonds.json once it has enough days); forecasts are the next trading sessions.
  * Macro series come from data/policy.json (MoSPI history); forecasts are the next periods.
  * The lower/upper bounds are TimesFM's 80% prediction interval. Model output, not advice.
@@ -25,6 +26,7 @@ import { GoogleAuth } from 'google-auth-library';
 import { completedCloses } from './lib/home-forecasts/closes.js';
 import { isAlwaysOpen } from './lib/home-forecasts/grade.js';
 import { HOME_INSTRUMENTS } from './lib/market-edition/home-markets.js';
+import { EXTENDED_INSTRUMENTS } from './lib/market-edition/home-universe.js';
 import { buildForecastRequest, parseForecastResponse, runQuery, sessionPoints, monthStart, addMonths, MONTHS_PER_STEP, MODEL, CONFIDENCE } from './lib/home-forecasts/timesfm.js';
 import { localForecaster } from './lib/home-forecasts/local.js';
 import { updateTrackRecord, fetchBriefingIndex } from './lib/home-forecasts/track-record.js';
@@ -42,13 +44,19 @@ const YAHOO_CONCURRENCY = 3;
 
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
-/** One year of finished daily closes per homepage instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
+/**
+ * Every Markets-table instrument gets a daily forecast. Core instruments go first, so a Yahoo rate limit
+ * (which stops the run's requests for the day) only ever leaves wider ones out.
+ */
+export const FORECAST_INSTRUMENTS = Object.freeze([...HOME_INSTRUMENTS, ...EXTENDED_INSTRUMENTS]);
+
+/** One year of finished daily closes per Markets-table instrument: [{ id, closes: [{ t, close }] }], failures skipped. */
 async function fetchDailyCloses(fetchImpl, now) {
   const results = [];
   let next = 0;
   const worker = async () => {
-    while (next < HOME_INSTRUMENTS.length) {
-      const instrument = HOME_INSTRUMENTS[next];
+    while (next < FORECAST_INSTRUMENTS.length) {
+      const instrument = FORECAST_INSTRUMENTS[next];
       next += 1;
       try {
         const res = await fetchImpl(`${CHART_URL}${encodeURIComponent(instrument.yahoo)}?interval=1d&range=1y`, {

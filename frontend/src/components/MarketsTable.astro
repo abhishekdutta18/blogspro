@@ -1,32 +1,34 @@
 ---
 /**
- * MarketsTable — cross-asset snapshot with asset-class tabs, a sparkline of today's prices per row, and a
- * larger chart of the instrument picked in the table (Nifty 50 first).
- * Built from a dated snapshot; in the browser, /data/markets.json replaces the figures and the label and
- * supplies the 5-minute chart points (see lib/markets.js, lib/marketChartView.js). The page re-checks the
- * file every two minutes. Without the file the snapshot stays, labelled with its own date, and the charts say so.
- * The slot after the table is where WorldMarkets sits: both share this one section and heading.
+ * MarketsTable — the homepage Markets section: one cross-asset table with asset-class tabs, a sparkline of
+ * today's prices per row, and a larger chart of the instrument picked in the table (Nifty 50 first).
+ * It lists the 17 core instruments and the wider set (the ten largest economies' equity indices, more
+ * currencies, commodities and crypto) together; rows come from lib/marketRows.js.
+ * Core rows are built from a dated snapshot; in the browser, /data/markets.json replaces the figures and the
+ * label and supplies the 5-minute chart points (see lib/markets.js, lib/marketChartView.js), re-checked every
+ * two minutes. Wider rows start as dashes and fill from /data/markets/<group>.json (lib/marketsExtended.js)
+ * once the table nears the viewport, re-checked every five minutes; their files carry the same chart points.
+ * A missing file leaves the snapshot or dashes on screen and the labels say so.
  */
-import { marketAssets, marketsAsOf, type MarketAsset } from '../data/marketData';
+import { marketAssets, marketsAsOf } from '../data/marketData';
 import { formatIsoDate } from '../lib/format';
+import { buildMarketGroups, MARKET_CLASSES } from '../lib/marketRows.js';
+import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
 
 // The chart opens on this instrument; readers pick another from the table.
 const DEFAULT_SYMBOL = 'NSE:NIFTY';
-const DEFAULT_ASSET = marketAssets.find((asset) => asset.symbol === DEFAULT_SYMBOL);
+const groups = buildMarketGroups({ core: CORE_DISPLAY, extended: EXTENDED_INSTRUMENTS, snapshot: marketAssets, regions: REGIONS });
+const DEFAULT_ROW = groups.flatMap((group) => group.rows).find((row) => row.symbol === DEFAULT_SYMBOL);
 // Built rows carry the snapshot date; in the browser each row gets its own last-trade time.
 const SNAPSHOT_TIME = formatIsoDate(marketsAsOf).replace(/ \d{4}$/, '');
 
-const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'indices', label: 'Indices' },
-  { id: 'forex', label: 'Currencies' },
-  { id: 'bonds', label: 'Rates' },
-  { id: 'commodities', label: 'Commodities' },
-  { id: 'crypto', label: 'Crypto' }
-];
+const CLASSES = [{ id: 'all', label: 'All' }, ...MARKET_CLASSES.filter((cls) => groups.some((group) => group.id === cls.id))];
+const COLUMNS = 7;
 ---
 
 <section id="markets" class="pt-16 scroll-mt-6" aria-labelledby="markets-heading">
+  <!-- Old links to the separate World markets block (/#world-markets) land on this one section. -->
+  <span id="world-markets" class="block scroll-mt-6" aria-hidden="true"></span>
   <div class="section-head">
     <h2 id="markets-heading" class="section-title">Markets</h2>
     <span class="text-sm text-ink-3" data-markets-label>Close, {formatIsoDate(marketsAsOf)}</span>
@@ -34,9 +36,9 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
 
   <figure class="mb-8" data-market-detail>
     <figcaption class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-      <span class="font-serif text-xl font-semibold" data-detail-name>{DEFAULT_ASSET?.name}</span>
-      <span class="font-mono num text-lg" data-detail-last>{DEFAULT_ASSET?.price}</span>
-      <span class="font-mono num text-sm" data-detail-change>{DEFAULT_ASSET?.change}</span>
+      <span class="font-serif text-xl font-semibold" data-detail-name>{DEFAULT_ROW?.name}</span>
+      <span class="font-mono num text-lg" data-detail-last>{DEFAULT_ROW?.snapshot?.price}</span>
+      <span class="font-mono num text-sm" data-detail-change>{DEFAULT_ROW?.snapshot?.change}</span>
       <span class="text-xs text-ink-3">Latest session, 5-minute closes · times in IST · pick an instrument below</span>
       <button type="button" class="lc-action ml-auto text-xs" data-svg-download="Intraday chart">Download SVG</button>
     </figcaption>
@@ -71,28 +73,39 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
           <th scope="col" class="py-2 font-medium text-right hidden md:table-cell">Open</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-rule">
-        {marketAssets.map(asset => (
-          <tr class="market-row" data-class={asset.category} data-market-symbol={asset.symbol} data-market-name={asset.name}>
-            <td class="py-2.5 pr-4">
-              <button type="button" class="market-pick" data-pick aria-pressed={String(asset.symbol === DEFAULT_SYMBOL)} aria-label={`Chart ${asset.name}`}>
-                <span class="font-medium">{asset.name}</span>
-                <span class="ml-2 font-mono text-xs text-ink-3">{asset.symbol}</span>
-              </button>
-            </td>
-            <td class="py-2.5 pr-4 text-right font-mono num" data-field="price">{asset.price}</td>
-            <td class={`py-2.5 pr-4 text-right font-mono num ${asset.isPositive ? 'text-up' : 'text-down'}`} data-field="change">{asset.change}</td>
-            <td class="py-1 pr-4 text-right"><svg class="ml-auto block h-6 w-20" aria-hidden="true" data-spark></svg></td>
-            <td class="py-2.5 pr-4 text-right num text-xs text-ink-3 whitespace-nowrap hidden sm:table-cell" data-field="asof">{SNAPSHOT_TIME}</td>
-            <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden sm:table-cell" data-field="range">{asset.low} – {asset.high}</td>
-            <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{asset.open}</td>
+      {groups.map((group) => (
+        <tbody class="market-group" data-class={group.id}>
+          <tr class="border-b border-rule">
+            <th scope="rowgroup" colspan={COLUMNS} class="pt-6 pb-2 text-left text-xs font-medium uppercase tracking-[0.14em] text-ink-3">{group.title}</th>
           </tr>
-        ))}
-      </tbody>
+          {group.rows.map((row) => (
+            <tr class="market-row border-b border-rule" data-class={row.cls} data-market-symbol={row.symbol} data-market-name={row.name} data-core={row.snapshot ? '' : undefined}>
+              <td class="py-2.5 pr-4">
+                <button type="button" class="market-pick" data-pick aria-pressed={String(row.symbol === DEFAULT_SYMBOL)} aria-label={`Chart ${row.name}`}>
+                  <span class="font-medium">{row.name}</span>
+                  <span class="ml-2 font-mono text-xs text-ink-3">{row.symbol}</span>
+                  {row.cls === 'indices' && <span class="ml-2 text-xs text-ink-3">{row.regionName}</span>}
+                </button>
+              </td>
+              <td class="py-2.5 pr-4 text-right font-mono num" data-field="price">{row.snapshot?.price ?? '—'}</td>
+              <td class={`py-2.5 pr-4 text-right font-mono num ${row.snapshot ? (row.snapshot.isPositive ? 'text-up' : 'text-down') : ''}`} data-field="change">{row.snapshot?.change ?? '—'}</td>
+              <td class="py-1 pr-4 text-right"><svg class="ml-auto block h-6 w-20" aria-hidden="true" data-spark></svg></td>
+              <td class="py-2.5 pr-4 text-right num text-xs text-ink-3 whitespace-nowrap hidden sm:table-cell" data-field="asof">{row.snapshot ? SNAPSHOT_TIME : '—'}</td>
+              <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden sm:table-cell" data-field="range">{row.snapshot?.range ?? '—'}</td>
+              <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{row.snapshot?.open ?? '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      ))}
     </table>
   </div>
 
-  <slot />
+  <p class="mt-4 text-xs text-ink-3">
+    Quotes come from Yahoo Finance and can be delayed; a market that is shut shows its last trade, with its
+    time under As of. Indian, US and Japanese benchmarks, the main rupee pairs, gold, oil, copper, the US
+    10-year yield, Bitcoin and Ether refresh every 5 minutes; the rest every 15 minutes
+    (<span data-world-label>loading…</span>).
+  </p>
 </section>
 
 <style>
@@ -114,6 +127,7 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
 
 <script>
   import { loadLiveMarkets, onMarkets } from '../lib/markets.js';
+  import { watchExtendedMarkets } from '../lib/marketsExtended.js';
   import { createDetailChart, renderSparkline } from '../lib/marketChartView.js';
   import { wireDownloads } from '../lib/svgExport.js';
 
@@ -124,13 +138,15 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
     wireDownloads(root);
     const picks = [...root.querySelectorAll('[data-pick]')];
     const field = (name) => root.querySelector(`[data-detail-${name}]`);
-    let latest = null;
+    // Parsed items by symbol: the 5-minute file (core rows) and the 15-minute group files (the rest).
+    let core = null;
+    let wider = null;
+    const itemFor = (symbol) => core?.items.get(symbol) ?? wider?.get(symbol) ?? null;
     let selected = picks.find((b) => b.getAttribute('aria-pressed') === 'true')?.closest('tr') ?? null;
 
     // Heading figures come from the same row the table shows, so the two never disagree.
     function renderDetail() {
       if (!selected) return;
-      const item = latest?.items.get(selected.dataset.marketSymbol) ?? null;
       field('name').textContent = selected.dataset.marketName;
       download.dataset.svgDownload = `${selected.dataset.marketName} intraday`;
       field('last').textContent = selected.querySelector('[data-field="price"]').textContent;
@@ -138,25 +154,43 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
       field('change').textContent = change.textContent;
       const tone = ['text-up', 'text-down'].find((c) => change.classList.contains(c)) ?? '';
       field('change').className = `font-mono num text-sm ${tone}`;
-      if (latest) chart.show(item, selected.dataset.marketName);
+      // Draw once the row's own file has answered, so a core row never says "no prices" while it loads.
+      const loaded = selected.hasAttribute('data-core') ? core : wider;
+      if (loaded) chart.show(itemFor(selected.dataset.marketSymbol), selected.dataset.marketName);
+    }
+
+    function renderSparklines(symbols) {
+      root.querySelectorAll('[data-market-symbol]').forEach((row) => {
+        if (symbols.has(row.dataset.marketSymbol)) renderSparkline(row.querySelector('[data-spark]'), itemFor(row.dataset.marketSymbol));
+      });
     }
 
     picks.forEach((button) => button.addEventListener('click', () => {
       picks.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
       selected = button.closest('tr');
       renderDetail();
-      // The forecast panel (MarketForecast.astro) follows the same pick.
-      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol: selected.dataset.marketSymbol, name: selected.dataset.marketName } }));
+      // The forecast panel (MarketForecast.astro) follows the same pick. `fmt` lets it format a wider row's
+      // figures, which it does not get from the 5-minute file it listens to.
+      const symbol = selected.dataset.marketSymbol;
+      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol, name: selected.dataset.marketName, fmt: itemFor(symbol)?.fmt ?? null } }));
     }));
 
     onMarkets((data) => {
-      latest = data;
-      root.querySelectorAll('[data-market-symbol]').forEach((row) => {
-        renderSparkline(row.querySelector('[data-spark]'), data.items.get(row.dataset.marketSymbol) ?? null);
-      });
+      core = data;
+      renderSparklines(new Set(data.items.keys()));
       renderDetail();
     });
     loadLiveMarkets().then((data) => { if (!data) chart.unavailable(); });
+
+    // The wider rows' files go into the table only, so the caption above keeps the 5-minute file's time.
+    watchExtendedMarkets(root, {
+      rows: root.querySelector('table'),
+      onUpdate: (files) => {
+        wider = new Map(files.flatMap((data) => [...data.items]));
+        renderSparklines(new Set(wider.keys()));
+        renderDetail();
+      },
+    });
   } else {
     loadLiveMarkets();
   }
@@ -165,13 +199,14 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
 <script is:inline>
   (() => {
     const filters = document.querySelectorAll('.market-filter');
-    const rows = document.querySelectorAll('.market-row');
+    // One <tbody> per asset class, so a filter shows or hides a whole group with its heading.
+    const groups = document.querySelectorAll('.market-group');
     filters.forEach(button => {
       button.addEventListener('click', () => {
         const selected = button.dataset.class || 'all';
         filters.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-        rows.forEach(row => {
-          row.hidden = selected !== 'all' && row.dataset.class !== selected;
+        groups.forEach(group => {
+          group.hidden = selected !== 'all' && group.dataset.class !== selected;
         });
       });
     });

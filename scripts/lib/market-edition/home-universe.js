@@ -79,9 +79,9 @@ export const EXTENDED_INSTRUMENTS = Object.freeze([
 ]);
 
 /**
- * Display names for the core instruments (HOME_INSTRUMENTS), so the homepage can group core and extended
- * instruments in one layout. `rates` (the US 10-year yield) is shown by the bonds section, not the world
- * markets one.
+ * Display names for the core instruments (HOME_INSTRUMENTS), so the homepage Markets table can list core and
+ * extended instruments together (frontend/src/lib/marketRows.js). `rates` (the US 10-year yield) has no
+ * extended file; it sits under the table's Rates tab.
  */
 export const CORE_DISPLAY = Object.freeze([
   { symbol: 'NSE:NIFTY', name: 'Nifty 50', group: 'indices', region: 'IN' },
