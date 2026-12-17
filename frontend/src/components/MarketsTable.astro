@@ -4,7 +4,8 @@
  * larger chart of the instrument picked in the table (Nifty 50 first).
  * Built from a dated snapshot; in the browser, /data/markets.json replaces the figures and the label and
  * supplies the 5-minute chart points (see lib/markets.js, lib/marketChartView.js). The page re-checks the
- * file every two minutes. Without it the snapshot stays, labelled with its own date, and the charts say so.
+ * file every two minutes. Without the file the snapshot stays, labelled with its own date, and the charts say so.
+ * The slot after the table is where WorldMarkets sits: both share this one section and heading.
  */
 import { marketAssets, marketsAsOf, type MarketAsset } from '../data/marketData';
 import { formatIsoDate } from '../lib/format';
@@ -90,6 +91,8 @@ const CLASSES: Array<{ id: 'all' | MarketAsset['category']; label: string }> = [
       </tbody>
     </table>
   </div>
+
+  <slot />
 </section>
 
 <style>

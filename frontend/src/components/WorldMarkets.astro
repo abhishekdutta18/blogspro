@@ -1,6 +1,6 @@
 ---
 /**
- * WorldMarkets — the second half of the homepage Markets section (below MarketsTable and MarketForecast): the ten largest economies' equity indices grouped by country, then currencies, commodities
+ * WorldMarkets — the second half of the homepage Markets section, rendered inside MarketsTable's slot: the ten largest economies' equity indices grouped by country, then currencies, commodities
  * and crypto. Rows are built from the instrument universe (scripts/lib/market-edition/home-universe.js), so
  * names cannot drift from what the publishers fetch, and start as dashes: nothing here is a made-up snapshot.
  * Core instruments fill from /data/markets.json (lib/markets.js, shared with the strip and table); the rest
@@ -29,8 +29,8 @@ const otherGroups = GROUPS.filter((group) => group.id !== 'indices')
   .filter((group) => group.rows.length > 0);
 ---
 
-<section id="world-markets" class="pt-10 scroll-mt-6" aria-labelledby="world-markets-heading">
-  <div class="section-head">
+<div id="world-markets" class="pt-12 scroll-mt-6">
+  <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-4">
     <h3 id="world-markets-heading" class="font-serif text-xl font-semibold">World markets</h3>
     <span class="text-sm text-ink-3" data-world-label>Loading…</span>
   </div>
@@ -77,7 +77,7 @@ const otherGroups = GROUPS.filter((group) => group.id !== 'indices')
       </ul>
     </div>
   ))}
-</section>
+</div>
 
 <script>
   import { watchExtendedMarkets } from '../lib/marketsExtended.js';
