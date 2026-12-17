@@ -5,6 +5,7 @@ import { VERTICALS } from "./prompts.js";
 import { Cerebras } from "@cerebras/cerebras_cloud_sdk";
 import { pushTelemetryLog, saveToCloudBucket } from "./storage-bridge.js"; // REST-based for Worker compatibility
 import { GoogleGenAI } from "@google/genai";
+import { resolveGeminiModels, markRetired } from "./gemini-models.js";
 import { GoogleAuth } from "google-auth-library";
 
 import { fetchDynamicNews, fetchFullPageContent, fetchDocument } from "./data-fetchers.js";
@@ -151,12 +152,6 @@ export function secondGroqNode(node, key) {
 }
 
 /**
- * Gemma 4 sizes the Gemini API hosts. They sit behind the Flash models in the fallback list: they have the
- * largest daily allowance (14,400 requests) on the free tier, so they catch the calls the Flash rows reject.
- */
-const GEMINI_GEMMA_MODELS = ["gemma-4-31b-it", "gemma-4-26b-a4b-it"];
-
-/**
  * A copy of a Gemini node for a second Google project (GEMINI_API_KEY_2): it calls with that key, even when the
  * caller's context carries GEMINI_API_KEY. Gemini quota is per project, so the copy has its own allowance.
  * @param {object} node a Gemini pool node
@@ -290,11 +285,9 @@ async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite", co
     // [V21.0] Prompt Sanitizer: Callers may pass objects; normalize to string before dispatch.
     const promptStr = (typeof prompt === 'string') ? prompt : JSON.stringify(prompt);
 
-    let models = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite", ...GEMINI_GEMMA_MODELS, "gemini-flash-latest", "gemini-2.5-pro", "gemini-3.1-pro-preview"];
-    if (model?.includes('gemini')) {
-        const mappedModel = mapLegacyModel(model);
-        models = [mappedModel, ...models.filter(m => m !== mappedModel)];
-    }
+    // The order comes from gemini-models.js: our preference list narrowed to what this key can call, so a model Google
+    // retires drops out by itself instead of failing every run.
+    const models = await resolveGeminiModels(key, model?.includes('gemini') ? mapLegacyModel(model) : null);
     
     await sleep(Math.floor(Math.random() * 1000) + 500);
 
@@ -326,6 +319,7 @@ async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite", co
                 console.warn(`⚠️ [Gemini-Fleet] Daily quota exceeded for ${modelName}, trying next...`);
                 continue;
             }
+            if (/\b404\b|NOT_FOUND|is not found/i.test(err.message)) markRetired(modelName);
             if (err.message.includes('quota') || err.message.includes('404')) continue;
             throw err;
         }
