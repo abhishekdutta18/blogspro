@@ -1,0 +1,73 @@
+/**
+ * Renders the morning starter from live Yahoo closes into one HTML file, so the layout can be judged on real
+ * numbers before it is wired into the 08:00 IST edition. Usage: node scripts/demo-morning-starter.mjs <out.html>
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fetchHistories } from './lib/market-edition/market-data.js';
+import { ROUNDUP_INSTRUMENTS, buildRoundup } from './lib/market-edition/morning-roundup.js';
+import { describeMoves } from './lib/market-edition/starter-facts.js';
+import { findTells } from './lib/market-edition/humanize.js';
+import { escapeHtml } from './lib/market-edition/edition-template.js';
+import { renderSitePage } from './lib/market-edition/site-page.js';
+import { STARTER_FONT_HREF, STARTER_STYLES, roundupTable, rebasedChart, miniTile, changeCell } from './lib/market-edition/starter-visuals.js';
+
+const out = path.resolve(process.argv[2] || 'morning-starter-demo.html');
+const histories = await fetchHistories({ instruments: ROUNDUP_INSTRUMENTS, range: '2y' });
+const groups = buildRoundup(histories);
+const byId = new Map(ROUNDUP_INSTRUMENTS.map((i) => [i.id, histories.find((h) => h.symbol === i.symbol)?.points ?? []]));
+// Two years are fetched so a one-year change always has a close to compare with; the 52-week range and the
+// charts use only the last twelve months.
+const YEAR_MS = 365 * 24 * 3_600_000;
+// The window starts at the close on or before the same date a year earlier, the base the table's 1-year change uses.
+const lastYear = (pts) => {
+  if (!pts.length) return pts;
+  const cutoff = pts[pts.length - 1].t - YEAR_MS;
+  const first = pts.findIndex((p) => p.t >= cutoff);
+  return pts.slice(first > 0 ? first - 1 : Math.max(first, 0));
+};
+const closesById = new Map([...byId].map(([id, pts]) => [id, lastYear(pts).map((p) => p.close)]));
+const row = (id) => groups.flatMap((g) => g.rows).find((r) => r.id === id);
+
+const facts = describeMoves(groups, closesById);
+const tells = facts.flatMap((s) => findTells(s));
+if (tells.length) throw new Error(`Fact sentences carry style tells: ${JSON.stringify(tells)}`);
+
+const latest = Math.max(...[...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
+const date = new Date(latest).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const kpi = ['nifty', 'sp500', 'us10y', 'brent'].map(row).filter(Boolean).map((r) => {
+  const cell = changeCell(r.day, r.kind, 'day').replace(/^<td class="chg"[^>]*style="[^"]*color:([^;"]+)[^"]*">/, '<small style="color:$1">').replace('</td>', '</small>');
+  const label = r.id === 'us10y' ? 'US 10-year yield' : r.name;
+  const digits = r.kind === 'yield' ? 3 : 2;
+  return `<div class="kpi"><b>${escapeHtml(label)}</b><span>${r.level.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}</span>${cell}</div>`;
+}).join('');
+
+const chartIds = ['nifty', 'sp500', 'nikkei', 'ftse'];
+const chart = rebasedChart(chartIds.map((id) => ({ name: row(id)?.name ?? id, points: lastYear(byId.get(id)) })), { title: 'Equity benchmarks over twelve months, rebased to 100' });
+const tiles = ['usdinr', 'brent', 'gold', 'us10y', 'dxy', 'copper'].map(row).filter(Boolean)
+  .map((r) => miniTile({ name: r.name, level: r.level, kind: r.kind, year: r.year, closes: closesById.get(r.id) })).join('');
+
+const body = `<div class="starter">
+<div class="glance">${kpi}</div>
+<h2>What moved</h2>
+${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}
+<h2>Global markets</h2>
+${roundupTable(groups, closesById)}
+<h2>Twelve months in four equity markets</h2>
+${chart}
+<h2>Rates, currencies and commodities over a year</h2>
+<div class="tiles">${tiles}</div>
+<h2>Notes</h2>
+<ul class="notes"><li>Changes are computed from daily closes. A month is measured against the close on or before the same date a month earlier, a year likewise.</li><li>Yield changes are in basis points (bp); all other changes are percentages.</li><li>Markets close at different times, so the latest close is not simultaneous across rows.</li><li>The 52-week range bar marks where the latest close sits between the year's lowest and highest close.</li></ul>
+</div>`;
+const html = renderSitePage({
+  edition: { label: 'Morning starter' },
+  title: 'Global markets at the last close',
+  summary: 'Where each market closed, and how far it has moved over a day, a month and a year.',
+  timeLabel: date,
+  body,
+  extraStyles: STARTER_STYLES,
+  extraFontHref: STARTER_FONT_HREF,
+});
+fs.writeFileSync(out, html);
+console.log(`Wrote ${out} (${html.length} bytes), ${groups.flatMap((g) => g.rows).length} instruments, latest close ${date}`);

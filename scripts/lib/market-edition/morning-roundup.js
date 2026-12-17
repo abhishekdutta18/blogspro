@@ -27,7 +27,7 @@ export const ROUNDUP_INSTRUMENTS = Object.freeze([
   row('hangseng', '^HSI', 'Hang Seng', 'equities'),
   row('nifty', '^NSEI', 'Nifty 50', 'equities'),
   row('sensex', '^BSESN', 'Sensex', 'equities'),
-  row('us10y', '^TNX', 'US', 'yields', 'yield'),
+  row('us10y', '^TNX', 'US 10-year', 'yields', 'yield'),
   row('dxy', 'DX-Y.NYB', 'Dollar index', 'currencies'),
   row('eurusd', 'EURUSD=X', 'EUR/USD', 'currencies'),
   row('gbpusd', 'GBPUSD=X', 'GBP/USD', 'currencies'),

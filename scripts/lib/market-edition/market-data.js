@@ -259,10 +259,13 @@ export function parseBars(json) {
   });
 }
 
-/** One-month history per instrument (HISTORY_INSTRUMENTS by default); a failed fetch yields an empty series. */
-export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS } = {}) {
+/**
+ * Daily history per instrument (HISTORY_INSTRUMENTS by default, one month unless `range` says otherwise, for
+ * example '1y'); a failed fetch yields an empty series.
+ */
+export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS, range = '1mo' } = {}) {
   return Promise.all(instruments.map(async (instrument) => {
-    const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=1mo`;
+    const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=${encodeURIComponent(range)}`;
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
