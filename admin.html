@@ -302,7 +302,6 @@ window.addEventListener('load', () => {
            </div>
            <div style="display:flex; justify-content:space-between; margin-top:0.6rem">
              <span style="font-size:0.65rem; color:var(--muted)">EST Comp: ~15m</span>
-             <a id="dispatchRunLink" href="#" target="_blank" style="display:none; font-size:0.65rem; color:var(--blue2); font-weight:700">VIEW LOGS ↗</a>
            </div>
         </div>
       </div>
@@ -417,9 +416,6 @@ window.addEventListener('load', () => {
             </button>
             <button onclick="dispatchSwarm('weekly')" id="btnDispatchWeekly" class="btn-publish" style="background:rgba(59,130,246,0.1); border:1px solid var(--blue2); color:var(--blue2); display:flex; align-items:center; justify-content:center; gap:0.5rem">
                 <span>📚</span> Dispatch Weekly (Tome)
-            </button>
-            <button onclick="dispatchSwarm('manual')" id="btnDispatchManual" class="btn-publish" style="background:rgba(168,85,247,0.1); border:1px solid var(--purple2); color:var(--purple2); display:flex; align-items:center; justify-content:center; gap:0.5rem">
-                <span>🏗</span> Manual Heavy Research
             </button>
         </div>
         
@@ -1711,6 +1707,6 @@ window.addEventListener('load', () => {
       }
     });
   </script>
-  <script type="module" src="js/terminal-dispatch.js"></script>
+  <script type="module" src="js/terminal-dispatch.js?v=vps2"></script>
 </body>
 </html>
