@@ -53,18 +53,6 @@ export function usualSwing(closes, kind) {
   return swing > 0 ? swing : null;
 }
 
-/** How today's move compares with the usual daily swing, as a sentence, or null when it is unremarkable. */
-export function swingSentence(row, closes) {
-  const swing = usualSwing(closes, row.kind);
-  if (swing === null || !Number.isFinite(row.day)) return null;
-  const ratio = Math.abs(row.day) / swing;
-  const unit = row.kind === 'yield' ? 'bp' : '%';
-  const usual = `${fmt(swing, row.kind === 'yield' ? 0 : 2)}${row.kind === 'yield' ? ' bp' : '%'}`;
-  if (ratio >= UNUSUAL) return `Today’s move is about ${fmt(ratio)} times its usual daily swing of ${usual}.`;
-  if (ratio <= QUIET && Math.abs(row.day) >= FLAT_BAND) return `A quiet session against a usual daily swing of ${usual}.`.replace(unit === 'bp' ? '' : '', '');
-  return null;
-}
-
 const averageDay = (groups, ids) => {
   const days = ids.map((id) => find(groups, id)?.day).filter(Number.isFinite);
   return days.length ? mean(days) : null;
@@ -119,7 +107,7 @@ function indiaVsUs(groups) {
   const sign = (v) => `${v > 0 ? 'up' : 'down'} ${fmt(Math.abs(v), 1)}%`;
   return {
     heading: 'India against the US',
-    observation: `Over a month the Nifty 50 is ${sign(nifty.month)} and the S&P 500 ${sign(sp.month)}, so ${lead.toLowerCase()} by ${fmt(Math.abs(gap), 1)} points.`,
+    observation: `Over a month the Nifty 50 is ${sign(nifty.month)} and the S&P 500 ${sign(sp.month)}, so ${lead} by ${fmt(Math.abs(gap), 1)} points.`,
     inference: Math.abs(gap) < 1 ? 'The two markets have tracked each other closely over the month.' : `${lead} over the month; that is a statement about relative performance, not a forecast.`,
   };
 }
