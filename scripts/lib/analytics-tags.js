@@ -47,14 +47,21 @@ const CLARITY_TAG = `<script>
 </script>
 `;
 
+// Page context and event tracking (newsletter sign-ups, reading depth, shares): js/site-analytics.js,
+// deployed with the site's js/ folder. Bump the version when that file changes, so cached copies are refetched.
+export const SITE_ANALYTICS_VERSION = 1;
+const SITE_ANALYTICS_TAG = `<script src="/js/site-analytics.js?v=${SITE_ANALYTICS_VERSION}" defer></script>
+`;
+
 /** Each tag, with how to tell that a page already loads it (by this module or a hand-added snippet). */
 const TAGS = [
   { html: GA_TAGS, present: (page) => page.includes(`gtag/js?id=${GA_MEASUREMENT_ID}`) },
   { html: GTM_TAG, present: (page) => page.includes(`'${GTM_CONTAINER_ID}'`) || page.includes(`gtm.js?id=${GTM_CONTAINER_ID}`) },
   { html: CLARITY_TAG, present: (page) => page.includes('clarity.ms/tag/') || page.includes('js/clarity-init.js') },
+  { html: SITE_ANALYTICS_TAG, present: (page) => page.includes('/js/site-analytics.js') },
 ];
 
-/** The full <head> block: GA4, Tag Manager and Clarity. */
+/** The full <head> block: GA4, Tag Manager, Clarity and the site's event tracking. */
 export function analyticsHeadTags() {
   return `${ANALYTICS_MARKER}\n${TAGS.map(tag => tag.html).join('')}`;
 }

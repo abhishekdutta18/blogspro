@@ -76,8 +76,10 @@ const NEWSLETTER_ENDPOINT = '/api/subscribe';
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         show('Subscribed. Check your inbox for the next issue.', false);
         input.value = '';
+        if (typeof window.bpTrack === 'function') window.bpTrack('sign_up', { method: 'newsletter' });
       } catch {
         show('Could not subscribe right now. Please try again in a minute.', true);
+        if (typeof window.bpTrack === 'function') window.bpTrack('newsletter_error', {});
       } finally {
         button.disabled = false;
         button.textContent = 'Subscribe';

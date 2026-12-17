@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-  ANALYTICS_MARKER, CLARITY_PROJECT_ID, GA_MEASUREMENT_ID, GTM_CONTAINER_ID, injectAnalytics
+  ANALYTICS_MARKER, CLARITY_PROJECT_ID, GA_MEASUREMENT_ID, GTM_CONTAINER_ID, SITE_ANALYTICS_VERSION, injectAnalytics
 } from '../scripts/lib/analytics-tags.js';
 import { backfillAnalytics } from '../scripts/backfill-analytics.mjs';
 
@@ -20,6 +20,7 @@ test('injectAnalytics adds GA, Tag Manager and Clarity inside <head>', () => {
   assert.ok(head.includes(`'${CLARITY_PROJECT_ID}'`));
   assert.ok(head.includes('googletagmanager.com/gtm.js?id='));
   assert.ok(head.includes(`'${GTM_CONTAINER_ID}'`));
+  assert.ok(head.includes('<script src="/js/site-analytics.js?v='));
   assert.ok(html.endsWith('</head><body><p>Body</p></body></html>'));
 });
 
@@ -92,4 +93,5 @@ test('the Astro layout uses the same GA, Tag Manager and Clarity IDs', () => {
   assert.ok(layout.includes('https://www.clarity.ms/tag/'));
   assert.ok(layout.includes(`'${CLARITY_PROJECT_ID}'`));
   assert.ok(layout.includes(`'${GTM_CONTAINER_ID}'`));
+  assert.ok(layout.includes(`/js/site-analytics.js?v=${SITE_ANALYTICS_VERSION}`));
 });
