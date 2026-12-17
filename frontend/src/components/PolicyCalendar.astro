@@ -68,7 +68,8 @@
       heading: 'India and key global releases this week',
       empty: 'No India or key global releases this week.',
       sourceName: 'Wickline',
-      sourceHref: 'https://wickline.blogspro.in/',
+      // Wickline sits behind the site's sign-in, so it is credited by name with no link.
+      sourceHref: null,
     },
     forexfactory: {
       heading: 'High-impact releases this week',
@@ -196,10 +197,13 @@
     root.querySelector('[data-policy-calendar-heading]').textContent = copy.heading;
     const note = calendar.source === 'wickline' ? ' · bold releases are market-moving' : '';
     root.querySelector('[data-policy-calendar-label]').textContent = `Checked ${formatIst(calendar.fetchedAt)} · past releases greyed${note}`;
-    const link = el('a', 'underline', copy.sourceName);
-    link.href = copy.sourceHref;
-    link.rel = 'noopener';
-    root.querySelector('[data-policy-calendar-source]').replaceChildren(link);
+    let source = el('span', '', copy.sourceName);
+    if (copy.sourceHref) {
+      source = el('a', 'underline', copy.sourceName);
+      source.href = copy.sourceHref;
+      source.rel = 'noopener';
+    }
+    root.querySelector('[data-policy-calendar-source]').replaceChildren(source);
   }
 
   async function render() {
