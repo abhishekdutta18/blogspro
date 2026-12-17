@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchHistories } from './lib/market-edition/market-data.js';
 import { fetchGovernmentYields } from './lib/market-edition/government-yields.js';
+import { fetchMonthlyYields } from './lib/market-edition/monthly-yields.js';
 import { ROUNDUP_INSTRUMENTS, buildRoundup } from './lib/market-edition/morning-roundup.js';
 import { describeMoves, metricNote } from './lib/market-edition/starter-facts.js';
 import { buildReadings, WHY_IT_MATTERS } from './lib/market-edition/starter-reading.js';
@@ -37,6 +38,11 @@ const histories = [
   ...(await fetchGovernmentYields({ onError: (e) => console.warn(`yield feed skipped: ${e.message}`) })),
 ];
 const groups = buildRoundup(histories);
+const monthly = await fetchMonthlyYields({ onError: (e) => console.warn(`monthly yield skipped: ${e.message}`) });
+const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
+const monthlyTable = monthly.length ? `<h2>Other 10-year yields (monthly OECD data, not daily)</h2>
+<p class="lede-note">These countries publish no daily official feed here, so each row is a monthly average that arrives a month or two late. The month shown differs by row.</p>
+<table class="roundup"><thead><tr><th>Country</th><th>Month</th><th>Yield</th><th>1 month</th><th>1 year</th></tr></thead><tbody>${monthly.map((m) => `<tr><td>${escapeHtml(m.name)}</td><td>${m.month}</td><td>${m.level.toFixed(2)}%</td><td>${bp(m.monthChange)}</td><td>${bp(m.yearChange)}</td></tr>`).join('')}</tbody></table>` : '';
 const byId = new Map(ROUNDUP_INSTRUMENTS.map((i) => [i.id, histories.find((h) => h.symbol === i.symbol)?.points ?? []]));
 // Two years are fetched so a one-year change always has a close to compare with; the 52-week range and the
 // charts use only the last twelve months.
@@ -99,6 +105,7 @@ ${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}`}
 ${readings.map((r) => `<div class="reading"><h3>${escapeHtml(r.heading)}</h3><p>${escapeHtml(r.observation)}</p><p class="why"><b>Usual reading.</b> ${escapeHtml(r.inference)}</p></div>`).join('\n')}
 <h2>Global markets</h2>
 ${roundupTable(groups, closesById, notes)}
+${monthlyTable}
 <h2>Twelve months in four equity markets</h2>
 ${chart}
 <h2>Rates, currencies and commodities over a year</h2>
