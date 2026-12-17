@@ -6,11 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchHistories } from './lib/market-edition/market-data.js';
 import { ROUNDUP_INSTRUMENTS, buildRoundup } from './lib/market-edition/morning-roundup.js';
-import { describeMoves } from './lib/market-edition/starter-facts.js';
+import { describeMoves, metricNote } from './lib/market-edition/starter-facts.js';
 import { findTells } from './lib/market-edition/humanize.js';
 import { escapeHtml } from './lib/market-edition/edition-template.js';
 import { renderSitePage } from './lib/market-edition/site-page.js';
-import { STARTER_FONT_HREF, STARTER_STYLES, roundupTable, rebasedChart, miniTile, changeCell } from './lib/market-edition/starter-visuals.js';
+import { STARTER_STYLES, roundupTable, rebasedChart, miniTile, changeCell } from './lib/market-edition/starter-visuals.js';
 
 const out = path.resolve(process.argv[2] || 'morning-starter-demo.html');
 const histories = await fetchHistories({ instruments: ROUNDUP_INSTRUMENTS, range: '2y' });
@@ -30,6 +30,9 @@ const closesById = new Map([...byId].map(([id, pts]) => [id, lastYear(pts).map((
 const row = (id) => groups.flatMap((g) => g.rows).find((r) => r.id === id);
 
 const facts = describeMoves(groups, closesById);
+const notes = new Map(groups.flatMap((g) => g.rows).map((r) => [r.id, metricNote(r, closesById.get(r.id))]));
+const noteTells = [...notes.values()].flatMap((n) => findTells(n));
+if (noteTells.length) throw new Error(`Notes carry style tells: ${JSON.stringify(noteTells)}`);
 const tells = facts.flatMap((s) => findTells(s));
 if (tells.length) throw new Error(`Fact sentences carry style tells: ${JSON.stringify(tells)}`);
 
@@ -52,7 +55,7 @@ const body = `<div class="starter">
 <h2>What moved</h2>
 ${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}
 <h2>Global markets</h2>
-${roundupTable(groups, closesById)}
+${roundupTable(groups, closesById, notes)}
 <h2>Twelve months in four equity markets</h2>
 ${chart}
 <h2>Rates, currencies and commodities over a year</h2>
@@ -67,7 +70,6 @@ const html = renderSitePage({
   timeLabel: date,
   body,
   extraStyles: STARTER_STYLES,
-  extraFontHref: STARTER_FONT_HREF,
 });
 fs.writeFileSync(out, html);
 console.log(`Wrote ${out} (${html.length} bytes), ${groups.flatMap((g) => g.rows).length} instruments, latest close ${date}`);

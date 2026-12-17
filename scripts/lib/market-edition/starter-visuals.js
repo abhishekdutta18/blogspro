@@ -67,13 +67,14 @@ export function rangeBar(closes) {
  * The global table: one block per group, one row per instrument.
  * @param {Array} groups output of buildRoundup
  * @param {Map<string, number[]>} closesById year of closes by instrument id, oldest first
+ * @param {Map<string, string>} [notes] a short note by instrument id, shown under its row
  */
-export function roundupTable(groups, closesById) {
+export function roundupTable(groups, closesById, notes = new Map()) {
   const body = groups.map((g) => {
     const rows = g.rows.map((r) => {
       const closes = closesById.get(r.id) || [];
       const d = levelDecimals(r.level, r.kind);
-      return `<tr><th scope="row">${escapeHtml(r.name)}</th><td class="num">${fmt(r.level, d)}</td>${changeCell(r.day, r.kind, 'day')}${changeCell(r.month, r.kind, 'month')}${changeCell(r.year, r.kind, 'year')}<td class="viz">${sparkline(closes.slice(-30))}</td><td class="viz">${rangeBar(closes)}</td></tr>`;
+      return `<tr><th scope="row">${escapeHtml(r.name)}</th><td class="num">${fmt(r.level, d)}</td>${changeCell(r.day, r.kind, 'day')}${changeCell(r.month, r.kind, 'month')}${changeCell(r.year, r.kind, 'year')}<td class="viz">${sparkline(closes.slice(-30))}</td><td class="viz">${rangeBar(closes)}</td></tr>${notes.get(r.id) ? `<tr class="metric-note"><td colspan="7">${escapeHtml(notes.get(r.id))}</td></tr>` : ''}`;
     }).join('');
     return `<tbody><tr class="group"><th colspan="7" scope="colgroup">${escapeHtml(g.title)}</th></tr>${rows}</tbody>`;
   }).join('');
@@ -123,24 +124,20 @@ export function miniTile({ name, level, kind, year, closes }) {
 }
 
 /** Styles for the starter body, scoped to .starter and built on the site's tokens (page chrome comes from site-page.js). */
-/** Mulish for the article area only (the masthead and footer keep the site's fonts), served from Google Fonts next to the site's own font link. */
-export const STARTER_FONT_HREF = 'https://fonts.googleapis.com/css2?family=Mulish:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap';
-
 export const STARTER_STYLES = `
-.piece{--sans:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif;--serif:Mulish,system-ui,-apple-system,"Segoe UI",sans-serif;font-family:var(--sans)}
-.piece h1,.piece .standfirst,.piece .prose-article,.piece .prose-article p{font-family:var(--sans)}
 .starter{font-family:var(--sans)}
 .starter h2{font:600 12px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:2.2rem 0 .8rem;padding-bottom:.55rem;border-bottom:1px solid ${RULE}}
 .starter .glance{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:0 0 .5rem}
 .starter .kpi{border:1px solid ${RULE};border-radius:4px;padding:.65rem .8rem;background:var(--paper)}
-.starter .kpi b{display:block;font:500 .75rem/1.3 var(--sans);color:var(--ink-3)}.starter .kpi span{font:500 1.25rem/1.35 var(--sans);font-variant-numeric:tabular-nums}.starter .kpi small{display:block;font:600 .75rem/1.4 var(--sans)}
+.starter .kpi b{display:block;font:500 .75rem/1.3 var(--sans);color:var(--ink-3)}.starter .kpi span{font:500 1.25rem/1.35 "IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}.starter .kpi small{display:block;font:600 .75rem/1.4 var(--sans)}
 .starter table.roundup{width:100%;border-collapse:collapse;font:.84rem/1.3 var(--sans);font-variant-numeric:tabular-nums}
 .starter .roundup thead th{font-weight:600;font-size:.72rem;color:var(--ink-3);text-align:left;padding:.4rem .5rem;border-bottom:1.5px solid ${INK};white-space:nowrap}
-.starter .roundup th.num,.starter .roundup td.num{text-align:right;font-family:var(--sans)}.starter .roundup tbody th[scope=row]{font-weight:500;text-align:left;padding:.4rem .5rem;white-space:nowrap}
+.starter .roundup th.num,.starter .roundup td.num{text-align:right;font-family:"IBM Plex Mono",ui-monospace,monospace}.starter .roundup tbody th[scope=row]{font-weight:500;text-align:left;padding:.4rem .5rem;white-space:nowrap;border-bottom:1px solid var(--rule)}
 .starter .roundup td{padding:.25rem .5rem;border-bottom:1px solid ${RULE}}.starter .roundup tr.group th{background:var(--sunk);font:600 .68rem/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);text-align:left;padding:.45rem .5rem}
+.starter .roundup tr.metric-note td{padding:0 .5rem .45rem;font:.76rem/1.4 var(--sans);color:var(--ink-3);border-bottom:1px solid ${RULE}}.starter .roundup tr:has(+ tr.metric-note) td,.starter .roundup tr:has(+ tr.metric-note) th{border-bottom:0}
 .starter td.chg{text-align:right;font-weight:550;white-space:nowrap}.starter td.chg span{font-size:.55rem;vertical-align:1px}.starter td.na{color:var(--ink-3);text-align:right}.starter td.viz{padding:.1rem .5rem}.starter .spark,.starter .range{display:block}
 .starter .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem}.starter .tile{border:1px solid ${RULE};border-radius:4px;padding:.6rem .75rem .35rem;background:var(--paper)}
-.starter .tile-head{display:flex;justify-content:space-between;font-size:.78rem}.starter .tile-name{font-weight:600}.starter .tile-chg{font-weight:600}.starter .tile-chg small{color:var(--ink-3);font-weight:500}.starter .tile-level{font:500 1.25rem/1.45 var(--sans)}
+.starter .tile-head{display:flex;justify-content:space-between;font-size:.78rem}.starter .tile-name{font-weight:600}.starter .tile-chg{font-weight:600}.starter .tile-chg small{color:var(--ink-3);font-weight:500}.starter .tile-level{font:500 1.25rem/1.45 "IBM Plex Mono",ui-monospace,monospace}
 .starter figure.chart{margin:0}.starter figcaption{font:600 .78rem/1 var(--sans);color:var(--ink-3);margin-bottom:.4rem}.starter .axis{font:11px var(--sans);fill:var(--ink-3)}.starter .endlabel{font:600 12px var(--sans)}
 .starter .notes{font:.78rem/1.55 var(--sans);color:var(--ink-3);padding-left:1.1rem}.starter .notes li{margin-bottom:.25rem}
 @media (max-width:720px){.starter .glance{grid-template-columns:repeat(2,1fr)}.starter .tiles{grid-template-columns:1fr 1fr}.starter .roundup td.viz,.starter .roundup thead th:nth-child(n+6){display:none}}

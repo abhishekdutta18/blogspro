@@ -69,3 +69,34 @@ test('roundupTable escapes names and miniTile returns nothing without closes', (
   assert.equal(levelDecimals(1.07, 'pct'), 4);
   assert.equal(levelDecimals(4.9, 'yield'), 3);
 });
+
+import { metricNote } from '../scripts/lib/market-edition/starter-facts.js';
+
+const flat = (n, v = 100) => Array.from({ length: n }, () => v);
+
+test('metricNote sets the day against the month when they point opposite ways', () => {
+  assert.equal(metricNote({ id: 'x', kind: 'pct', day: 1.9, month: -3.8 }), 'Up on the day, against a fall of 3.8% over the month.');
+});
+
+test('metricNote says a move extends the month, in basis points for yields', () => {
+  assert.equal(metricNote({ id: 'x', kind: 'pct', day: -0.5, month: -2.7 }), 'Extends a 2.7% decline over the month.');
+  assert.equal(metricNote({ id: 'us10y', kind: 'yield', day: 8, month: 13 }), 'Extends a 13 bp gain over the month.');
+});
+
+test('metricNote adds the 52-week position and a plain reading for currencies', () => {
+  const rising = Array.from({ length: 30 }, (_, i) => 100 + i);
+  assert.equal(metricNote({ id: 'x', kind: 'pct', day: 0.01, month: 0.2 }, rising), 'Close is at or near its 52-week high.');
+  assert.equal(metricNote({ id: 'usdinr', kind: 'pct', day: 0.3, month: -1.79 }, flat(30)), 'Up on the day, against a fall of 1.8% over the month (a weaker rupee).');
+});
+
+test('metricNote is empty when nothing is worth saying, and never uses a styled phrase', () => {
+  assert.equal(metricNote({ id: 'x', kind: 'pct', day: 0.01, month: 0.2 }, flat(30)), '');
+  const samples = [{ day: 2, month: -5 }, { day: -1, month: -4 }, { day: 0, month: 3 }].map((r) => metricNote({ id: 'usdjpy', kind: 'pct', ...r }, flat(30)));
+  assert.ok(samples.every((n) => findTells(n).length === 0));
+});
+
+test('roundupTable shows a note row under its instrument and escapes it', () => {
+  const g = [{ id: 'x', title: 'T', rows: [row('a', 'A', 1.5, 1)] }];
+  const html = roundupTable(g, new Map(), new Map([['a', 'Up <b>']]));
+  assert.ok(html.includes('<tr class="metric-note"><td colspan="7">Up &lt;b&gt;</td></tr>'));
+});

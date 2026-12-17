@@ -81,3 +81,55 @@ export function describeMoves(groups, closesById = new Map()) {
     commoditySentence(groups),
   ].filter(Boolean);
 }
+
+const MOVE_MIN = 1; // a month or year move smaller than this (in % or bp-equivalent) is not worth a clause
+const NEAR_EDGE = 0.05; // within 5% of the 52-week range's top or bottom
+
+/** The move in words, in the unit the row uses: "3.8%" or "12 bp". */
+const size = (value, kind) => (kind === 'yield' ? `${fmt(Math.abs(value), 0)} bp` : `${fmt(Math.abs(value), 1)}%`);
+
+/** Where the latest close sits in its 52-week range, as a phrase, or null mid-range. */
+function rangePhrase(closes) {
+  if (!Array.isArray(closes) || closes.length < 20) return null;
+  const lo = Math.min(...closes);
+  const hi = Math.max(...closes);
+  if (hi === lo) return null;
+  const position = (closes[closes.length - 1] - lo) / (hi - lo);
+  if (position >= 1 - NEAR_EDGE) return 'at or near its 52-week high';
+  if (position <= NEAR_EDGE) return 'at or near its 52-week low';
+  return null;
+}
+
+/** What the move means for a currency pair, where the pair has a plain reading. */
+const CURRENCY_READING = Object.freeze({
+  usdinr: (day) => (day > 0 ? 'a weaker rupee' : 'a stronger rupee'),
+  eurusd: (day) => (day > 0 ? 'a stronger euro' : 'a weaker euro'),
+  gbpusd: (day) => (day > 0 ? 'a stronger pound' : 'a weaker pound'),
+  usdjpy: (day) => (day > 0 ? 'a weaker yen' : 'a stronger yen'),
+  dxy: (day) => (day > 0 ? 'a stronger dollar' : 'a weaker dollar'),
+});
+
+/**
+ * One short note for a row of the table: how today's move sits against the month, and where the close sits in its
+ * 52-week range. It states what the numbers show and nothing about why. Empty when there is nothing worth saying.
+ * @param {{ id: string, kind: string, day: number, month: number|null }} row a roundup row
+ * @param {number[]} [closes] a year of closes, oldest first
+ * @returns {string}
+ */
+export function metricNote(row, closes = []) {
+  const parts = [];
+  const flatDay = !Number.isFinite(row.day) || Math.abs(row.day) < FLAT_BAND;
+  const monthBig = Number.isFinite(row.month) && Math.abs(row.month) >= MOVE_MIN;
+  if (!flatDay && monthBig && Math.sign(row.day) !== Math.sign(row.month)) {
+    parts.push(`${row.day > 0 ? 'Up' : 'Down'} on the day, against a ${row.month > 0 ? 'gain' : 'fall'} of ${size(row.month, row.kind)} over the month`);
+  } else if (!flatDay && monthBig) {
+    parts.push(`Extends a ${size(row.month, row.kind)} ${row.month > 0 ? 'gain' : 'decline'} over the month`);
+  } else if (flatDay && monthBig) {
+    parts.push(`Little changed on the day, ${row.month > 0 ? 'up' : 'down'} ${size(row.month, row.kind)} over the month`);
+  }
+  const range = rangePhrase(closes);
+  if (range) parts.push(parts.length ? `and ${range}` : `Close is ${range}`);
+  const reading = CURRENCY_READING[row.id];
+  if (reading && !flatDay) parts.push(parts.length ? `(${reading(row.day)})` : `Move means ${reading(row.day)}`);
+  return parts.length ? `${parts.join(' ')}.` : '';
+}
