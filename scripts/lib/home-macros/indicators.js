@@ -1,42 +1,77 @@
 /**
- * The six indicators on the homepage macro comparison and how each is fetched. Every indicator has exactly
- * one source, so a figure's `source` says where it came from without cross-source blending:
- *   World Bank WDI  real GDP growth, CPI inflation, unemployment, current account (yearly, latest published year)
- *   IMF DataMapper  general government gross debt (yearly; complete for all ten, unlike the World Bank series)
- *   BIS             central bank policy rate (latest recorded rate and its date; the ECB's for DE/FR/IT)
+ * The six indicators on the homepage macro comparison and the sources each is fetched from, in priority order.
+ * Every source answers for all ten countries in one request; per country the figure with the latest period
+ * wins (lib/home-macros/combine.js), and the published figure names the one source it came from:
+ *   Real GDP growth     OECD quarterly (y/y)  -> IMF DataMapper yearly -> World Bank WDI yearly
+ *   CPI inflation       OECD monthly (y/y)    -> IMF yearly            -> World Bank yearly
+ *   Unemployment rate   OECD monthly          -> IMF yearly            -> World Bank yearly (ILO modelled)
+ *   Policy rate         BIS (latest recorded rate and its date; the ECB's for DE/FR/IT)
+ *   Current account     IMF yearly            -> World Bank yearly
+ *   Government debt     IMF yearly (complete for all ten, unlike the World Bank series)
+ * IMF figures are for years before the current one only, so a WEO projection is never shown as a figure.
  */
 import { COUNTRIES } from './countries.js';
 import { worldBankUrl, parseWorldBank } from './worldbank.js';
 import { imfUrl, parseImf } from './imf.js';
 import { bisUrls, parseBisPolicy } from './bis.js';
+import { oecdUrl, parseOecd } from './oecd.js';
 import { HISTORY_POINTS } from './series.js';
 
-const WORLD_BANK = 'World Bank';
 const YEARS_FETCHED = HISTORY_POINTS + 2;
 
-const worldBank = (key, label, code, unit) => Object.freeze({
-  key, label, unit, frequency: 'annual', source: WORLD_BANK, code, sourceUrl: `https://data.worldbank.org/indicator/${code}`,
+const worldBank = (code) => Object.freeze({
+  source: 'World Bank', frequency: 'annual', code,
   load: async ({ fetchJson, year }) =>
     parseWorldBank(await fetchJson(worldBankUrl(code, COUNTRIES, { fromYear: year - YEARS_FETCHED, toYear: year })), COUNTRIES),
 });
 
+const imf = (code) => Object.freeze({
+  source: 'IMF', frequency: 'annual', code,
+  load: async ({ fetchJson, year }) => parseImf(await fetchJson(imfUrl(code)), code, COUNTRIES, { currentYear: year }),
+});
+
+const oecd = (frequency, flow, key, options) => Object.freeze({
+  source: 'OECD', frequency, code: flow.split(',')[1],
+  load: async ({ fetchJson }) => parseOecd(await fetchJson(oecdUrl(flow, key, COUNTRIES)), COUNTRIES, options),
+});
+
+const bis = Object.freeze({
+  source: 'BIS', frequency: 'current', code: 'WS_CBPOL',
+  load: async ({ fetchText }) => {
+    const urls = bisUrls(COUNTRIES);
+    const [latest, history] = [await fetchText(urls.latest), await fetchText(urls.history)];
+    return parseBisPolicy(latest, history, COUNTRIES);
+  },
+});
+
+const indicator = (key, label, unit, sourceUrl, sources) => Object.freeze({
+  key, label, unit, sourceUrl, sources: Object.freeze(sources),
+  // Several sources of different frequencies: each figure's period says how recent it is.
+  frequency: sources.length > 1 ? 'latest' : sources[0].frequency,
+  source: sources.map((s) => s.source).join(', '),
+  code: sources[0].code,
+});
+
 export const INDICATORS = Object.freeze([
-  worldBank('gdpGrowth', 'Real GDP growth', 'NY.GDP.MKTP.KD.ZG', '% y/y'),
-  worldBank('inflation', 'CPI inflation', 'FP.CPI.TOTL.ZG', '% y/y'),
-  worldBank('unemployment', 'Unemployment rate', 'SL.UEM.TOTL.ZS', '% of labour force'),
-  Object.freeze({
-    key: 'policyRate', label: 'Policy interest rate', unit: '%', frequency: 'current', source: 'BIS', code: 'WS_CBPOL',
-    sourceUrl: 'https://data.bis.org/topics/CBPOL',
-    load: async ({ fetchText }) => {
-      const urls = bisUrls(COUNTRIES);
-      const [latest, history] = [await fetchText(urls.latest), await fetchText(urls.history)];
-      return parseBisPolicy(latest, history, COUNTRIES);
-    },
-  }),
-  worldBank('currentAccount', 'Current account balance', 'BN.CAB.XOKA.GD.ZS', '% of GDP'),
-  Object.freeze({
-    key: 'debt', label: 'Government gross debt', unit: '% of GDP', frequency: 'annual', source: 'IMF', code: 'GGXWDG_NGDP',
-    sourceUrl: 'https://www.imf.org/external/datamapper/GGXWDG_NGDP',
-    load: async ({ fetchJson, year }) => parseImf(await fetchJson(imfUrl('GGXWDG_NGDP')), 'GGXWDG_NGDP', COUNTRIES, { currentYear: year }),
-  }),
+  indicator('gdpGrowth', 'Real GDP growth', '% y/y', 'https://data-explorer.oecd.org/', [
+    oecd('quarterly', 'OECD.SDD.NAD,DSD_NAMAIN1@DF_QNA_EXPENDITURE_GROWTH_G20,', (areas) => `Q..${areas}.S1..B1GQ......GY.`),
+    imf('NGDP_RPCH'),
+    worldBank('NY.GDP.MKTP.KD.ZG'),
+  ]),
+  indicator('inflation', 'CPI inflation', '% y/y', 'https://data-explorer.oecd.org/', [
+    oecd('monthly', 'OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0', (areas) => `${areas}.M..CPI.PA._T.N.GY`, { prefer: { METHODOLOGY: 'N' } }),
+    imf('PCPIPCH'),
+    worldBank('FP.CPI.TOTL.ZG'),
+  ]),
+  indicator('unemployment', 'Unemployment rate', '% of labour force', 'https://data-explorer.oecd.org/', [
+    oecd('monthly', 'OECD.SDD.TPS,DSD_LFS@DF_IALFS_UNE_M,1.0', (areas) => `${areas}.UNE_LF_M.PT_LF_SUB._Z.Y._T.Y_GE15._Z.M`),
+    imf('LUR'),
+    worldBank('SL.UEM.TOTL.ZS'),
+  ]),
+  indicator('policyRate', 'Policy interest rate', '%', 'https://data.bis.org/topics/CBPOL', [bis]),
+  indicator('currentAccount', 'Current account balance', '% of GDP', 'https://www.imf.org/external/datamapper/BCA_NGDPD', [
+    imf('BCA_NGDPD'),
+    worldBank('BN.CAB.XOKA.GD.ZS'),
+  ]),
+  indicator('debt', 'Government gross debt', '% of GDP', 'https://www.imf.org/external/datamapper/GGXWDG_NGDP', [imf('GGXWDG_NGDP')]),
 ]);

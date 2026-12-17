@@ -2,6 +2,9 @@
  * Macro feed parsers, run against saved copies of the real responses (tests/fixtures/macros/):
  * World Bank WDI JSON, IMF DataMapper JSON (trimmed to the ten countries plus one other) and the BIS
  * central bank policy rate CSV. Each parser must report a country with no data as null, not guess.
+ * The OECD SDMX-JSON fixtures and the IMF NGDP_RPCH, PCPIPCH, LUR and BCA_NGDPD fixtures are trimmed copies in
+ * the live responses' shape: the newest OECD values (and the IMF CPI and unemployment values for 2024 to 2026)
+ * are what the live APIs returned on 2026-12-17, the earlier points are filler for the history.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +13,8 @@ import { COUNTRIES } from '../scripts/lib/home-macros/countries.js';
 import { worldBankUrl, parseWorldBank } from '../scripts/lib/home-macros/worldbank.js';
 import { imfUrl, parseImf } from '../scripts/lib/home-macros/imf.js';
 import { bisUrls, parseCsv, parseBisPolicy } from '../scripts/lib/home-macros/bis.js';
+import { oecdUrl, parseOecd } from '../scripts/lib/home-macros/oecd.js';
+import { periodEnd, pickFreshest } from '../scripts/lib/home-macros/combine.js';
 
 const fixture = (name) => fs.readFileSync(new URL(`./fixtures/macros/${name}`, import.meta.url), 'utf8');
 const json = (name) => JSON.parse(fixture(name));
@@ -136,4 +141,56 @@ test('parseBisPolicy reports an area without an observation as null and rejects 
   assert.equal(parseBisPolicy(withoutJapan, fixture('bis-policy-monthly.csv'), COUNTRIES).JP, null);
   assert.throws(() => parseBisPolicy('<?xml version="1.0"?><message:Error/>', '', COUNTRIES), /BIS/);
   assert.throws(() => parseBisPolicy(lines[0], fixture('bis-policy-monthly.csv'), COUNTRIES), /no data/);
+});
+
+test('oecdUrl asks for the ten countries in one SDMX-JSON request with every dimension per observation', () => {
+  const url = new URL(oecdUrl('OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0', (areas) => `${areas}.M..CPI.PA._T.N.GY`, COUNTRIES));
+  assert.equal(decodeURIComponent(url.origin + url.pathname),
+    'https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/USA+CHN+DEU+JPN+IND+GBR+FRA+ITA+CAN+BRA.M..CPI.PA._T.N.GY');
+  assert.deepEqual([...url.searchParams], [['lastNObservations', '10'], ['dimensionAtObservation', 'AllDimensions'], ['format', 'jsondata']]);
+});
+
+test('parseOecd reads quarterly GDP growth for all ten countries with a history, oldest first', () => {
+  const gdp = parseOecd(json('oecd-gdp-growth.json'), COUNTRIES);
+  assert.deepEqual(Object.keys(gdp), codes);
+  assert.deepEqual([gdp.US.period, gdp.US.value], ['2026-Q3', 2.290199389]);
+  assert.deepEqual([gdp.IN.period, gdp.IN.value], ['2026-Q3', 8.07746]);
+  assert.equal(gdp.US.history.length, 10);
+  assert.equal(gdp.US.history[0].period, '2024-Q2');
+  assert.ok(gdp.US.history.every((p, i, all) => i === 0 || all[i - 1].period < p.period));
+});
+
+test('parseOecd picks the newest series per country, preferring the requested one on a tie', () => {
+  const cpi = parseOecd(json('oecd-inflation.json'), COUNTRIES, { prefer: { METHODOLOGY: 'N' } });
+  assert.deepEqual([cpi.US.period, cpi.US.value], ['2026-11', 3.677011]);
+  assert.deepEqual([cpi.DE.period, cpi.DE.value], ['2026-11', 2.607987], 'the HICP series is newer than the national one');
+  assert.deepEqual([cpi.FR.period, cpi.FR.value], ['2025-12', 0.7], 'tie: national CPI');
+  assert.equal(cpi.JP.period, '2021-06', 'reported as the source has it; combine.js decides whether it is used');
+  const hicp = parseOecd(json('oecd-inflation.json'), COUNTRIES, { prefer: { METHODOLOGY: 'HICP' } });
+  assert.equal(hicp.FR.value, 0.7919967);
+});
+
+test('parseOecd reports a country without a series as null and rejects unusable payloads', () => {
+  const jobless = parseOecd(json('oecd-unemployment.json'), COUNTRIES);
+  assert.deepEqual([jobless.CN, jobless.IN, jobless.BR], [null, null, null]);
+  assert.deepEqual([jobless.GB.period, jobless.GB.value], ['2026-08', 4.6]);
+  assert.throws(() => parseOecd({ data: {} }, COUNTRIES), /OECD/);
+  assert.throws(() => parseOecd('NoResultsFound', COUNTRIES), /OECD/);
+  const empty = json('oecd-unemployment.json');
+  empty.data.dataSets[0].observations = {};
+  assert.throws(() => parseOecd(empty, COUNTRIES), /no data/);
+});
+
+test('periodEnd orders years, quarters, months and days by when they end', () => {
+  assert.deepEqual(['2025', '2026-Q3', '2026-11', '2026-12-10'].map(periodEnd), ['2025-12-31', '2026-09-31', '2026-11-31', '2026-12-10']);
+  assert.ok(periodEnd('2026-Q3') > periodEnd('2026-08') && periodEnd('2026-Q3') < periodEnd('2026-10'));
+});
+
+test('pickFreshest takes the latest period, the earlier source on a tie, and skips empty candidates', () => {
+  const c = (value, period, order) => ({ value, period, order });
+  assert.deepEqual(pickFreshest([c(1, '2021-06', 0), c(2, '2025', 1), c(3, '2024', 2)]), c(2, '2025', 1));
+  assert.deepEqual(pickFreshest([c(1, '2025-12', 0), c(2, '2025', 1)]), c(1, '2025-12', 0));
+  assert.deepEqual(pickFreshest([c(1, '2026-Q3', 0), c(2, '2026-11', 1)]), c(2, '2026-11', 1));
+  assert.equal(pickFreshest([c(null, '2026', 0), c(Number.NaN, '2026', 1)]), null);
+  assert.equal(pickFreshest([]), null);
 });

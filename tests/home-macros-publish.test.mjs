@@ -1,7 +1,8 @@
 /**
- * Macro publisher tests with an injected fetch serving the saved real responses: every section refreshed,
- * a country with no data recorded as null with a reason, one source failing keeping its last good copy,
- * and every source failing leaving the file alone.
+ * Macro publisher tests with an injected fetch serving the saved responses: every section refreshed, the freshest
+ * source winning per country, a country no source has recorded as null with a reason, a failing source falling
+ * back (or keeping its last good figure), every source of an indicator failing keeping its last good copy, and
+ * every source failing leaving the file alone.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +18,13 @@ const LATER = NOW + 24 * 3_600_000;
 const CODES = ['US', 'CN', 'DE', 'JP', 'IN', 'GB', 'FR', 'IT', 'CA', 'BR'];
 
 const ROUTES = [
+  ['@DF_QNA_EXPENDITURE_GROWTH_G20', 'oecd-gdp-growth.json'],
+  ['@DF_PRICES_ALL', 'oecd-inflation.json'],
+  ['@DF_IALFS_UNE_M', 'oecd-unemployment.json'],
+  ['/datamapper/api/v1/NGDP_RPCH', 'imf-ngdp-rpch.json'],
+  ['/datamapper/api/v1/PCPIPCH', 'imf-pcpipch.json'],
+  ['/datamapper/api/v1/LUR', 'imf-lur.json'],
+  ['/datamapper/api/v1/BCA_NGDPD', 'imf-bca-ngdpd.json'],
   ['/indicator/NY.GDP.MKTP.KD.ZG', 'worldbank-gdp-growth.json'],
   ['/indicator/FP.CPI.TOTL.ZG', 'worldbank-inflation.json'],
   ['/indicator/SL.UEM.TOTL.ZS', 'worldbank-unemployment.json'],
@@ -51,7 +59,7 @@ const run = (out, fetchImpl, now = NOW) => publishHomeMacros({ out, fetchImpl, n
 test('publishes six indicators for each of the ten countries, each figure with its period, source and fetch time', async () => {
   const out = tempOut();
   const result = await run(out, fakeFetch().impl);
-  assert.deepEqual([result.written, result.fresh.length, result.failed], [true, 6, []]);
+  assert.deepEqual([result.written, result.fresh.length, result.failed, result.partial], [true, 6, [], []]);
   const file = read(out);
   assert.equal(file.generatedAt, NOW);
   assert.deepEqual(Object.keys(file.countries), CODES);
@@ -60,44 +68,103 @@ test('publishes six indicators for each of the ten countries, each figure with i
     for (const key of Object.keys(file.indicators)) {
       const figure = file.countries[code][key];
       assert.equal(typeof figure.value, 'number', `${code}.${key}`);
-      assert.match(figure.period, /^\d{4}(-\d{2}(-\d{2})?)?$/);
+      assert.match(figure.period, /^\d{4}(-Q[1-4]|-\d{2}(-\d{2})?)?$/);
       assert.ok(figure.source && figure.fetchedAt === NOW && figure.history.length > 1, `${code}.${key}`);
     }
   }
   assert.deepEqual(file.countries.US.name, 'United States');
-  assert.equal(file.indicators.inflation.frequency, 'annual');
-  assert.equal(file.countries.US.inflation.period, '2024', 'US 2025 CPI is not published; the label says 2024');
+  assert.deepEqual(file.indicators.inflation, {
+    label: 'CPI inflation', unit: '% y/y', frequency: 'latest', source: 'OECD, IMF, World Bank', code: 'DSD_PRICES@DF_PRICES_ALL', sourceUrl: 'https://data-explorer.oecd.org/',
+  });
+  assert.equal(file.indicators.debt.frequency, 'annual');
   assert.match(file.countries.DE.policyRate.note, /ECB/);
-  assert.deepEqual(file.sections.debt, { fetchedAt: NOW, error: null });
+  assert.deepEqual(file.sections.debt, { fetchedAt: NOW, error: null, sources: { IMF: null } });
+  assert.deepEqual(file.sections.inflation.sources, { OECD: null, IMF: null, 'World Bank': null });
   assert.equal(file.countries.US.debt.period, '2025', 'IMF projections for the current year are not shown');
 });
 
-test('a country the source has no figure for is recorded as null with a reason, never filled from an older file', async () => {
+test('each country gets the freshest figure any source has, and the figure names that source', async () => {
+  const out = tempOut();
+  await run(out, fakeFetch().impl);
+  const { countries } = read(out);
+  const pick = (code, key) => [countries[code][key].source, countries[code][key].frequency, countries[code][key].period];
+  // US 2025 CPI is not in the World Bank yet; the OECD has November 2026.
+  assert.deepEqual(pick('US', 'inflation'), ['OECD', 'monthly', '2026-11']);
+  assert.equal(countries.US.inflation.value, 3.677011);
+  assert.deepEqual(pick('IN', 'inflation'), ['OECD', 'monthly', '2026-10']);
+  // Germany's national CPI series stops in 2025 but its harmonised one runs to November 2026.
+  assert.deepEqual([...pick('DE', 'inflation'), countries.DE.inflation.value], ['OECD', 'monthly', '2026-11', 2.607987]);
+  // France's two OECD series both stop at Dec 2025; on a tie the national one (N) is preferred over the HICP.
+  assert.deepEqual([...pick('FR', 'inflation'), countries.FR.inflation.value], ['OECD', 'monthly', '2025-12', 0.7]);
+  // The OECD's Japan series stopped in 2021, so the IMF's 2025 figure wins.
+  assert.deepEqual(pick('JP', 'inflation'), ['IMF', 'annual', '2025']);
+  assert.deepEqual(pick('CN', 'gdpGrowth'), ['OECD', 'quarterly', '2026-Q3']);
+  assert.deepEqual(pick('US', 'unemployment'), ['OECD', 'monthly', '2026-11']);
+  // No OECD monthly unemployment for China, India or Brazil: the IMF's 2025 figure, ahead of the World Bank on a tie.
+  assert.deepEqual(pick('CN', 'unemployment'), ['IMF', 'annual', '2025']);
+  assert.deepEqual(pick('BR', 'currentAccount'), ['IMF', 'annual', '2025']);
+  assert.deepEqual(pick('US', 'policyRate'), ['BIS', 'current', '2026-12-10']);
+  assert.ok(countries.US.inflation.history.every((p) => /^\d{4}-\d{2}$/.test(p.period)), 'the history comes from the same source as the figure');
+});
+
+test('a country no source has a figure for is recorded as null with a reason, never filled from an older file', async () => {
   const out = tempOut();
   await run(out, fakeFetch().impl);
   const previous = read(out);
-  fs.writeFileSync(out, JSON.stringify({ ...previous, countries: { ...previous.countries, BR: { ...previous.countries.BR, unemployment: { ...previous.countries.BR.unemployment, value: 99 } } } }));
-  const payload = JSON.parse(fixture('worldbank-unemployment.json'));
-  const withoutBrazil = JSON.stringify([payload[0], payload[1].filter((r) => r.countryiso3code !== 'BRA')]);
-  await run(out, fakeFetch({ '/indicator/SL.UEM.TOTL.ZS': withoutBrazil }).impl, LATER);
-  const gap = read(out).countries.BR.unemployment;
+  fs.writeFileSync(out, JSON.stringify({ ...previous, countries: { ...previous.countries, BR: { ...previous.countries.BR, debt: { ...previous.countries.BR.debt, value: 99 } } } }));
+  const payload = JSON.parse(fixture('imf-debt.json'));
+  const { BRA, ...rest } = payload.values.GGXWDG_NGDP;
+  await run(out, fakeFetch({ '/datamapper/api/v1/GGXWDG_NGDP': JSON.stringify({ values: { GGXWDG_NGDP: rest } }) }).impl, LATER);
+  const gap = read(out).countries.BR.debt;
   assert.deepEqual([gap.value, gap.period, gap.history], [null, null, []]);
-  assert.match(gap.reason, /World Bank has no .*Brazil/);
-  assert.deepEqual([gap.source, gap.fetchedAt], ['World Bank', LATER]);
+  assert.match(gap.reason, /^IMF has no government gross debt figure for Brazil$/);
+  assert.deepEqual([gap.source, gap.fetchedAt], ['IMF', LATER]);
+
+  const noBrazil = (name, code) => {
+    const imf = JSON.parse(fixture(name));
+    delete imf.values[code].BRA;
+    return JSON.stringify(imf);
+  };
+  const wb = JSON.parse(fixture('worldbank-unemployment.json'));
+  await run(out, fakeFetch({
+    '/datamapper/api/v1/LUR': noBrazil('imf-lur.json', 'LUR'),
+    '/indicator/SL.UEM.TOTL.ZS': JSON.stringify([wb[0], wb[1].filter((r) => r.countryiso3code !== 'BRA')]),
+  }).impl, LATER);
+  assert.match(read(out).countries.BR.unemployment.reason, /^OECD, IMF or World Bank has no unemployment rate figure for Brazil$/);
 });
 
-test('a failing source keeps its last good figures and original fetch time while the others refresh', async () => {
+test('a failing source falls back to the next one, unless the last good figure from it is still the freshest', async () => {
   const out = tempOut();
   await run(out, fakeFetch().impl);
   const first = read(out);
-  const result = await run(out, fakeFetch({ '/indicator/FP.CPI.TOTL.ZG': 503 }).impl, LATER);
+  const result = await run(out, fakeFetch({ '@DF_PRICES_ALL': 503 }).impl, LATER);
+  assert.deepEqual([result.failed, result.partial], [[], ['inflation/OECD']]);
+  const second = read(out);
+  // Last month's OECD figure (with its original fetch time) still beats the IMF's 2025 one.
+  assert.deepEqual(second.countries.US.inflation, first.countries.US.inflation);
+  assert.equal(second.countries.JP.inflation.fetchedAt, LATER, 'IMF answered for Japan');
+  assert.deepEqual(second.sections.inflation, { fetchedAt: LATER, error: null, sources: { OECD: 'HTTP 503', IMF: null, 'World Bank': null } });
+
+  const fresh = tempOut();
+  await run(fresh, fakeFetch({ '@DF_PRICES_ALL': 503 }).impl);
+  assert.deepEqual([read(fresh).countries.US.inflation.source, read(fresh).countries.US.inflation.period], ['IMF', '2025'], 'nothing saved yet: the next source');
+});
+
+test('when every source of an indicator fails it keeps its last good figures and original fetch time while the others refresh', async () => {
+  const out = tempOut();
+  await run(out, fakeFetch().impl);
+  const first = read(out);
+  const down = { '@DF_PRICES_ALL': 503, '/datamapper/api/v1/PCPIPCH': 503, '/indicator/FP.CPI.TOTL.ZG': 503 };
+  const result = await run(out, fakeFetch(down).impl, LATER);
   assert.deepEqual([result.written, result.failed, result.fresh.includes('inflation')], [true, ['inflation'], false]);
   const second = read(out);
   assert.equal(second.generatedAt, LATER);
   assert.deepEqual(second.countries.US.inflation, first.countries.US.inflation);
   assert.equal(second.countries.US.inflation.fetchedAt, NOW);
   assert.equal(second.countries.US.gdpGrowth.fetchedAt, LATER);
-  assert.deepEqual(second.sections.inflation, { fetchedAt: NOW, error: 'HTTP 503' });
+  assert.deepEqual(second.sections.inflation, {
+    fetchedAt: NOW, error: 'OECD: HTTP 503; IMF: HTTP 503; World Bank: HTTP 503', sources: { OECD: 'HTTP 503', IMF: 'HTTP 503', 'World Bank': 'HTTP 503' },
+  });
 });
 
 test('a source failing with nothing saved yet leaves explicit nulls saying why', async () => {
@@ -105,15 +172,15 @@ test('a source failing with nothing saved yet leaves explicit nulls saying why',
   await run(out, fakeFetch({ '/datamapper/api/v1/GGXWDG_NGDP': 500 }).impl);
   const file = read(out);
   assert.deepEqual([file.countries.JP.debt.value, file.countries.JP.debt.fetchedAt], [null, null]);
-  assert.match(file.countries.JP.debt.reason, /source unavailable: HTTP 500/);
-  assert.deepEqual(file.sections.debt, { fetchedAt: null, error: 'HTTP 500' });
+  assert.match(file.countries.JP.debt.reason, /source unavailable: IMF: HTTP 500/);
+  assert.deepEqual(file.sections.debt, { fetchedAt: null, error: 'IMF: HTTP 500', sources: { IMF: 'HTTP 500' } });
   assert.equal(typeof file.countries.JP.gdpGrowth.value, 'number');
 });
 
 test('when every source fails the file is left exactly as it was and nothing is created', async () => {
   const down = fakeFetch(Object.fromEntries(ROUTES.map(([fragment]) => [fragment, new Error('network down')]))).impl;
   const missing = tempOut();
-  assert.deepEqual(await run(missing, down), { written: false, fresh: [], failed: INDICATORS.map((i) => i.key), out: missing });
+  assert.deepEqual(await run(missing, down), { written: false, fresh: [], failed: INDICATORS.map((i) => i.key), partial: [], out: missing });
   assert.equal(fs.existsSync(missing), false);
   const out = tempOut();
   await run(out, fakeFetch().impl);
@@ -125,9 +192,10 @@ test('when every source fails the file is left exactly as it was and nothing is 
 test('a source that answers with unusable data counts as failed, not as ten gaps', async () => {
   const out = tempOut();
   await run(out, fakeFetch().impl);
-  const result = await run(out, fakeFetch({ '/data/WS_CBPOL/D.': '<?xml version="1.0"?><message:Error/>' }).impl, LATER);
-  assert.deepEqual(result.failed, ['policyRate']);
+  const result = await run(out, fakeFetch({ '/data/WS_CBPOL/D.': '<?xml version="1.0"?><message:Error/>', '@DF_QNA_EXPENDITURE_GROWTH_G20': '{"data":{}}' }).impl, LATER);
+  assert.deepEqual([result.failed, result.partial], [['policyRate'], ['gdpGrowth/OECD']]);
   assert.equal(read(out).countries.US.policyRate.fetchedAt, NOW);
+  assert.equal(read(out).countries.US.gdpGrowth.period, '2026-Q3', 'the last good OECD figure is still the freshest');
 });
 
 test('a request that fails once is retried before the section is given up on', async () => {
@@ -138,12 +206,12 @@ test('a request that fails once is retried before the section is given up on', a
   assert.equal(calls.filter((c) => c.url.includes('/data/WS_CBPOL/D.')).length, 2);
 });
 
-test('makes seven documented-API requests with an honest user agent and no cookies', async () => {
+test('makes fourteen documented-API requests with an honest user agent and no cookies', async () => {
   const { impl, calls } = fakeFetch();
   await run(tempOut(), impl);
-  assert.equal(calls.length, 7);
+  assert.equal(calls.length, 14);
   for (const { url, headers } of calls) {
-    assert.match(url, /^https:\/\/(api\.worldbank\.org|www\.imf\.org|stats\.bis\.org)\//);
+    assert.match(url, /^https:\/\/(api\.worldbank\.org|www\.imf\.org|stats\.bis\.org|sdmx\.oecd\.org)\//);
     assert.match(headers['User-Agent'], /^BlogsProMacros\/1\.0 \(\+https:\/\/blogspro\.in\/\)$/);
     assert.equal(headers.Cookie, undefined);
   }

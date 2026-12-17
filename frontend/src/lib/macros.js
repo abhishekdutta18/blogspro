@@ -1,6 +1,6 @@
 /**
  * Homepage macro comparison data — reads /data/macros.json, published daily on the server by
- * scripts/publish-home-macros.js from the World Bank, IMF and BIS. The file comes over the network, so every
+ * scripts/publish-home-macros.js from the OECD, IMF, World Bank and BIS. The file comes over the network, so every
  * field is validated here and rendered with textContent only; source links must be https on those providers.
  * A figure the sources lack arrives as null with a reason and is shown as a dash.
  */
@@ -9,12 +9,12 @@ import { loadOnce } from './insights.js';
 const MACROS_URL = '/data/macros.json';
 const TEXT_MAX = 160;
 const MAX_ABS_VALUE = 1000;
-const PERIOD = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/;
+const PERIOD = /^\d{4}(-Q[1-4]|-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/;
 const COUNTRY_CODE = /^[A-Z]{2}$/;
-const SOURCE_LINK = /^https:\/\/(data\.worldbank\.org|www\.imf\.org|data\.bis\.org)\//;
+const SOURCE_LINK = /^https:\/\/(data\.worldbank\.org|www\.imf\.org|data\.bis\.org|data-explorer\.oecd\.org)\//;
 // The page's column order; indicators the file adds beyond these are ignored until the page knows them.
 const COLUMNS = Object.freeze(['gdpGrowth', 'inflation', 'unemployment', 'policyRate', 'currentAccount', 'debt']);
-const SOURCE_SHORT = Object.freeze({ 'World Bank': 'WB', IMF: 'IMF', BIS: 'BIS' });
+const SOURCE_SHORT = Object.freeze({ 'World Bank': 'WB', IMF: 'IMF', BIS: 'BIS', OECD: 'OECD' });
 const TWO_DECIMALS = Object.freeze(['policyRate']);
 const MONTHS = Object.freeze(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 
@@ -32,7 +32,8 @@ function toCell(raw) {
 function toIndicator(key, raw) {
   const label = text(raw?.label, 60);
   const source = text(raw?.source, 40);
-  const frequency = ['annual', 'current'].includes(raw?.frequency) ? raw.frequency : null;
+  // 'latest': several sources of different frequencies; each figure's period says how recent it is.
+  const frequency = ['annual', 'current', 'latest'].includes(raw?.frequency) ? raw.frequency : null;
   if (!label || !source || !frequency) return null;
   return { key, label, unit: text(raw.unit, 30) ?? '', frequency, source, sourceUrl: SOURCE_LINK.test(raw.sourceUrl ?? '') ? raw.sourceUrl : null };
 }
@@ -55,9 +56,10 @@ export function formatValue(value, key) {
   return `${value < 0 && Number(rounded) !== 0 ? '−' : ''}${rounded}%`;
 }
 
-/** "2025", "Sep 2026" or "10 Dec 2026" from the file's year, month or day periods. */
+/** "2025", "Q3 2026", "Sep 2026" or "10 Dec 2026" from the file's year, quarter, month or day periods. */
 export function formatPeriod(period) {
   const [year, month, day] = period.split('-');
+  if (month?.startsWith('Q')) return `${month} ${year}`;
   if (!month) return year;
   const name = MONTHS[Number(month) - 1];
   return day ? `${Number(day)} ${name} ${year}` : `${name} ${year}`;
