@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty flat, Bank Nifty up, IT drags; FPI inflows offset debt outflows",
+    "date": "2026-12-17",
+    "timestamp": 1797503609303,
+    "excerpt": "The Nifty 50 barely moved while Bank Nifty gained and IT fell sharply, as a narrow rally in financials and a weak IT sector defined the session. FPI equity inflows of ₹2,713.89 crore contrasted with a debt outflow of ₹429.81 crore, while futures positioning showed net short pressure from FIIs.",
+    "fileName": "swarm-hourly-1797503608448.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "US, Europe tumble, Asia steadies; Indian markets set for cautious open",
     "date": "2026-12-17",
     "timestamp": 1797474799047,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "bullish"
-  },
-  {
-    "title": "Evening wrap India outperforms China as global cues remain firm ahead of Tuesday open",
-    "date": "2026-11-30",
-    "timestamp": 1796056393718,
-    "excerpt": "Indian equities closed Monday with broad-based gains as the Nifty 50 reclaimed 26000 and the Sensex closed at 85021.02 points, driven by strong foreign inflows and a weaker dollar. Global markets in Europe and Asia closed mixed while US equities trade live, suggesting Indian markets may open higher tomorrow.",
-    "fileName": "swarm-hourly-1796056393020.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "bullish"
   }
 ]
