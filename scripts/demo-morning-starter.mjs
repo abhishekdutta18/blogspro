@@ -9,6 +9,9 @@ import { fetchGovernmentYields } from './lib/market-edition/government-yields.js
 import { ROUNDUP_INSTRUMENTS, buildRoundup } from './lib/market-edition/morning-roundup.js';
 import { describeMoves, metricNote } from './lib/market-edition/starter-facts.js';
 import { buildReadings, WHY_IT_MATTERS } from './lib/market-edition/starter-reading.js';
+import { writeStarter } from './lib/market-edition/starter-writer.js';
+import { roundupToText, renderStarterNote } from './lib/market-edition/starter-note.js';
+import { fetchHeadlines } from './lib/market-edition/news-feed.js';
 import { findTells } from './lib/market-edition/humanize.js';
 import { escapeHtml } from './lib/market-edition/edition-template.js';
 import { renderSitePage } from './lib/market-edition/site-page.js';
@@ -19,12 +22,15 @@ const READING_STYLES = `
 .starter .reading h3 { margin: 0 0 6px; font-size: 1rem; }
 .starter .reading p { margin: 0 0 8px; }
 .starter .reading .why { color: var(--ink-3); }
+.starter .cite { color: var(--ink-3); font-size: .85em; }
 .starter .lede-note { color: var(--ink-3); font-size: .92rem; }
 .starter .whys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; font-size: .92rem; }
 .starter .whys dt { font-weight: 600; }
 .starter .whys dd { margin: 0; color: var(--ink-3); }
 `;
-const out = path.resolve(process.argv[2] || 'morning-starter-demo.html');
+const args = process.argv.slice(2);
+const wantNote = args.includes('--write');
+const out = path.resolve(args.find((a) => !a.startsWith('--')) || 'morning-starter-demo.html');
 const yahooInstruments = ROUNDUP_INSTRUMENTS.filter((i) => !i.symbol.startsWith('GOV:'));
 const histories = [
   ...(await fetchHistories({ instruments: yahooInstruments, range: '2y' })),
@@ -55,6 +61,21 @@ if (readingTells.length) throw new Error(`Readings carry style tells: ${JSON.str
 const tells = facts.flatMap((s) => findTells(s));
 if (tells.length) throw new Error(`Fact sentences carry style tells: ${JSON.stringify(tells)}`);
 
+// The writer stage needs a model key (set on the pipeline host); without one, or on any failure, the page keeps the
+// data-only sentences above.
+let noteHtml = '';
+if (wantNote) {
+  const { askAI } = await import('./lib/ai-service.js');
+  const headlines = await fetchHeadlines().catch(() => []);
+  const note = await writeStarter({
+    askAI, env: process.env, dateLabel: 'the last close', dataText: roundupToText(groups), readings, headlines,
+  }).catch((e) => { console.warn(`writer stage failed: ${e.message}`); return null; });
+  if (note) {
+    noteHtml = renderStarterNote(note, headlines);
+    console.log(`Writer stage: ${note.sections.length} sections, ${note.dropped.length} paragraphs dropped`);
+  } else console.warn('Writer stage produced nothing publishable; keeping the data-only sentences');
+}
+
 const latest = Math.max(...[...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
 const date = new Date(latest).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 const kpi = ['nifty', 'sp500', 'us10y', 'brent'].map(row).filter(Boolean).map((r) => {
@@ -71,8 +92,8 @@ const tiles = ['usdinr', 'brent', 'gold', 'us10y', 'dxy', 'copper'].map(row).fil
 
 const body = `<div class="starter">
 <div class="glance">${kpi}</div>
-<h2>What moved</h2>
-${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}
+${noteHtml || `<h2>What moved</h2>
+${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}`}
 <h2>Reading the data</h2>
 <p class="lede-note">Each reading pairs what the numbers show with what such a pattern usually means. Neither names a cause for today's moves: that needs a headline, and none is used here.</p>
 ${readings.map((r) => `<div class="reading"><h3>${escapeHtml(r.heading)}</h3><p>${escapeHtml(r.observation)}</p><p class="why"><b>Usual reading.</b> ${escapeHtml(r.inference)}</p></div>`).join('\n')}
