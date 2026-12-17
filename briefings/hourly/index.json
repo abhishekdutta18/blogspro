@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US rally lift global risk, Indian markets set for cautious open",
+    "date": "2026-12-17",
+    "timestamp": 1797525204766,
+    "excerpt": "European equities closed higher and US indices surged in live trading, buoyed by tech gains and a firmer dollar. Indian markets ended flat with mixed sector performance, modest FPI inflows and a slight rise in the Nifty Bank, hinting at a tentative start tomorrow.",
+    "fileName": "swarm-hourly-1797525203922.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty flat, Bank Nifty up, IT drags; FPI inflows offset debt outflows",
     "date": "2026-12-17",
     "timestamp": 1797503609303,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "cautious"
-  },
-  {
-    "title": "Global cues set a cautious tone for India's market open",
-    "date": "2026-12-01",
-    "timestamp": 1796092389500,
-    "excerpt": "US equities closed modestly higher while Europe was flat, and Asian markets are mixed. Indian indices surged on the previous session, but the breadth and futures positioning suggest volatility ahead of the open.",
-    "fileName": "swarm-hourly-1796092388801.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "bullish"
   }
 ]
