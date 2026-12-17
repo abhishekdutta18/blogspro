@@ -46,7 +46,7 @@ const HEIGHT = 220;
       if (state.forecasts === undefined) return;
       const entry = state.forecasts?.daily.get(state.symbol);
       if (!entry) {
-        chart.unavailable(state.forecasts ? `No forecast for ${state.name} yet.` : 'Forecasts are unavailable right now.');
+        chart.unavailable(state.forecasts ? `No forecast for ${state.name} yet. Forecasts are made once a day, around 07:00 IST.` : 'Forecasts are unavailable right now.');
         return;
       }
       const fmt = state.formats.get(state.symbol);
