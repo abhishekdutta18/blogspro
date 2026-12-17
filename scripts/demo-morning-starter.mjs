@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fetchHistories } from './lib/market-edition/market-data.js';
+import { fetchGovernmentYields } from './lib/market-edition/government-yields.js';
 import { ROUNDUP_INSTRUMENTS, buildRoundup } from './lib/market-edition/morning-roundup.js';
 import { describeMoves, metricNote } from './lib/market-edition/starter-facts.js';
 import { findTells } from './lib/market-edition/humanize.js';
@@ -13,7 +14,11 @@ import { renderSitePage } from './lib/market-edition/site-page.js';
 import { STARTER_STYLES, roundupTable, rebasedChart, miniTile, changeCell } from './lib/market-edition/starter-visuals.js';
 
 const out = path.resolve(process.argv[2] || 'morning-starter-demo.html');
-const histories = await fetchHistories({ instruments: ROUNDUP_INSTRUMENTS, range: '2y' });
+const yahooInstruments = ROUNDUP_INSTRUMENTS.filter((i) => !i.symbol.startsWith('GOV:'));
+const histories = [
+  ...(await fetchHistories({ instruments: yahooInstruments, range: '2y' })),
+  ...(await fetchGovernmentYields({ onError: (e) => console.warn(`yield feed skipped: ${e.message}`) })),
+];
 const groups = buildRoundup(histories);
 const byId = new Map(ROUNDUP_INSTRUMENTS.map((i) => [i.id, histories.find((h) => h.symbol === i.symbol)?.points ?? []]));
 // Two years are fetched so a one-year change always has a close to compare with; the 52-week range and the

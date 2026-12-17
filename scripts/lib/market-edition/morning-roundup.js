@@ -3,7 +3,8 @@
  * change over one day, one month and one year, computed here from daily closes and never written by the model.
  * Equities, currencies and commodities change in %, a yield in basis points. A change the history does not reach
  * back far enough for is null; an instrument with fewer than two closes is left out, and so is a group left empty.
- * UK and Japan 10-year yields are not here: no free quote source is wired up for them.
+ * Yields outside the US come from each country's own publisher (government-yields.js), under symbols `GOV:xx`.
+ * India, China, Korea, Brazil and the rest of the G20 are not here yet: no official machine-readable feed found.
  */
 
 import { withLatestClose } from './market-data.js';
@@ -27,7 +28,24 @@ export const ROUNDUP_INSTRUMENTS = Object.freeze([
   row('hangseng', '^HSI', 'Hang Seng', 'equities'),
   row('nifty', '^NSEI', 'Nifty 50', 'equities'),
   row('sensex', '^BSESN', 'Sensex', 'equities'),
+  row('dax', '^GDAXI', 'DAX', 'equities'),
+  row('cac', '^FCHI', 'CAC 40', 'equities'),
+  row('ftsemib', 'FTSEMIB.MI', 'FTSE MIB', 'equities'),
+  row('tsx', '^GSPTSE', 'S&P/TSX', 'equities'),
+  row('shanghai', '000001.SS', 'Shanghai Composite', 'equities'),
+  row('kospi', '^KS11', 'KOSPI', 'equities'),
+  row('asx', '^AXJO', 'ASX 200', 'equities'),
+  row('bovespa', '^BVSP', 'Bovespa', 'equities'),
+  row('ipc', '^MXX', 'IPC Mexico', 'equities'),
+  row('bist', 'XU100.IS', 'BIST 100', 'equities'),
+  row('jakarta', '^JKSE', 'Jakarta Composite', 'equities'),
+  row('tasi', '^TASI.SR', 'Tadawul All Share', 'equities'),
+  row('jse', '^J203.JO', 'JSE All Share', 'equities'),
   row('us10y', '^TNX', 'US 10-year', 'yields', 'yield'),
+  row('de10y', 'GOV:DE', 'Germany 10-year', 'yields', 'yield'),
+  row('uk10y', 'GOV:UK', 'UK 10-year', 'yields', 'yield'),
+  row('jp10y', 'GOV:JP', 'Japan 10-year', 'yields', 'yield'),
+  row('ca10y', 'GOV:CA', 'Canada 10-year', 'yields', 'yield'),
   row('dxy', 'DX-Y.NYB', 'Dollar index', 'currencies'),
   row('eurusd', 'EURUSD=X', 'EUR/USD', 'currencies'),
   row('gbpusd', 'GBPUSD=X', 'GBP/USD', 'currencies'),
