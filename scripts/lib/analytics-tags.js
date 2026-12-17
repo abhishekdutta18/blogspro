@@ -49,7 +49,7 @@ const CLARITY_TAG = `<script>
 
 // Page context and event tracking (newsletter sign-ups, reading depth, shares): js/site-analytics.js,
 // deployed with the site's js/ folder. Bump the version when that file changes, so cached copies are refetched.
-export const SITE_ANALYTICS_VERSION = 1;
+export const SITE_ANALYTICS_VERSION = 2;
 const SITE_ANALYTICS_TAG = `<script src="/js/site-analytics.js?v=${SITE_ANALYTICS_VERSION}" defer></script>
 `;
 
