@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US rally lift markets, Indian indices set for cautious open",
+    "date": "2026-12-18",
+    "timestamp": 1797611595261,
+    "excerpt": "European equities closed higher and US indices are trading up, while the dollar steadied and oil edged higher. Indian markets ended the day modestly higher on sector breadth and net foreign inflows, but volatility eased and futures positioning suggests a measured start tomorrow.",
+    "fileName": "swarm-hourly-1797611594424.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "constructive"
+  },
+  {
     "title": "Nifty climbs above 25,700 as PSU banks, pharma and IT lead gains",
     "date": "2026-12-18",
     "timestamp": 1797590004690,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "Dec 2 Morning Brief: Nifty correction, global mixed signals",
-    "date": "2026-12-02",
-    "timestamp": 1796178867714,
-    "excerpt": "Indian markets corrected sharply on Tuesday as investors locked in November gains across interest-sensitive sectors. Global cues remain mixed with the Nikkei trading higher live while the Hang Seng declines, setting a cautious tone for the Wednesday open ahead of key US data.",
-    "fileName": "swarm-hourly-1796178867001.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
