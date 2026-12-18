@@ -19,7 +19,7 @@ export const MARKET_CLASSES = Object.freeze([
 const CLASS_OF = Object.freeze({ indices: 'indices', fx: 'forex', rates: 'bonds', commodities: 'commodities', crypto: 'crypto' });
 
 // India leads (the site's home market), then the ten largest economies by nominal GDP, then the euro area.
-export const ECONOMY_ORDER = Object.freeze(['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU']);
+export const ECONOMY_ORDER = Object.freeze(['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'AU', 'KR', 'MX', 'ID', 'TR', 'ZA', 'EU']);
 
 /**
  * @param {{ core: Array<{symbol,name,group,region}>, extended: Array<{symbol,name,group,region}>,
@@ -52,7 +52,7 @@ export function buildMarketGroups({ core, extended, snapshot, regions }) {
     .map((cls) => {
       const members = rows.filter((row) => row.cls === cls.id);
       // Array.prototype.sort is stable, so core rows keep leading their economy.
-      if (cls.id === 'indices') members.sort((a, b) => economyRank(a) - economyRank(b));
+      if (cls.id === 'indices' || cls.id === 'bonds') members.sort((a, b) => economyRank(a) - economyRank(b));
       return { id: cls.id, title: cls.title, rows: members };
     })
     .filter((group) => group.rows.length > 0);

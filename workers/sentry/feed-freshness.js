@@ -123,6 +123,19 @@ export const FEEDS = Object.freeze([
   { file: "markets/indices.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/fx.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/commodities.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  // blogspro-data@changes.timer, daily 02:20 UTC: base closes for the 1M and 1Y columns. One missed run is tolerated.
+  {
+    file: "markets/changes.json",
+    quietUntilPublished: true,
+    checks: [{ id: "file", label: "1M and 1Y base closes", maxAgeMs: 36 * HOUR, at: (j) => finitePositive(j?.generatedAt) }],
+  },
+  // blogspro-data@rates.timer, hourly: country 10-year yields. Rewritten only when a source answered, so a day of
+  // failures shows here as a stale generatedAt.
+  {
+    file: "markets/rates.json",
+    quietUntilPublished: true,
+    checks: [{ id: "file", label: "country 10-year yields", maxAgeMs: 4 * HOUR, at: (j) => finitePositive(j?.generatedAt) }],
+  },
   {
     file: "markets/crypto.json",
     quietUntilPublished: true,

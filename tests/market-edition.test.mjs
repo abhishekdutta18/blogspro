@@ -660,7 +660,7 @@ test('generateMarketEdition refuses to publish without commentary and names the 
 test('a malformed overview reply is quoted (shortened) in the no-commentary error', async () => {
   const askAI = async (prompt, { role }) => (role === 'research' ? 'no json' : `{"title": "cut off ${'x'.repeat(500)}`);
   await assert.rejects(
-    generateMarketEdition({ askAI, env: {}, now: ist(8), fetchImpl: fakeFetch() }),
+    generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() }),
     (error) => {
       assert.match(error.message, /attempt 2: unparseable reply \(\d+ chars\): \{"title": "cut off x+…/);
       assert.ok(error.message.length < 600, 'raw replies stay in the snapshot, not the error message');
@@ -684,9 +684,9 @@ test('the edition snapshot keeps every raw writer reply, failed attempts include
     if (prompt.includes('Write the market description') && (overviewCalls += 1) === 1) return 'macro=[ not json';
     return fakeWriter(prompt);
   };
-  const result = await generateMarketEdition({ askAI, env: {}, now: ist(8), fetchImpl: fakeFetch() });
+  const result = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
   const { snapshot } = result;
-  assert.equal(snapshot.edition, 'morning');
+  assert.equal(snapshot.edition, 'close');
   assert.deepEqual(snapshot.replies.map((r) => [r.section, r.attempt]), [['overview', 1], ['overview', 2], ['news', 1], ['view', 1]]);
   assert.equal(snapshot.replies[0].reply, 'macro=[ not json');
   assert.equal(snapshot.text.title, 'Nifty edges up');
@@ -696,7 +696,7 @@ test('the edition snapshot keeps every raw writer reply, failed attempts include
 
 test('the snapshot of a failed writer still records the errors', async () => {
   const askAI = async () => { throw new Error('FLEET_EXHAUSTION_PERMANENT'); };
-  const error = await generateMarketEdition({ askAI, env: {}, now: ist(8), fetchImpl: fakeFetch() }).catch((e) => e);
+  const error = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() }).catch((e) => e);
   const { snapshot } = error;
   assert.equal(snapshot.text, null);
   assert.deepEqual(snapshot.replies.map((r) => [r.section, r.attempt, r.error]), [
