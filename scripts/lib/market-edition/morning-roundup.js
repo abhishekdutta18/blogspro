@@ -78,7 +78,8 @@ function change(kind, last, before) {
   return kind === 'yield' ? (last - before) * BASIS_POINTS : ((last / before) - 1) * 100;
 }
 
-function toRow(instrument, points) {
+/** One instrument's level and 1-day, 1-month and 1-year change from its closes (basis points for a yield). */
+export function toRow(instrument, points) {
   const last = points[points.length - 1];
   const previous = points[points.length - 2];
   const at = (time) => change(instrument.kind, last.close, closeAt(points, time));

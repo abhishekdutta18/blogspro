@@ -13,17 +13,17 @@
 import { marketAssets, marketsAsOf } from '../data/marketData';
 import { formatIsoDate } from '../lib/format';
 import { buildMarketGroups, MARKET_CLASSES } from '../lib/marketRows.js';
-import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
+import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, RATES_DISPLAY, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
 
 // The chart opens on this instrument; readers pick another from the table.
 const DEFAULT_SYMBOL = 'NSE:NIFTY';
-const groups = buildMarketGroups({ core: CORE_DISPLAY, extended: EXTENDED_INSTRUMENTS, snapshot: marketAssets, regions: REGIONS });
+const groups = buildMarketGroups({ core: CORE_DISPLAY, extended: [...EXTENDED_INSTRUMENTS, ...RATES_DISPLAY], snapshot: marketAssets, regions: REGIONS });
 const DEFAULT_ROW = groups.flatMap((group) => group.rows).find((row) => row.symbol === DEFAULT_SYMBOL);
 // Built rows carry the snapshot date; in the browser each row gets its own last-trade time.
 const SNAPSHOT_TIME = formatIsoDate(marketsAsOf).replace(/ \d{4}$/, '');
 
 const CLASSES = [{ id: 'all', label: 'All' }, ...MARKET_CLASSES.filter((cls) => groups.some((group) => group.id === cls.id))];
-const COLUMNS = 7;
+const COLUMNS = 9;
 ---
 
 <section id="markets" class="pt-16 scroll-mt-6" aria-labelledby="markets-heading">
@@ -68,7 +68,9 @@ const COLUMNS = 7;
           <th scope="col" class="py-2 pr-4 font-medium text-right">Last</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Change</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Today</th>
-          <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell" title="Time of each instrument's last trade, IST">As of</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one month; yields in basis points. Filled for yields only so far.">1M</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one year; yields in basis points. Filled for yields only so far.">1Y</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell" title="Time of each instrument's last trade, IST; for a yield, the date or month of the reading">As of</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell">Day range</th>
           <th scope="col" class="py-2 font-medium text-right hidden md:table-cell">Open</th>
         </tr>
@@ -90,6 +92,8 @@ const COLUMNS = 7;
               <td class="py-2.5 pr-4 text-right font-mono num" data-field="price">{row.snapshot?.price ?? '—'}</td>
               <td class={`py-2.5 pr-4 text-right font-mono num ${row.snapshot ? (row.snapshot.isPositive ? 'text-up' : 'text-down') : ''}`} data-field="change">{row.snapshot?.change ?? '—'}</td>
               <td class="py-1 pr-4 text-right"><svg class="ml-auto block h-6 w-20" aria-hidden="true" data-spark></svg></td>
+              <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="month">—</td>
+              <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="year">—</td>
               <td class="py-2.5 pr-4 text-right num text-xs text-ink-3 whitespace-nowrap hidden sm:table-cell" data-field="asof">{row.snapshot ? SNAPSHOT_TIME : '—'}</td>
               <td class="py-2.5 pr-4 text-right font-mono num text-ink-2 hidden sm:table-cell" data-field="range">{row.snapshot?.range ?? '—'}</td>
               <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{row.snapshot?.open ?? '—'}</td>
@@ -104,7 +108,10 @@ const COLUMNS = 7;
     Quotes come from Yahoo Finance and can be delayed; a market that is shut shows its last trade, with its
     time under As of. Indian, US and Japanese benchmarks, the main rupee pairs, gold, oil, copper, the US
     10-year yield, Bitcoin and Ether refresh every 5 minutes; the rest every 15 minutes
-    (<span data-world-label>loading…</span>).
+    (<span data-world-label>loading…</span>). Yields of other countries come from central banks and finance
+    ministries (Germany, UK, Japan, Canada), OECD monthly averages (Australia, France, Italy, South Korea,
+    Mexico, South Africa) and worldgovernmentbonds.com, a third-party aggregator (India, China, Brazil,
+    Indonesia, Turkey). They update hourly and show the date or month of the reading, not a live quote.
   </p>
 </section>
 

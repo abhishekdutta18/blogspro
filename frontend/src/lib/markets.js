@@ -62,6 +62,10 @@ function toItem(raw) {
     asOf: finiteOrNull(raw.asOf) !== null && raw.asOf > 0 ? raw.asOf : null,
     range: text(raw.range),
     open: text(raw.open),
+    // Yield rows only (data/markets/rates.json): changes over a month and a year, and the date or month shown.
+    month: text(raw.month),
+    year: text(raw.year),
+    period: text(raw.period),
     live: raw.live === true,
     last: finiteOrNull(raw.last),
     prevClose: finiteOrNull(raw.prevClose),
@@ -118,7 +122,10 @@ export function applyMarkets(root, data, now = Date.now()) {
       change.classList.toggle('text-up', item.direction === 'up');
       change.classList.toggle('text-down', item.direction === 'down');
     }
-    const time = quoteTime(item);
+    setField(row, 'month', item.month);
+    setField(row, 'year', item.year);
+    // A yield is a daily, monthly or aggregator reading, not a trade: its own date replaces the trade time.
+    const time = item.period ? { short: item.period, long: `Yield for ${item.period}; not a live quote` } : quoteTime(item);
     setField(row, 'asof', time.short);
     row.title = time.long;
   });

@@ -123,6 +123,13 @@ export const FEEDS = Object.freeze([
   { file: "markets/indices.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/fx.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/commodities.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  // blogspro-data@rates.timer, hourly: country 10-year yields. Rewritten only when a source answered, so a day of
+  // failures shows here as a stale generatedAt.
+  {
+    file: "markets/rates.json",
+    quietUntilPublished: true,
+    checks: [{ id: "file", label: "country 10-year yields", maxAgeMs: 4 * HOUR, at: (j) => finitePositive(j?.generatedAt) }],
+  },
   {
     file: "markets/crypto.json",
     quietUntilPublished: true,

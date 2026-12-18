@@ -1,0 +1,105 @@
+---
+/**
+ * BaseLayout — page shell: <head> metadata, fonts, analytics, masthead and footer.
+ * Props: title, description, image (OG), article (sets og:type=article), jsonLd (schema.org data).
+ */
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+import Footer from '../components/Footer.astro';
+import { siteConfig } from '../data/siteConfig';
+import { serializeJsonLd } from '../lib/structuredData.js';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  article?: boolean;
+  /** Overrides the computed canonical URL (used by the pipeline template). */
+  canonicalUrl?: string;
+  /** schema.org data for search engines (see lib/structuredData.js); rendered as JSON-LD in <head>. */
+  jsonLd?: object;
+}
+
+const {
+  title = `${siteConfig.name} — ${siteConfig.tagline}`,
+  description = siteConfig.description,
+  image = '/og-default.jpg',
+  article = false,
+  canonicalUrl,
+  jsonLd
+} = Astro.props;
+
+// With build.format 'file', Astro 7 reports the home page as /index.html; the canonical
+// stays the directory URL (https://blogspro.in/) so search engines keep one address for it.
+const canonicalPath = Astro.url.pathname.replace(/(^|\/)index\.html$/, '$1');
+const canonicalURL = canonicalUrl ?? new URL(canonicalPath, Astro.site || 'https://blogspro.in').href;
+---
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalURL} />
+
+    <meta property="og:type" content={article ? 'article' : 'website'} />
+    <meta property="og:url" content={canonicalURL} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={image} />
+    <meta property="og:site_name" content={siteConfig.name} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
+    <slot name="head" />
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-DED9GTRR3E"></script>
+    <script is:inline>
+      window.dataLayer = window.dataLayer || [];
+      function gtag() { dataLayer.push(arguments); }
+      gtag('js', new Date());
+      gtag('config', 'G-DED9GTRR3E');
+    </script>
+    <!-- Google Tag Manager. Keep the IDs here in step with scripts/lib/analytics-tags.js. -->
+    <script is:inline>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
+        j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+      })(window, document, 'script', 'dataLayer', 'GTM-PD4ZWFM7');
+    </script>
+    <!-- Microsoft Clarity (project "Blogspro"). -->
+    <script is:inline>
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', 'w1simalsnj');
+    </script>
+    <!-- Page context and event tracking (sign-ups, reading depth, shares); served from the site's js/ folder. -->
+    <script is:inline src="/js/site-analytics.js?v=2" defer></script>
+  </head>
+  <body class="min-h-screen flex flex-col bg-paper text-ink font-sans">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    <Header />
+    <main id="main" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6">
+      <slot />
+    </main>
+    <Footer />
+  </body>
+</html>

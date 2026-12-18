@@ -11,8 +11,8 @@ const NOW = Date.UTC(2026, 11, 15, 12, 5); // 17:35 IST
 const row = (symbol, over = {}) => ({ symbol, price: '24,000.10', change: '+0.40%', direction: 'up', range: null, open: null, asOf: NOW - 60_000, live: true, ...over });
 const file = (generatedAt, ...symbols) => ({ generatedAt, items: symbols.map((s) => row(s)) });
 
-test('the four group files are requested by path', () => {
-  assert.deepEqual(EXTENDED_URLS, ['/data/markets/indices.json', '/data/markets/fx.json', '/data/markets/commodities.json', '/data/markets/crypto.json']);
+test('the group files, and the country yields, are requested by path', () => {
+  assert.deepEqual(EXTENDED_URLS, ['/data/markets/indices.json', '/data/markets/fx.json', '/data/markets/commodities.json', '/data/markets/crypto.json', '/data/markets/rates.json']);
 });
 
 test('loadExtended keeps the files that parse and drops failed or malformed ones', async () => {
