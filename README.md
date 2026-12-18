@@ -1867,7 +1867,7 @@ See the website section for the full list. In short, `admin.html`, `account.html
 
 **One-off fixes and deploy scripts**: `absolute-final.sh`, `final-activate.sh`, `final-deploy-fix.sh`, `final-hardened-push.sh`, `final-purge-and-deploy.sh`, `consolidate-prod.sh`, `minimum-deploy.sh`, `push-fix.sh`, `PROD_LAUNCH.mjs`, `deploy-cloud-run.sh`, `setup-gcp-secrets.sh`, `provision-research-lab.sh`, the `repair-*.js` scripts, `restore-ghost-feed.js`, `cleanup-ghosts.js` and `mass-migrate-archives.js`. Read any of these before running it; several deploy, push to GitHub or rewrite stored content.
 
-**Secret sync scripts**: `sync-secrets.js`, `sync-secrets.mjs`, the numbered copies `sync-secrets 3.mjs` to `sync-secrets 6.mjs`, and `pull-secrets.js`. These copy settings between services. They are legacy, and the numbered copies (with spaces in their names) look like accidental duplicates. Do not run them without reading them, and do not add new copies.
+**Secret sync scripts**: `sync-secrets.js`, `sync-secrets.mjs` and `pull-secrets.js`. These copy settings between services. They are legacy, and the numbered copies (with spaces in their names) look like accidental duplicates. Do not run them without reading them, and do not add new copies.
 
 **Ad hoc tests**: around 50 `test-*.js`, `test_*.js`, `verify-*.js` and `audit-*.js` files, plus `test_recover_articles.py`. These are manual checks written during development. They are not part of `npm test` or CI, and many expect services or keys that no longer exist.
 

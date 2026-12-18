@@ -12,7 +12,8 @@ import fs from 'fs';
  * This is the final verification pass before the April 1st launch.
  */
 
-const SWARM_TOKEN = process.env.SWARM_INTERNAL_TOKEN || "BPRO_SWARM_SECRET_2026";
+const SWARM_TOKEN = process.env.SWARM_INTERNAL_TOKEN;
+if (!SWARM_TOKEN) { console.error("Set SWARM_INTERNAL_TOKEN first."); process.exit(1); }
 const MOCK_MARKET_CONTEXT = "SPX: 5200 (+0.4%) | NIFTY: 22400 (-0.1%) | BTC: 70000 | USDINR: 83.40";
 
 async function log(msg, symbol = '🧪') {

@@ -65,7 +65,27 @@ test("deploy workflow pushes the moved secrets from GitHub secrets", () => {
     assert.match(wf, new RegExp(`\\$\\{\\{ secrets\\.${name} \\}\\}`), `${name} not read from GitHub secrets`);
     assert.match(wf, new RegExp(`wrangler secret put ${name} \\$OPTS`), `${name} not pushed to pulse`);
   }
-  for (const name of ["SWARM_INTERNAL_TOKEN", "TELEGRAM_BOT_TOKEN", "TELEGRAM_ADMIN_CHAT_ID"]) {
+  for (const name of ["TELEGRAM_BOT_TOKEN", "TELEGRAM_ADMIN_CHAT_ID"]) {
     assert.match(wf, new RegExp(`wrangler secret put ${name} --env hil-station`), `${name} not pushed to hil-station`);
+  }
+});
+
+test("only sync-secrets sets the swarm token and vault key on the Workers", () => {
+  // The GitHub secrets for these hold values leaked in this repo's history, and the sync
+  // replaces leaked values with random ones. A deploy that pushed the GitHub value would undo that.
+  const wf = readFileSync(path.join(ROOT, ".github/workflows/deploy-pulse.yml"), "utf8");
+  for (const name of ["SWARM_INTERNAL_TOKEN", "VAULT_MASTER_KEY"]) {
+    assert.doesNotMatch(wf, new RegExp(`wrangler secret put ${name}`), `deploy-pulse.yml pushes ${name}`);
+  }
+  const sync = readFileSync(path.join(ROOT, "scripts/sync-secrets.mjs"), "utf8");
+  assert.match(sync, /'hil-station'/, "sync-secrets.mjs no longer covers the hil-station Worker");
+});
+
+test("no script falls back to a hardcoded swarm token", () => {
+  const dir = path.join(ROOT, "scripts");
+  const fallback = /SWARM_INTERNAL_TOKEN\s*\|\|\s*["'`][^"'`]+["'`]/;
+  for (const file of readdirSync(dir).filter((f) => /\.(m?js|cjs)$/.test(f))) {
+    const body = readFileSync(path.join(dir, file), "utf8");
+    assert.equal(fallback.test(body), false, `scripts/${file} falls back to a literal SWARM_INTERNAL_TOKEN`);
   }
 });
