@@ -23,10 +23,16 @@ import { siteConfig } from '../data/siteConfig';
     <section class="mt-10" aria-labelledby="calls-heading" data-calls hidden>
       <h2 id="calls-heading" class="font-serif text-xl text-ink">Every recorded call</h2>
       <p class="mt-1 text-sm text-ink-2" data-calls-summary role="status"></p>
-      <label class="mt-3 inline-flex items-center gap-2 text-sm text-ink-2">
-        Show
-        <select class="min-h-11 border border-rule bg-transparent px-2 text-ink" data-calls-filter></select>
-      </label>
+      <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+        <label class="inline-flex items-center gap-2 text-sm text-ink-2">
+          Type
+          <select class="min-h-11 border border-rule bg-transparent px-2 text-ink" data-calls-type></select>
+        </label>
+        <label class="inline-flex items-center gap-2 text-sm text-ink-2">
+          Result
+          <select class="min-h-11 border border-rule bg-transparent px-2 text-ink" data-calls-filter></select>
+        </label>
+      </div>
       <div class="mt-3 overflow-x-auto">
         <table class="w-full text-sm">
           <caption class="sr-only">Every recorded forecast and stance, newest first, with its outcome</caption>
@@ -62,8 +68,9 @@ import { siteConfig } from '../data/siteConfig';
 <script>
   import { loadScorecard } from '../lib/insights.js';
   import { scorecardView } from '../lib/scorecard.js';
-  import { loadCallDetails, statusCounts, STATUS } from '../lib/scorecard-calls.js';
+  import { loadCallDetails, statusCounts, typeCounts, filterCalls, STATUS, CALL_TYPE } from '../lib/scorecard-calls.js';
 
+  const TYPE_LABEL = { daily: 'Daily price forecasts', macro: 'Monthly macro forecasts', stance: 'Briefing stances' };
   const STATUS_LABEL = {
     [STATUS.hit]: 'Right', [STATUS.miss]: 'Wrong', [STATUS.flat]: 'No move', [STATUS.neutral]: 'Neutral, not scored',
     [STATUS.late]: 'Late, not counted', [STATUS.waiting]: 'Waiting',
@@ -146,11 +153,15 @@ import { siteConfig } from '../data/siteConfig';
     const section = root.querySelector('[data-calls]');
     const filter = root.querySelector('[data-calls-filter]');
     const body = root.querySelector('[data-calls-body]');
+    const typeFilter = root.querySelector('[data-calls-type]');
     const counts = statusCounts(rows);
+    const types = typeCounts(rows);
     const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
     filter.replaceChildren(option('all', `All (${rows.length})`), ...Object.values(STATUS).filter((s) => counts[s]).map((s) => option(s, `${STATUS_LABEL[s]} (${counts[s]})`)));
-    const render = () => body.replaceChildren(...rows.filter((r) => filter.value === 'all' || r.status === filter.value).map(callRow));
+    typeFilter.replaceChildren(option('all', `All types (${rows.length})`), ...Object.values(CALL_TYPE).filter((t) => types[t]).map((t) => option(t, `${TYPE_LABEL[t]} (${types[t]})`)));
+    const render = () => body.replaceChildren(...filterCalls(rows, { type: typeFilter.value, status: filter.value }).map(callRow));
     filter.addEventListener('change', render);
+    typeFilter.addEventListener('change', render);
     root.querySelector('[data-calls-summary]').textContent = `${rows.length} calls recorded: ${counts[STATUS.hit] ?? 0} right, ${counts[STATUS.miss] ?? 0} wrong, ${counts[STATUS.waiting] ?? 0} waiting for their date.`;
     render();
     section.hidden = false;
