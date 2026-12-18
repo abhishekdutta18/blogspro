@@ -17,6 +17,9 @@ export const STATUS = Object.freeze({
   hit: 'hit', miss: 'miss', flat: 'flat', neutral: 'neutral', late: 'late', waiting: 'waiting',
 });
 
+/** The kinds of recorded call: a daily price forecast, a monthly macro forecast, or a briefing's stance. */
+export const CALL_TYPE = Object.freeze({ daily: 'daily', macro: 'macro', stance: 'stance' });
+
 const SYMBOL = /^[A-Za-z0-9:^.\-]{1,24}$/;
 const ID_MAX = 120;
 const PERCENT = 100;
@@ -103,11 +106,14 @@ function outcomeText(grade) {
   return DAY.test(grade.target) ? `${number(grade.actual)} on ${dayText(grade.target)}` : `${number(grade.actual)} for ${monthText(grade.target)}`;
 }
 
+const typeOf = (call) => (call.kind === 'stance' ? CALL_TYPE.stance : call.series === 'macro' ? CALL_TYPE.macro : CALL_TYPE.daily);
+
 function toRow(call, grade) {
   const status = statusOf(call, grade);
   const gradedTarget = grade && (DAY.test(grade.target) ? dayText(grade.target) : PERIOD.test(grade.target) ? monthText(grade.target) : '');
   return {
     id: call.id,
+    type: typeOf(call),
     madeAt: call.madeAt,
     made: madeText(call.madeAt),
     model: shortModel(typeof call.model === 'string' ? call.model.slice(0, 120) : 'unknown'),
@@ -133,6 +139,14 @@ export function callDetails(calls, grades) {
 
 /** { hit, miss, ... } counts of rows by status, for the filter's labels. */
 export const statusCounts = (rows) => rows.reduce((acc, row) => ({ ...acc, [row.status]: (acc[row.status] ?? 0) + 1 }), {});
+
+/** { daily, macro, stance } counts of rows by call type, for the type filter's labels. */
+export const typeCounts = (rows) => rows.reduce((acc, row) => ({ ...acc, [row.type]: (acc[row.type] ?? 0) + 1 }), {});
+
+/** The rows matching both filters; a missing or 'all' filter leaves that dimension open. */
+export function filterCalls(rows, { type = 'all', status = 'all' } = {}) {
+  return rows.filter((row) => (type === 'all' || row.type === type) && (status === 'all' || row.status === status));
+}
 
 const textOf = (res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`)));
 
