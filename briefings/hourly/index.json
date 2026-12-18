@@ -1,5 +1,17 @@
 [
   {
+    "title": "Indian markets set for modest open as global cues shift",
+    "date": "2026-12-18",
+    "timestamp": 1797561111199,
+    "excerpt": "Global equity rallies lifted US and Asian benchmarks while Indian indices stayed near flat. Commodities and currency moves were shaped by Middle‑East tanker attacks and expectations around the Bank of Japan’s policy.",
+    "fileName": "swarm-hourly-1797561110429.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": null
+  },
+  {
     "title": "Europe and US rally lift global risk, Indian markets set for cautious open",
     "date": "2026-12-17",
     "timestamp": 1797525204766,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides under 1% as liquor policy and global cues weigh on markets",
-    "date": "2026-12-01",
-    "timestamp": 1796121206349,
-    "excerpt": "India's major indices closed lower, with the Nifty 50 down 0.98% and the Sensex down 0.63%, as investors digested a draft liquor licensing tightening and mixed global equity performance. Lower volatility, a modestly weaker rupee and rising commodity prices set the tone for cautious trading ahead.",
-    "fileName": "swarm-hourly-1796121205585.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
