@@ -68,8 +68,8 @@ const COLUMNS = 9;
           <th scope="col" class="py-2 pr-4 font-medium text-right">Last</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Change</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right">Today</th>
-          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one month; yields in basis points. Filled for yields only so far.">1M</th>
-          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one year; yields in basis points. Filled for yields only so far.">1Y</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one month against the live price; yields in basis points">1M</th>
+          <th scope="col" class="py-2 pr-4 font-medium text-right hidden md:table-cell" title="Change over one year against the live price; yields in basis points">1Y</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell" title="Time of each instrument's last trade, IST; for a yield, the date or month of the reading">As of</th>
           <th scope="col" class="py-2 pr-4 font-medium text-right hidden sm:table-cell">Day range</th>
           <th scope="col" class="py-2 font-medium text-right hidden md:table-cell">Open</th>
@@ -135,6 +135,7 @@ const COLUMNS = 9;
 <script>
   import { loadLiveMarkets, onMarkets } from '../lib/markets.js';
   import { watchExtendedMarkets } from '../lib/marketsExtended.js';
+  import { loadChanges, applyChanges } from '../lib/marketChanges.js';
   import { createDetailChart, renderSparkline } from '../lib/marketChartView.js';
   import { wireDownloads } from '../lib/svgExport.js';
 
@@ -149,6 +150,9 @@ const COLUMNS = 9;
     let core = null;
     let wider = null;
     const itemFor = (symbol) => core?.items.get(symbol) ?? wider?.get(symbol) ?? null;
+    // 1M and 1Y bases (daily file): the change is worked out against each row's live price whenever either loads.
+    let changes = null;
+    const renderChanges = () => applyChanges(root, changes, (symbol) => itemFor(symbol)?.last ?? null);
     let selected = picks.find((b) => b.getAttribute('aria-pressed') === 'true')?.closest('tr') ?? null;
 
     // Heading figures come from the same row the table shows, so the two never disagree.
@@ -184,16 +188,19 @@ const COLUMNS = 9;
 
     onMarkets((data) => {
       core = data;
+      renderChanges();
       renderSparklines(new Set(data.items.keys()));
       renderDetail();
     });
     loadLiveMarkets().then((data) => { if (!data) chart.unavailable(); });
+    loadChanges().then((loaded) => { changes = loaded; renderChanges(); });
 
     // The wider rows' files go into the table only, so the caption above keeps the 5-minute file's time.
     watchExtendedMarkets(root, {
       rows: root.querySelector('table'),
       onUpdate: (files) => {
         wider = new Map(files.flatMap((data) => [...data.items]));
+        renderChanges();
         renderSparklines(new Set(wider.keys()));
         renderDetail();
       },

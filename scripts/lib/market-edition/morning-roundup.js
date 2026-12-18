@@ -62,12 +62,12 @@ const BASIS_POINTS = 100;
 const MIN_POINTS = 2;
 
 /** The close on or just before `time`, or null when the history starts later or has a gap there. */
-function closeAt(points, time) {
+export function closeAt(points, time) {
   const hit = [...points].reverse().find((p) => p.t <= time);
   return hit && time - hit.t <= GAP_TOLERANCE_DAYS * DAY_MS ? hit.close : null;
 }
 
-function monthsBack(time, months) {
+export function monthsBack(time, months) {
   const date = new Date(time);
   date.setUTCMonth(date.getUTCMonth() - months);
   return date.getTime();

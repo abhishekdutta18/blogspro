@@ -122,8 +122,9 @@ export function applyMarkets(root, data, now = Date.now()) {
       change.classList.toggle('text-up', item.direction === 'up');
       change.classList.toggle('text-down', item.direction === 'down');
     }
-    setField(row, 'month', item.month);
-    setField(row, 'year', item.year);
+    // Only yield rows carry these; for the rest the 1M and 1Y cells are filled from changes.json (marketChanges.js).
+    if (item.month) setField(row, 'month', item.month);
+    if (item.year) setField(row, 'year', item.year);
     // A yield is a daily, monthly or aggregator reading, not a trade: its own date replaces the trade time.
     const time = item.period ? { short: item.period, long: `Yield for ${item.period}; not a live quote` } : quoteTime(item);
     setField(row, 'asof', time.short);

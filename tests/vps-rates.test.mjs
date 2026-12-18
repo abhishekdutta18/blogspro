@@ -31,3 +31,16 @@ test('the README documents the job and its install line, and the freshness worke
   assert.match(readme, /systemctl enable --now[^\n]*[\s\S]*blogspro-data@rates\.timer/);
   assert.match(read('workers/sentry/feed-freshness.js'), /file: "markets\/rates\.json"/);
 });
+
+test('the daily changes job is wired the same way: run-data.sh case, script, persistent daily timer, README, freshness alert', () => {
+  assert.match(read('deploy/vps/run-data.sh'), /changes\) OUT="data\/markets\/changes\.json"/);
+  assert.match(read('deploy/vps/run-data.sh'), /usage: .*\|changes\|/);
+  assert.ok(fs.existsSync(new URL('../scripts/publish-home-changes.js', import.meta.url)));
+  const timer = read('deploy/vps/blogspro-data@changes.timer');
+  assert.match(timer, /OnCalendar=\*-\*-\* 02:20:00/);
+  assert.match(timer, /Persistent=true/);
+  const readme = read('deploy/vps/README.md');
+  assert.match(readme, /blogspro-data@changes\.timer/);
+  assert.match(readme, /systemctl enable --now[^\n]*[\s\S]*blogspro-data@changes\.timer/);
+  assert.match(read('workers/sentry/feed-freshness.js'), /file: "markets\/changes\.json"/);
+});

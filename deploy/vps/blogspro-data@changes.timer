@@ -1,0 +1,12 @@
+[Unit]
+Description=Refresh the one-month and one-year base closes behind the Markets table's 1M and 1Y columns, daily
+
+[Timer]
+# 02:20 UTC (07:50 IST): after Asian and European closes are in Yahoo's daily bars, before the Indian open.
+OnCalendar=*-*-* 02:20:00
+RandomizedDelaySec=120
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
