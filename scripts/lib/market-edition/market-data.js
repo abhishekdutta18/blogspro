@@ -77,6 +77,25 @@ export function quoteUnit(quote) {
   return quote.currency || '';
 }
 
+const BASIS_POINTS = 100;
+
+/** True for a yield quote, whose change is a difference in percentage points and reads in basis points. */
+export const isYieldQuote = (quote) => quoteUnit(quote) === '% yield';
+
+/**
+ * A quote's day move as text: "+8 bp" for a yield (percentage-point change times 100), "+1.16%" otherwise, or
+ * null when the change is unknown. A yield's "% change" (4.90 up 1.16%) means nothing to a reader.
+ */
+export function moveText(quote, digits = 2) {
+  if (!Number.isFinite(quote.changePct)) return null;
+  const sign = (v) => (v > 0 ? '+' : v < 0 ? '-' : '');
+  if (isYieldQuote(quote)) {
+    const bp = Math.round(Math.abs(quote.change) * BASIS_POINTS); // symmetric: Math.round(-12.5) would give -12
+    return `${bp === 0 ? '' : sign(quote.change)}${bp} bp`;
+  }
+  return `${sign(quote.changePct)}${Math.abs(quote.changePct).toFixed(digits)}%`;
+}
+
 /** A positive finite number, else null (Yahoo reports an unknown day high/low as 0). */
 const positiveOrNull = (value) => {
   const n = Number(value);
@@ -330,7 +349,7 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
     .map((group) => {
       const lines = group.quotes.map((q) => {
         if (!q.ok) return `- ${q.name}: unavailable`;
-        const move = q.changePct === null ? 'change n/a' : `${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}% ${period.text}`;
+        const move = q.changePct === null ? 'change n/a' : `${moveText(q)} ${period.text}`;
         return `- ${q.name}: ${q.price.toFixed(2)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
       });
       return `${group.title}:\n${lines.join('\n')}`;

@@ -44,6 +44,20 @@ const REPAIRS = Object.freeze([
   [/\bcould potentially\b/gi, 'could'],
   [/\bmight possibly\b/gi, 'might'],
   [/\bmay potentially\b/gi, 'may'],
+  // Hype verbs: the direction is kept, the colour dropped. "surge" (noun or present tense) becomes "rise".
+  [/\b(surged|soared|skyrocketed)\b/gi, 'rose'],
+  [/\b(plunged|tumbled|crashed)\b/gi, 'fell'],
+  [/\b(surges|soars|skyrockets)\b/gi, 'rises'],
+  [/\b(plunges|tumbles|crashes)\b/gi, 'falls'],
+  [/\b(surging|soaring)\b/gi, 'rising'],
+  [/\b(plunging|tumbling)\b/gi, 'falling'],
+  [/\bsurge\b/gi, 'rise'],
+  // AI vocabulary with a plain equivalent.
+  [/\bunderscor(?:es|ing|ed|e)\b/gi, (m) => ({ underscores: 'shows', underscoring: 'showing', underscored: 'showed', underscore: 'show' })[m.toLowerCase()]],
+  [/\binterplay\b/gi, 'mix'],
+  // "Investors should watch X" is advice; "Watch X" is a desk-note pointer. Other verbs are left for the writer to redo.
+  [/(^|[.!?]\s+)investors should (watch|monitor|track|note|expect|treat|keep|look|focus)\b/gi, (_, lead, verb) => `${lead}${verb[0].toUpperCase()}${verb.slice(1)}`],
+  [/\binvestors should (watch|monitor|track|note|expect|treat|keep|look|focus)\b/gi, '$1'],
   [/\s*—\s*/g, ', '],
   [/[“”]/g, '"'],
   [/[‘’]/g, "'"],

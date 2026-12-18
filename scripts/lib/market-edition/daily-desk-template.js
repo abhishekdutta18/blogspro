@@ -6,7 +6,7 @@
  * Colour is never the only cue: moves carry a sign and an arrow, sector calls carry a word.
  */
 
-import { PERIODS, quotesBySymbol } from './market-data.js';
+import { PERIODS, moveText, quotesBySymbol } from './market-data.js';
 import { boardDetails, escapeHtml, section } from './edition-template.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
 import { flowsRows, flowsDateLabel } from './fpi-flows.js';
@@ -67,7 +67,7 @@ function tile(q, tinted) {
   const tone = pct === null ? 'flat' : dir(pct);
   const style = tinted && pct !== null && pct !== 0 ? ` style="--tint:${tint(pct)}%"` : '';
   const move = pct === null ? '<span class="tile-move">—</span>'
-    : `<span class="tile-move ${tinted ? tone : ''}"><span aria-hidden="true">${arrow(pct)}</span> ${signedPct(pct)}</span>`;
+    : `<span class="tile-move ${tinted ? tone : ''}"><span aria-hidden="true">${arrow(pct)}</span> ${moveText(q)?.replace('-', '−')}</span>`;
   return `<div class="tile${tinted ? ` tinted ${tone}` : ''}"${style}><span class="tile-name">${escapeHtml(q.name)}</span>` +
     `<span class="tile-price">${NUM.format(q.price)}</span>${move}</div>`;
 }

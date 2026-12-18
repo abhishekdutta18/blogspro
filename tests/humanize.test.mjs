@@ -25,7 +25,7 @@ test('humanize repairs safe tells and never changes a number', () => {
 });
 
 test('humanize reports what it cannot repair', () => {
-  const { remaining } = humanize('Shares soared and the future looks bright.');
+  const { remaining } = humanize('A crash looms and the future looks bright.');
   assert.deepEqual([...new Set(remaining.map((t) => t.id))].sort(), ['generic-close', 'hype-verb']);
 });
 
@@ -41,4 +41,16 @@ test('rewriteInstruction names the phrases and keeps numbers fixed', () => {
 
 test('the writer rules forbid what the checker flags', () => {
   for (const word of ['surge', 'em dashes', 'advice']) assert.ok(STYLE_RULES.toLowerCase().includes(word.split(' ')[0]));
+});
+
+test('hype verbs keep their direction in plain words; numbers are untouched', () => {
+  const out = humanize('US equities surged 2.6% while the Hang Seng tumbled 2.06% after a sharp surge in oil; Brent soars.').text;
+  assert.equal(out, 'US equities rose 2.6% while the Hang Seng fell 2.06% after a sharp rise in oil; Brent rises.');
+});
+
+test('AI vocabulary and "investors should watch" are repaired; other advice is left for a rewrite', () => {
+  assert.equal(humanize('The data underscores the interplay of oil and the rupee. Investors should watch Brent.').text,
+    'The data shows the mix of oil and the rupee. Watch Brent.');
+  assert.equal(humanize('Traders say investors should monitor the 25,800 level.').text, 'Traders say monitor the 25,800 level.');
+  assert.deepEqual(humanize('Investors should buy the dip.').remaining.map((t) => t.id), ['advice']);
 });
