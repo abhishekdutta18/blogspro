@@ -84,7 +84,7 @@ export function overviewPrompt(context) {
       'naming their session, and the NSDL FPI flows (net equity and debt investment, index and stock futures) when MARKET DATA ' +
       'has them, naming NSDL\'s reporting date and not presenting them as today\'s session'),
     global: slots(OVERVIEW_SLOTS.global, MIN_WORDS.overview, 'US, Europe and Asia, and what they mean for India'),
-    macro: slots(OVERVIEW_SLOTS.macro, MIN_WORDS.overview, 'rupee, US yields, oil, gold and crypto, and their transmission to Indian assets'),
+    macro: slots(OVERVIEW_SLOTS.macro, MIN_WORDS.overview, 'rupee, Indian G-Sec and US Treasury yields (moves in bp, the India-US spread and curve slopes), oil, gold and crypto, and their transmission to Indian assets'),
   });
 }
 
