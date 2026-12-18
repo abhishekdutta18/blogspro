@@ -1,0 +1,5 @@
+# /etc/sudoers.d/blogspro-pulse-dispatch (mode 0440; check with: sudo visudo -cf <file>)
+# The admin portal's SSH user may queue these three units and nothing else.
+pulse-dispatch ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block blogspro-pulse@hourly.service, \
+                                    /usr/bin/systemctl start --no-block blogspro-pulse@daily.service, \
+                                    /usr/bin/systemctl start --no-block blogspro-pulse@weekly.service

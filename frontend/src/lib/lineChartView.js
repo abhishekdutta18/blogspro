@@ -5,10 +5,13 @@
  * createLineChart(figure, { height }) -> { draw(spec), unavailable(message) }, where spec is
  *   { series: [{ cls, points: [[x, y]], end? }], bands: [{ points: [[x, lo, hi]] }], dots: [[x, y]],
  *     xTicks: [{ x, label }], yFormat, hover: [{ x, y, title, detail }], label }
- * The crosshair snaps to the nearest hover point (pointer, or arrow keys once focused). Text goes in with
- * textContent; colours come from the .lc-* and .mc-* classes in global.css.
+ * Selection (touch snaps to the nearest hover point by x, buttons, chips, arrow keys), the readout bar, the
+ * table and the CSV/JSON downloads come from lib/chartControls.js; spec.meta { title, units, source, xHeader }
+ * names the exports. Text goes in with textContent; colours come from the .lc-* and .mc-* classes in global.css.
  */
 import { scaleLinear, linePath, valueTicks } from './marketChart.js';
+import { chartHeight } from './chartData.js';
+import { createChartControls } from './chartControls.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const MARGIN = Object.freeze({ top: 10, right: 60, bottom: 24, left: 4 });
@@ -78,67 +81,57 @@ function drawSpec(svg, spec, width, height) {
   return { x, y, plot, cross, crossLine, crossDot };
 }
 
-/** Index of the hover point nearest to `px` on the x axis. */
-function nearest(hover, xValue) {
-  let best = 0;
-  hover.forEach((h, i) => { if (Math.abs(h.x - xValue) < Math.abs(hover[best].x - xValue)) best = i; });
-  return best;
-}
-
 export function createLineChart(figure, { height = 220 } = {}) {
   const q = (name) => figure.querySelector(`[data-lc-${name}]`);
   const [plotBox, svg, tip, tipTitle, tipDetail, empty] = ['plot', 'svg', 'tip', 'tip-title', 'tip-detail', 'empty'].map(q);
-  const state = { spec: null, geo: null, index: -1 };
+  const state = { spec: null, geo: null };
 
-  function hide() {
-    state.index = -1;
+  function hideCross() {
     state.geo?.cross.setAttribute('visibility', 'hidden');
     tip.hidden = true;
   }
 
-  function setActive(index) {
+  // The tooltip is for a mouse; touch and keyboard read the readout bar instead of a box under the finger.
+  function setActive(index, { source }) {
     const { spec, geo } = state;
-    if (!geo || !spec.hover?.length || index < 0) return;
-    state.index = index;
+    if (!geo || !spec.hover?.[index]) return;
     const h = spec.hover[index];
     const cx = geo.x(h.x);
     ['x1', 'x2'].forEach((a) => geo.crossLine.setAttribute(a, cx));
     geo.crossDot.setAttribute('cx', cx);
     geo.crossDot.setAttribute('cy', geo.y(h.y));
     geo.cross.setAttribute('visibility', 'visible');
+    tip.hidden = source !== 'mouse';
+    if (tip.hidden) return;
     tipTitle.textContent = h.title;
     tipDetail.textContent = h.detail;
-    tip.hidden = false;
     const left = cx + TIP_GAP + tip.offsetWidth > geo.plot.right ? cx - TIP_GAP - tip.offsetWidth : cx + TIP_GAP;
     tip.style.left = `${Math.max(0, Math.min(plotBox.clientWidth - tip.offsetWidth, left))}px`;
   }
+
+  const controls = createChartControls(figure, { plotBox, svg, onSelect: setActive, onClear: hideCross });
 
   function render() {
     const ready = Boolean(state.spec && specDomain(state.spec));
     empty.hidden = ready;
     svg.toggleAttribute('hidden', !ready); // SVG elements have no .hidden property
-    hide();
-    state.geo = ready ? drawSpec(svg, state.spec, Math.max(plotBox.clientWidth, MIN_WIDTH), height) : null;
-    if (ready) svg.setAttribute('aria-label', state.spec.label);
+    hideCross();
+    if (!ready) {
+      state.geo = null;
+      controls.setModel({ entries: [], positions: [], meta: {} });
+      return;
+    }
+    const width = Math.max(plotBox.clientWidth, MIN_WIDTH);
+    const { spec } = state;
+    state.geo = drawSpec(svg, spec, width, chartHeight(width, height));
+    svg.setAttribute('aria-label', spec.label);
+    const hover = spec.hover ?? [];
+    controls.setModel({
+      entries: hover, positions: hover.map((h) => state.geo.x(h.x)), latestLabel: spec.latestLabel, extraChips: spec.extraChips,
+      meta: { title: spec.meta?.title ?? spec.label, units: spec.meta?.units ?? '', source: spec.meta?.source ?? '', xHeader: spec.meta?.xHeader },
+    });
   }
 
-  svg.addEventListener('pointermove', (event) => {
-    const { geo, spec } = state;
-    if (!geo || !spec.hover?.length) return;
-    const box = svg.getBoundingClientRect();
-    const [x0, x1] = xDomain(spec);
-    setActive(nearest(spec.hover, scaleLinear([geo.plot.left, geo.plot.right], [x0, x1])(event.clientX - box.left)));
-  });
-  svg.addEventListener('pointerleave', hide);
-  svg.addEventListener('focus', () => setActive((state.spec?.hover?.length ?? 0) - 1));
-  svg.addEventListener('blur', hide);
-  svg.addEventListener('keydown', (event) => {
-    const last = (state.spec?.hover?.length ?? 0) - 1;
-    const moves = { ArrowLeft: state.index - 1, ArrowRight: state.index + 1, Home: 0, End: last };
-    if (!(event.key in moves) || last < 0) return;
-    event.preventDefault();
-    setActive(Math.max(0, Math.min(last, moves[event.key])));
-  });
   new ResizeObserver(() => { if (state.spec) render(); }).observe(plotBox);
 
   return {

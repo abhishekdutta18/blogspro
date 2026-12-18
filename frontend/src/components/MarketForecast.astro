@@ -13,7 +13,7 @@ const HEIGHT = 220;
     <figcaption class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
       <h3 id="forecast-heading" class="font-serif text-xl font-semibold"><span data-forecast-name>Nifty 50</span>: next 5 sessions</h3>
       <span class="text-xs text-ink-3" data-forecast-note>Daily closes and a TimesFM forecast · model output, not advice</span>
-      <span class="ml-auto flex gap-4 text-xs">
+      <span class="ml-auto flex flex-wrap gap-x-4 text-xs">
         <span class="lc-key text-ink-2"><i class="lc-swatch lc-accent"></i>Close</span>
         <span class="lc-key text-ink-2"><i class="lc-swatch lc-accent lc-dash"></i>Forecast</span>
         <span class="lc-key text-ink-2"><i class="lc-swatch-band"></i>80% range</span>
@@ -27,7 +27,7 @@ const HEIGHT = 220;
 <script>
   import { loadForecasts } from '../lib/insights.js';
   import { onMarkets } from '../lib/markets.js';
-  import { formatChartValue } from '../lib/marketChart.js';
+  import { formatChartValue, unitsOf } from '../lib/marketChart.js';
   import { createLineChart } from '../lib/lineChartView.js';
   import { dailyForecastSpec } from '../lib/insightCharts.js';
   import { wireDownloads } from '../lib/svgExport.js';
@@ -46,15 +46,17 @@ const HEIGHT = 220;
       if (state.forecasts === undefined) return;
       const entry = state.forecasts?.daily.get(state.symbol);
       if (!entry) {
-        chart.unavailable(state.forecasts ? `No forecast for ${state.name} yet.` : 'Forecasts are unavailable right now.');
+        chart.unavailable(state.forecasts ? `No forecast for ${state.name} yet. Forecasts are made once a day, around 07:00 IST.` : 'Forecasts are unavailable right now.');
         return;
       }
       const fmt = state.formats.get(state.symbol);
-      chart.draw(dailyForecastSpec(state.name, entry, (v) => formatChartValue(v, fmt)));
+      chart.draw(dailyForecastSpec(state.name, entry, (v) => formatChartValue(v, fmt), unitsOf(fmt)));
     }
 
     document.addEventListener('market:pick', (event) => {
       Object.assign(state, { symbol: event.detail.symbol, name: event.detail.name });
+      // Wider Markets rows bring their own display format; core rows get theirs from onMarkets below.
+      if (event.detail.fmt && !state.formats.has(state.symbol)) state.formats.set(state.symbol, event.detail.fmt);
       render();
     });
     onMarkets((data) => {

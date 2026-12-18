@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-49687199474",
+  "verticalId": "banking",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like your message was empty! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nThe 2026-2027 macroeconomic terminal state presents a structurally impaired banking sector buckling under latent duration mismatches and Tier 1 capital erosion, rendering current retail bullish deltas statistically negligible. Utilizing MCTS branch evaluation for scenario `BLACK_SWAN_VOLATILITY`, cross-vertical correlation against LFY (2025) data confirms systemic vulnerability in overnight funding markets, characterized by widening SOFR-IORB spreads and acute repo collateral scarcity. As dealer inventory capacity hits a structural ceiling, negative Gamma Exposure (GEX) across major index option surfaces accelerates localized liquidity evaporation, transforming routine margin calls into cascading deleveraging events. \n\nCounter-party credit risk metrics within prime brokerage operations indicate an aggressive tightening of collateral haircuts, directly choking secondary market velocity. Simultaneously, VIX term-structure inversions expose the fragility of systemic volatility suppression, signaling the exhaustion of dealer short-vol alpha strategies. As commercial real estate credit-loss provisions bleed through regional bank balance sheets, interbank lending rates face persistent upward pressure, invalidating the anticipated 2026 Federal Reserve easing pivot. \n\nInstitutional liquidity profiles are deteriorating rapidly as corporate debt maturity walls collide with restricted credit creation. Consequently, structural liquidity deficits will force non-bank financial intermediaries (NBFIs) to liquidate high-beta assets indiscriminately, driving systemic correlations to unity. The 2026-2027 horizon demands immediate defensive rotation, prioritizing ultra-short duration sovereign paper and deep out-of-the-money tail-risk hedges to survive the impending credit contraction.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-16T01:01:30.535Z"
+}

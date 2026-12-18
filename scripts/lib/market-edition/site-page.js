@@ -115,7 +115,7 @@ function siteFooter(year) {
 }
 
 /** Full HTML page for an edition-pipeline piece, in the site's design. Same inputs as renderEditionPage. */
-export function renderSitePage({ edition, title, summary, timeLabel, body, canonicalUrl, now = new Date(), pdfHref }) {
+export function renderSitePage({ edition, title, summary, timeLabel, body, canonicalUrl, now = new Date(), pdfHref, extraStyles = '', extraFontHref = '' }) {
   const pageTitle = `${title} — ${SITE.name}`;
   const canonical = canonicalUrl
     ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">\n<meta property="og:url" content="${escapeHtml(canonicalUrl)}">`
@@ -139,7 +139,8 @@ ${canonical}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="${FONTS}">
-<style>${STYLES}${CHART_STYLES}</style>
+${extraFontHref ? `<link rel="stylesheet" href="${escapeHtml(extraFontHref)}">` : ''}
+<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

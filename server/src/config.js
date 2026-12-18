@@ -43,6 +43,19 @@ function authentikConfig(env) {
   return Object.freeze({ proxySecret: secret, adminGroup });
 }
 
+/** user@host with no leading dash, so the value can never be read by ssh as an option. */
+const PULSE_HOST_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9.-]*$/;
+
+/** Pulse dispatch is on only when the host, key and pinned host key file are all set; null = off. */
+function pulseConfig(env) {
+  const host = (env.PULSE_SSH_HOST || '').trim();
+  const keyPath = (env.PULSE_SSH_KEY || '').trim();
+  const knownHostsPath = (env.PULSE_SSH_KNOWN_HOSTS || '').trim();
+  if (!host || !keyPath || !knownHostsPath) return null;
+  if (!PULSE_HOST_PATTERN.test(host)) throw new Error('PULSE_SSH_HOST must look like user@host.');
+  return Object.freeze({ host, keyPath, knownHostsPath });
+}
+
 function bridgeConfig(env) {
   const origin = env.OAUTH_BRIDGE_ORIGIN;
   const secret = env.OAUTH_BRIDGE_SECRET;
@@ -55,6 +68,7 @@ function bridgeConfig(env) {
  *   allowedOrigins: string[], adminEmails: string[], secureCookies: boolean,
  *   providers: {google: object|null, github: object|null},
  *   authentik: {proxySecret: string, adminGroup: string}|null,
+ *   pulse: {host: string, keyPath: string, knownHostsPath: string}|null,
  *   market: {token: string|null, tokenExpires: string|null}}>}
  */
 export function loadConfig(env = process.env) {
@@ -66,6 +80,8 @@ export function loadConfig(env = process.env) {
     serviceToken: serviceToken(env),
     // Authentik forward-auth sign-in for the admin group; null = off.
     authentik: authentikConfig(env),
+    // SSH access that starts a pulse run on the content VPS; null = Dispatch answers 503.
+    pulse: pulseConfig(env),
     // Upstox Analytics Token (read-only, valid one year); null = market routes off.
     market: Object.freeze({
       token: (env.UPSTOX_ANALYTICS_TOKEN || '').trim() || null,

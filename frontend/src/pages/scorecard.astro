@@ -1,0 +1,176 @@
+---
+/**
+ * Forecast scorecard — /scorecard.html. Every published TimesFM forecast and briefing stance, graded
+ * against what happened, per model and per horizon, misses included. Data: /data/forecast-scorecard.json
+ * (scripts/publish-home-forecasts.js, daily); the recorded calls are /data/forecast-ledger.jsonl.
+ */
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { siteConfig } from '../data/siteConfig';
+---
+
+<BaseLayout title={`Forecast scorecard — ${siteConfig.name}`} description="How every published forecast and market stance turned out, misses included.">
+  <section id="scorecard" class="py-8" aria-labelledby="scorecard-heading">
+    <h1 id="scorecard-heading" class="font-serif text-3xl text-ink">Forecast scorecard</h1>
+    <p class="mt-2 text-sm text-ink-2" data-summary role="status">Loading the scorecard…</p>
+
+    <figure class="mt-6" data-chart hidden>
+      <figcaption class="text-xs uppercase tracking-[0.14em] text-ink-3">Right direction, by model and horizon (line: 50%)</figcaption>
+      <ul class="mt-3 space-y-3" data-bars></ul>
+    </figure>
+
+    <div data-groups></div>
+
+    <section class="mt-10" aria-labelledby="calls-heading" data-calls hidden>
+      <h2 id="calls-heading" class="font-serif text-xl text-ink">Every recorded call</h2>
+      <p class="mt-1 text-sm text-ink-2" data-calls-summary role="status"></p>
+      <label class="mt-3 inline-flex items-center gap-2 text-sm text-ink-2">
+        Show
+        <select class="min-h-11 border border-rule bg-transparent px-2 text-ink" data-calls-filter></select>
+      </label>
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-sm">
+          <caption class="sr-only">Every recorded forecast and stance, newest first, with its outcome</caption>
+          <thead>
+            <tr class="border-b border-rule-strong text-left text-xs uppercase tracking-wider text-ink-3">
+              <th scope="col" class="py-2 pr-2 font-medium">Made</th>
+              <th scope="col" class="py-2 pr-2 font-medium">Series</th>
+              <th scope="col" class="py-2 pr-2 font-medium">Call</th>
+              <th scope="col" class="py-2 pr-2 font-medium">Target</th>
+              <th scope="col" class="py-2 pr-2 font-medium">Outcome</th>
+              <th scope="col" class="py-2 font-medium">Result</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-rule" data-calls-body></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="mt-8 border-t border-rule pt-4 text-sm text-ink-2 space-y-2">
+      <h2 class="font-serif text-lg text-ink">How calls are scored</h2>
+      <p>Each forecast and stance is recorded once, when published, and is never edited. All graded calls count; there is no chosen time window. The one exception: a forecast published after its target day had already closed stays in the ledger but is not counted.</p>
+      <p><strong>Right direction</strong>: of the moves that happened, the share called correctly. <strong>vs no-change</strong>: how much smaller the error was than assuming nothing moves; a minus sign means worse. <strong>In range</strong>: how often the outcome fell inside the forecast range.</p>
+      <p>A briefing stance is a call on the Nifty 50 for the next session: bullish or constructive means up, cautious or bearish means down, neutral is not scored for direction.</p>
+      <p>Steps of one forecast share a starting point, so the number of calls is higher than the number of independent forecasts. Model output, not advice.</p>
+      <p>
+        <a class="inline-flex min-h-11 items-center underline underline-offset-4" href="/data/forecast-ledger.jsonl">Download every recorded call</a>
+      </p>
+      <p class="text-xs text-ink-3 break-all" data-head></p>
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { loadScorecard } from '../lib/insights.js';
+  import { scorecardView } from '../lib/scorecard.js';
+  import { loadCallDetails, statusCounts, STATUS } from '../lib/scorecard-calls.js';
+
+  const STATUS_LABEL = {
+    [STATUS.hit]: 'Right', [STATUS.miss]: 'Wrong', [STATUS.flat]: 'No move', [STATUS.neutral]: 'Neutral, not scored',
+    [STATUS.late]: 'Late, not counted', [STATUS.waiting]: 'Waiting',
+  };
+  const STATUS_TONE = { [STATUS.hit]: 'text-up', [STATUS.miss]: 'text-down' };
+  const TONE_CLASS = { good: 'text-up', bad: 'text-down', none: '' };
+  const PERCENT = 100;
+  const DEFAULT_CONFIDENCE = 0.8;
+  const root = document.getElementById('scorecard');
+
+  const el = (tag, className = '', text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+
+  function metricCell(metric, toneClass = '') {
+    const td = el('td', 'py-3 pl-2 text-right align-top');
+    td.append(el('span', `block font-mono num ${metric.muted ? 'text-ink-3' : toneClass}`, metric.text), el('span', 'block text-xs text-ink-3', metric.sample));
+    return td;
+  }
+
+  function tableRow(row) {
+    const tr = el('tr');
+    const first = el('th', 'py-3 pr-2 text-left align-top font-medium');
+    first.scope = 'row';
+    first.append(el('span', 'block', row.label), el('span', 'block text-xs font-normal text-ink-3', row.calls));
+    if (row.tooEarly) first.append(el('span', 'block text-xs font-normal text-down', 'Too early to judge'));
+    if (row.note) first.append(el('span', 'block text-xs font-normal text-ink-3', row.note));
+    if (row.error.detail) first.append(el('span', 'block text-xs font-normal text-ink-3', row.error.detail));
+    tr.append(first, metricCell(row.direction), metricCell(row.error, TONE_CLASS[row.error.tone]), metricCell(row.range));
+    return tr;
+  }
+
+  function groupTable(group, rangeLabel) {
+    const wrap = el('div', 'mt-8 overflow-x-auto');
+    const table = el('table', 'w-full text-sm');
+    const caption = el('caption', 'pb-2 text-left font-serif text-lg text-ink', group.name);
+    caption.title = group.model;
+    const head = el('tr', 'border-b border-rule-strong text-xs uppercase tracking-wider text-ink-3');
+    ['Horizon', 'Right direction', 'vs no-change', rangeLabel].forEach((label, i) => {
+      const th = el('th', `py-2 font-medium ${i ? 'pl-2 text-right' : 'pr-2 text-left'}`, label);
+      th.scope = 'col';
+      head.append(th);
+    });
+    const thead = el('thead');
+    thead.append(head);
+    const tbody = el('tbody', 'divide-y divide-rule');
+    tbody.append(...group.rows.map(tableRow));
+    table.append(caption, thead, tbody);
+    wrap.append(table);
+    return wrap;
+  }
+
+  function barItem(bar) {
+    const li = el('li');
+    const label = el('div', 'flex justify-between gap-3 text-sm');
+    label.append(el('span', 'text-ink', bar.label), el('span', 'font-mono num text-ink-2', bar.text));
+    const track = el('div', 'relative mt-1 h-4 border border-rule');
+    const fill = el('div', `h-full ${bar.muted ? 'bg-ink-3 opacity-50' : 'bg-ink'}`);
+    fill.style.width = `${bar.width}%`;
+    const half = el('div', 'absolute inset-y-0 left-1/2 w-px bg-down');
+    track.append(fill, half);
+    li.append(label, track);
+    return li;
+  }
+
+  function callRow(row) {
+    const tr = el('tr');
+    const result = el('td', 'py-3 align-top');
+    result.append(el('span', `block font-medium ${STATUS_TONE[row.status] ?? 'text-ink-2'}`, STATUS_LABEL[row.status]));
+    if (row.detail) result.append(el('span', 'block text-xs text-ink-3', row.detail));
+    const series = el('th', 'py-3 pr-2 text-left align-top font-medium', row.series);
+    series.scope = 'row';
+    series.append(el('span', 'block text-xs font-normal text-ink-3', row.model));
+    tr.append(
+      el('td', 'py-3 pr-2 align-top whitespace-nowrap', row.made), series, el('td', 'py-3 pr-2 align-top font-mono num', row.call),
+      el('td', 'py-3 pr-2 align-top', row.target), el('td', 'py-3 pr-2 align-top font-mono num', row.outcome), result,
+    );
+    return tr;
+  }
+
+  function showCalls(rows) {
+    const section = root.querySelector('[data-calls]');
+    const filter = root.querySelector('[data-calls-filter]');
+    const body = root.querySelector('[data-calls-body]');
+    const counts = statusCounts(rows);
+    const option = (value, label) => Object.assign(document.createElement('option'), { value, textContent: label });
+    filter.replaceChildren(option('all', `All (${rows.length})`), ...Object.values(STATUS).filter((s) => counts[s]).map((s) => option(s, `${STATUS_LABEL[s]} (${counts[s]})`)));
+    const render = () => body.replaceChildren(...rows.filter((r) => filter.value === 'all' || r.status === filter.value).map(callRow));
+    filter.addEventListener('change', render);
+    root.querySelector('[data-calls-summary]').textContent = `${rows.length} calls recorded: ${counts[STATUS.hit] ?? 0} right, ${counts[STATUS.miss] ?? 0} wrong, ${counts[STATUS.waiting] ?? 0} waiting for their date.`;
+    render();
+    section.hidden = false;
+  }
+
+  if (root) {
+    loadCallDetails().then((rows) => rows && rows.length > 0 && showCalls(rows));
+    const summary = root.querySelector('[data-summary]');
+    loadScorecard().then((card) => {
+      if (!card) {
+        summary.textContent = 'The scorecard is unavailable right now.';
+        return;
+      }
+      const view = scorecardView(card);
+      summary.textContent = view.summary;
+      const rangeLabel = `In ${Math.round((card.confidence ?? DEFAULT_CONFIDENCE) * PERCENT)}% range`;
+      root.querySelector('[data-groups]').replaceChildren(...view.groups.map((group) => groupTable(group, rangeLabel)));
+      root.querySelector('[data-bars]').replaceChildren(...view.bars.map(barItem));
+      root.querySelector('[data-chart]').hidden = view.bars.length === 0;
+      if (card.ledger.head) root.querySelector('[data-head]').textContent = `Ledger fingerprint (SHA-256): ${card.ledger.head}`;
+    });
+  }
+</script>

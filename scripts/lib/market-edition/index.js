@@ -20,6 +20,7 @@ import { fetchBondMarket } from './bond-market.js';
 import { renderSitePage } from './site-page.js';
 import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
+import { generateStarterEdition } from './starter-edition.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
 
@@ -108,11 +109,31 @@ const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.qu
  * Returns the fields the tome generator publishes, plus `renderPage(canonicalUrl)` for the final HTML.
  */
 export async function generateMarketEdition({
-  askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', readBondsFile,
+  askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', readBondsFile, render,
 }) {
   const edition = (editionId && getEdition(editionId)) || resolveEdition(now);
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
+
+  if (edition.layout === 'starter') {
+    const starter = await generateStarterEdition({ askAI, env, now, edition, timeLabel, fetchImpl, render }).catch((error) => {
+      console.warn(`⚠️ [Edition] Starter failed (${error.message}); building the standard ${edition.label}`);
+      return null;
+    });
+    if (starter) {
+      return {
+        edition: { id: edition.id, label: edition.label },
+        title: starter.title,
+        excerpt: starter.summary,
+        final: starter.body,
+        wordCount: starter.wordCount,
+        hasCommentary: starter.hasCommentary,
+        stance: null,
+        renderPage: starter.renderPage,
+        snapshot: starter.snapshot,
+      };
+    }
+  }
 
   // NSE internals and NSDL FPI flows are optional: a failure leaves them out of the data, it never stops the edition.
   const [equities, bondGroup, histories, headlines, internals, fpi] = await Promise.all([

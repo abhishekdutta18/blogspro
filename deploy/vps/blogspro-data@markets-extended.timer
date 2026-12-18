@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the extended homepage markets (indices, currencies, commodities, crypto) every 15 minutes
+
+[Timer]
+OnCalendar=*:09/15
+RandomizedDelaySec=30
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

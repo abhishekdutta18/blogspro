@@ -13,25 +13,30 @@ function apiErrorMessage(raw) {
   return raw?.error?.message || raw?.error || "Request failed";
 }
 
+/** Only these are safe to send twice: a POST that failed with a 5xx may already have run. */
+const RETRY_METHODS = new Set(['GET', 'HEAD']);
+/** 501 means "not implemented", which sending the request again cannot change. */
+const isTransient = status => status === 429 || (status >= 500 && status < 600 && status !== 501);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Sends the request, retrying a safe method on a transient failure. The last response is always
+ * returned, so the caller can show the server's own error message.
+ */
 async function fetchWithRetry(url, options = {}, retries = 3, backoff = 1000) {
-    for (let i = 0; i < retries; i++) {
-        try {
-            const res = await fetch(url, options);
-            if (res.ok) return res;
-            if (res.status === 429 || (res.status >= 500 && res.status < 600)) {
-                const delay = backoff * Math.pow(2, i);
-                console.warn(`⏳ [API-Retry] Transient failure (${res.status}). Retrying in ${delay}ms...`);
-                await new Promise(r => setTimeout(r, delay));
-                continue;
-            }
-            return res;
-        } catch (e) {
-            if (i === retries - 1) throw e;
-            const delay = backoff * Math.pow(2, i);
-            console.warn(`⏳ [API-Retry] Connection error. Retrying in ${delay}ms...`);
-            await new Promise(r => setTimeout(r, delay));
-        }
+  const attempts = RETRY_METHODS.has(String(options.method || 'GET').toUpperCase()) ? retries : 1;
+  for (let attempt = 1; ; attempt++) {
+    const isLast = attempt >= attempts;
+    try {
+      const res = await fetch(url, options);
+      if (res.ok || isLast || !isTransient(res.status)) return res;
+      console.warn(`⏳ [API-Retry] Transient failure (${res.status}). Retrying...`);
+    } catch (e) {
+      if (isLast) throw e;
+      console.warn('⏳ [API-Retry] Connection error. Retrying...');
     }
+    await sleep(backoff * 2 ** (attempt - 1));
+  }
 }
 
 /**

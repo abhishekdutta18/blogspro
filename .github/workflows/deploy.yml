@@ -14,6 +14,12 @@
 #   ssh-keyscan -t ed25519 130.210.53.134
 # A push to main with no deploy key fails the run instead of passing silently: for weeks the old
 # "skip" passed green while blogspro.in kept serving a November copy of js/.
+#
+# Two hosts. 130.210.53.134 (the pulse VPS) is the only one this runner can reach. blogspro.in is served by
+# the web VPS (WEB_VPS, a private address), which used to get new files only when the next pulse timer ran
+# (up to 8 hours later). "Relay to web VPS" now copies the deployed paths on from the pulse VPS over the ssh
+# key it already uses for that, and "Verify the public site" fails the run unless https://blogspro.in/version.json
+# (stamped in the build job) names this commit.
 name: BlogsPro CI
 
 on:
@@ -34,10 +40,14 @@ concurrency:
 env:
   VPS_HOST: 130.210.53.134
   VPS_USER: ubuntu
+  # Private address of the web VPS that serves blogspro.in; reachable only from the pulse VPS.
+  WEB_VPS: ubuntu@10.0.0.159
   VPS_HOST_KEY: 130.210.53.134 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDwu+/OAlgFf4AfefAqTCsb3IcqGLarzexO+DqzChiLg
   WEB_ROOT: /var/www/blogspro
   # Legacy pages still served beside the Astro build (admin, account, dashboard and their scripts).
   LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js logo-crop.png js css
+  # Source files the pulse reads inside the web root. generate-sitemap.js lists the curated articles from this one.
+  PIPELINE_DATA: frontend/src/data/articles.ts
 
 jobs:
   build:
@@ -79,6 +89,9 @@ jobs:
       - name: Build site
         run: npm run build --prefix frontend
 
+      - name: Stamp build with the commit
+        run: node scripts/deploy/write-version.mjs frontend/dist "$GITHUB_SHA"
+
       - uses: actions/upload-artifact@v4
         with:
           name: site
@@ -90,7 +103,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Require a deploy key
         env:
@@ -124,6 +137,47 @@ jobs:
           # sitemap.xml and robots.txt are owned by the server and never overwritten from here.
           rsync -az --exclude sitemap.xml --exclude robots.txt -e "$SSH" frontend/dist/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
           rsync -azR -e "$SSH" $LEGACY_PATHS "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
+
+      - name: Sync pipeline scripts
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # The pulse and the homepage data timers (deploy/vps/) run node from $WEB_ROOT/scripts, which the site
+          # sync above does not carry: a merged fix never reached them, and bonds.json stayed stale for four days.
+          # No --delete: the VPS keeps one-off scripts of its own. Tests and local tool journals stay out. The
+          # build job has already run the pipeline tests, so only code that passed them is copied.
+          rsync -az --exclude '__tests__/' --exclude 'test_*' --exclude '.governor/' --exclude '._*' \
+            -e "$SSH" scripts/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/scripts/"
+          rsync -azR -e "$SSH" $PIPELINE_DATA "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
+
+      - name: Relay to web VPS
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # Everything the three syncs above put on the pulse VPS, and only that: the dist entries, the legacy
+          # paths, the pipeline scripts and data file. The script is piped in, so nothing is installed on the host.
+          paths=( $(ls -A frontend/dist) $LEGACY_PATHS scripts $PIPELINE_DATA )
+          $SSH "$VPS_USER@$VPS_HOST" env WEB_ROOT="$WEB_ROOT" WEB_VPS="$WEB_VPS" bash -s -- "${paths[@]}" < deploy/vps/relay-to-web.sh
+
+      - name: Deploy API
+        # Off until the web VPS has deploy/vps/deploy-api.sh installed and the sudoers rule (README, "Deploying the API").
+        # Then set the repository variable DEPLOY_API to true.
+        if: ${{ vars.DEPLOY_API == 'true' }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          printf '%s\n' "$GITHUB_SHA" > server/REVISION
+          # server/ has no runtime dependencies, so the tarball is the whole release. It travels pulse VPS -> web VPS
+          # on stdin; the installed script restarts blogspro-api, checks /api/health and rolls back on failure.
+          tar -czf - -C server --exclude=./test --exclude=./deploy --exclude=./node_modules . \
+            | $SSH "$VPS_USER@$VPS_HOST" "ssh -o BatchMode=yes $WEB_VPS sudo -n /usr/local/sbin/blogspro-deploy-api"
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID")
+          echo "/api/health through nginx -> $code"
+          [ "$code" = 200 ] || { echo "::error::/api/health returned $code through nginx after the API deploy"; exit 1; }
+          # The API reports the commit in server/REVISION, so a restart that kept the old code cannot pass.
+          served=$(curl -s --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))')
+          echo "API commit: $served"
+          [ "$served" = "$GITHUB_SHA" ] || { echo "::error::API serves commit '$served', expected $GITHUB_SHA"; exit 1; }
+
+      - name: Verify the public site serves this commit
+        run: node scripts/deploy/verify-live.mjs --base https://blogspro.in --commit "$GITHUB_SHA" --attempts 30 --interval 10
 
       - name: Smoke check
         run: |

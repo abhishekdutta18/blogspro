@@ -22,7 +22,7 @@ const CURVE_MATURITIES = Object.freeze([
 const decode = (s) => s.replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
 /** Text of every <td> in each <tr> of the page: [[cell, ...], ...]. */
-function tableRows(html) {
+export function tableRows(html) {
   return [...html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)]
     .map((row) => [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) => decode(cell[1].replace(/<[^>]+>/g, ''))))
     .filter((cells) => cells.length > 0);
