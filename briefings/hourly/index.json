@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty climbs above 25,700 as PSU banks, pharma and IT lead gains",
+    "date": "2026-12-18",
+    "timestamp": 1797590004690,
+    "excerpt": "The Nifty 50 edged higher to 25,728.55 points, supported by strong PSU bank, pharma and IT stocks. Broad market breadth, a fall in India VIX and net foreign inflows set a cautiously optimistic tone for Indian investors.",
+    "fileName": "swarm-hourly-1797590003863.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "constructive"
+  },
+  {
     "title": "Indian markets set for modest open as global cues shift",
     "date": "2026-12-18",
     "timestamp": 1797561111199,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe and US rally lift global markets, Indian indices brace for volatile open",
-    "date": "2026-12-01",
-    "timestamp": 1796142852863,
-    "excerpt": "European gains and a live US rally set a cautiously optimistic tone, while the rupee steadied and commodity moves hinted at mixed signals for Indian equities. Investors will watch delivery trends and foreign fund positioning ahead of tomorrow's open.",
-    "fileName": "swarm-hourly-1796142852141.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
