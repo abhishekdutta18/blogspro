@@ -15,7 +15,6 @@ async function runPreFlight() {
     const env = process.env;
     console.log(`🔍 [Check] Raw CEREBRAS_API_KEY length: ${env.CEREBRAS_API_KEY?.length || 0}`);
     console.log(`🔍 [Check] Raw CEREBRAS_API_KEY prefix: ${env.CEREBRAS_API_KEY?.substring(0, 5)}...`);
-    console.log(`🔍 [Check] Raw OLLAMA_PROD_URL: ${env.OLLAMA_PROD_URL}`);
     await ResourceManager.init(env);
     
     const activeNodes = ResourceManager.pool.map(p => p.name);
