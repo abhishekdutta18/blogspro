@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US close higher, Indian markets set for modest open",
+    "date": "2026-12-19",
+    "timestamp": 1797698007061,
+    "excerpt": "European indices and US equities ended the day in the green, supported by a firmer dollar and stable oil. Indian benchmarks edged up on sector breadth and modest foreign inflows, while the rupee held near ₹92.31 per US$. The data points to a cautious but positive tone for tomorrow's Indian session.",
+    "fileName": "swarm-hourly-1797698006231.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "bullish"
+  },
+  {
     "title": "Nifty 50 closes flat at 25728.55 points as markets end weekly session",
     "date": "2026-12-19",
     "timestamp": 1797676475203,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "US, Europe slip; Asia steadies as India braces for RBI cue",
-    "date": "2026-12-03",
-    "timestamp": 1796265202965,
-    "excerpt": "Global equity cues were mixed on Wednesday, with US indices flat to modestly higher and European markets up, while Asian markets showed modest gains. Indian indices opened lower on Thursday, reflecting weak breadth and cautious sentiment ahead of the RBI policy decision.",
-    "fileName": "swarm-hourly-1796265202241.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
