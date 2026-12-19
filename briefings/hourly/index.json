@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global equity rally lifts markets, Indian indices flat",
+    "date": "2026-12-19",
+    "timestamp": 1797647502269,
+    "excerpt": "US benchmarks posted solid gains while Asian markets were mixed, leaving India’s Nifty and Sensex essentially unchanged. Commodities and the dollar also moved, shaping the backdrop for today’s Indian open.",
+    "fileName": "swarm-hourly-1797647501460.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": null
+  },
+  {
     "title": "Europe and US rally lift markets, Indian indices set for cautious open",
     "date": "2026-12-18",
     "timestamp": 1797611595261,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty 50 slides 1.84% as banks and IT weigh, volatility eases",
-    "date": "2026-12-02",
-    "timestamp": 1796207598405,
-    "excerpt": "The Nifty 50 fell 1.84% to 25,670 points, with the Bank Nifty and Nifty IT leading the decline. Lower breadth, modest delivery and a net short FII stance kept pressure on equities, while the India VIX slipped to 16.09.",
-    "fileName": "swarm-hourly-1796207597675.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
