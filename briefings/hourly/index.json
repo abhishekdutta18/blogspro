@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty 50 closes flat at 25728.55 points as markets end weekly session",
+    "date": "2026-12-19",
+    "timestamp": 1797676475203,
+    "excerpt": "The Nifty 50 closed at 25728.55 points on Friday after a muted session, while the Sensex gained 0.08% to close at 83654.40 points. Bank Nifty rose 0.52% to 63909.60 points and Nifty IT gained 1.35% to 32692.70 points. The India VIX fell 5.42% to 13.39 points, showing reduced near term volatility. Breadth remained narrow with 1358 advances against 1407 declines and 38 unchanged stocks, giving an advance decline ratio of 0.97 at the end of the Friday session. Delivery value stood at 49.55% of traded value compared with 38.73% on Thursday.",
+    "fileName": "swarm-hourly-1797676474378.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "Global equity rally lifts markets, Indian indices flat",
     "date": "2026-12-19",
     "timestamp": 1797647502269,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe rallies, US mixed; Indian markets brace for volatile open",
-    "date": "2026-12-02",
-    "timestamp": 1796229192331,
-    "excerpt": "European equities closed higher while US indices showed mixed moves, leaving Indian markets on the back foot. Elevated volatility, a weak rupee and rising commodity prices set the tone for a cautious start tomorrow.",
-    "fileName": "swarm-hourly-1796229191585.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
