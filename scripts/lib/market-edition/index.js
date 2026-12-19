@@ -9,7 +9,7 @@
  */
 
 import { getEdition, resolveEdition } from './editions.js';
-import { fetchHistories, fetchMarketSnapshot, snapshotToText } from './market-data.js';
+import { fetchHistories, fetchMarketSnapshot, quotesBySymbol, snapshotToText } from './market-data.js';
 import { fetchHeadlines } from './news-feed.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
@@ -17,7 +17,7 @@ import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
 import { renderSitePage } from './site-page.js';
-import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, writeDesk } from './daily-desk.js';
+import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, keyLevels, levelsToText, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 import { generateStarterEdition } from './starter-edition.js';
 
@@ -149,7 +149,9 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   if (quotesOk === 0 && headlines.length === 0) throw new Error('EDITION_NO_DATA: every quote and news feed failed');
 
   // extraContext (the weekly review's digest of the week's editions) rides with the data every prompt sees.
-  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), extraContext]
+  // The desk's trade ideas cite levels, so it is given the same key levels the page shows (and may cite only those).
+  const levelsText = isDesk(edition) ? levelsToText(keyLevels(histories, quotesBySymbol(markets))) : '';
+  const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), levelsText, extraContext]
     .filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
