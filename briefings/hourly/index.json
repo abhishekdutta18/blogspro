@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US close higher, rupee steadies as Indian markets set to open bullish",
+    "date": "2026-12-20",
+    "timestamp": 1797784455014,
+    "excerpt": "European indices ended the week in the green and the US S&P 500 posted a solid gain, while the rupee edged stronger at ₹92.30 per dollar. Fresh FPI inflows and a modest rise in delivery suggest a supportive backdrop for the Indian market opening on Monday.",
+    "fileName": "swarm-hourly-1797784454257.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "constructive"
+  },
+  {
     "title": "Indian markets close flat as FPIs buy equity but sell futures",
     "date": "2026-12-20",
     "timestamp": 1797762882076,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "neutral"
-  },
-  {
-    "title": "US, Europe mixed; Asia up; Indian markets set for cautious open",
-    "date": "2026-12-04",
-    "timestamp": 1796351660311,
-    "excerpt": "US indices closed mixed while European markets edged higher, and Asian equities rose modestly. Indian indices opened lower, reflecting weak breadth, elevated volatility and cautious sentiment ahead of the RBI policy decision.",
-    "fileName": "swarm-hourly-1796351659592.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
