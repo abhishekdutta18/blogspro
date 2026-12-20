@@ -168,20 +168,31 @@ jobs:
           # on stdin; the installed script restarts blogspro-api, checks /api/health and rolls back on failure.
           tar -czf - -C server --exclude=./test --exclude=./deploy --exclude=./node_modules . \
             | $SSH "$VPS_USER@$VPS_HOST" "ssh -o BatchMode=yes $WEB_VPS sudo -n /usr/local/sbin/blogspro-deploy-api"
-          headers=$(mktemp) body=$(mktemp)
-          code=$(curl -s -D "$headers" -o "$body" -w '%{http_code}' --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID")
+          # Check nginx on the web VPS from the pulse VPS, not through Cloudflare: Cloudflare intermittently answers
+          # GitHub runner IPs with 403, which marked successful deploys as failed. --resolve keeps the real hostname,
+          # so TLS and the nginx server block are the ones visitors get.
+          health=$($SSH "$VPS_USER@$VPS_HOST" "curl -s -w '\n%{http_code}' --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID'" || true)
+          code=$(tail -n 1 <<<"$health")
           echo "/api/health through nginx -> $code"
           if [ "$code" != 200 ]; then
+            sed '$d' <<<"$health" | head -c 600 || true; echo
+            echo "::error::/api/health returned $code through nginx after the API deploy"; exit 1
+          fi
+          # The API reports the commit in server/REVISION, so a restart that kept the old code cannot pass.
+          served=$(sed '$d' <<<"$health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))')
+          echo "API commit: $served"
+          [ "$served" = "$GITHUB_SHA" ] || { echo "::error::API serves commit '$served', expected $GITHUB_SHA"; exit 1; }
+          # Still look through Cloudflare, but only warn: a 403 here is usually Cloudflare refusing the runner's IP.
+          headers=$(mktemp) body=$(mktemp)
+          public=$(curl -s -D "$headers" -o "$body" -w '%{http_code}' --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID" || true)
+          echo "/api/health through Cloudflare -> $public"
+          if [ "$public" != 200 ]; then
             # The headers say who refused: cf-mitigated or a Cloudflare block page means the edge, otherwise the server.
             # Cookies are left out because run logs are public.
             grep -vi '^set-cookie:' "$headers" || true
             head -c 600 "$body"; echo
-            echo "::error::/api/health returned $code through nginx after the API deploy"; exit 1
+            echo "::warning::/api/health returned $public through Cloudflare from the runner; nginx answered 200. If visitors get it too, check Cloudflare's WAF and bot rules for /api."
           fi
-          # The API reports the commit in server/REVISION, so a restart that kept the old code cannot pass.
-          served=$(curl -s --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))')
-          echo "API commit: $served"
-          [ "$served" = "$GITHUB_SHA" ] || { echo "::error::API serves commit '$served', expected $GITHUB_SHA"; exit 1; }
 
       - name: Verify the public site serves this commit
         run: node scripts/deploy/verify-live.mjs --base https://blogspro.in --commit "$GITHUB_SHA" --attempts 30 --interval 10
