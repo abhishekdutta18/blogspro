@@ -51,6 +51,20 @@ export function commonLastClose(lastPointTimes) {
   return [...byDay.entries()].sort(([dayA, a], [dayB, b]) => b.count - a.count || (dayB > dayA ? 1 : -1))[0][1].t;
 }
 
+const DAY_MS = 24 * 3_600_000;
+
+/**
+ * Histories cut at the end of the common close day, so a session still in progress (Sydney on a Monday morning,
+ * weekend currency quotes) is not shown as a close. Returns new objects; the input is left as it was.
+ */
+export function trimToCommonClose(histories) {
+  const lastTimes = histories.filter((h) => h.points?.length).map((h) => h.points[h.points.length - 1].t);
+  if (!lastTimes.length) return histories;
+  const closeDay = new Date(commonLastClose(lastTimes)).toISOString().slice(0, 10);
+  const cutoff = Date.parse(`${closeDay}T00:00:00Z`) + DAY_MS;
+  return histories.map((h) => (h.points?.length ? { ...h, points: h.points.filter((p) => p.t < cutoff) } : h));
+}
+
 const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
 
 function yieldsTableHtml({ heading, note, periodLabel, rows }) {
@@ -87,7 +101,8 @@ function assertNoTells(sentences, label) {
  * data-only "What moved" sentences.
  * Returns the page body, the table's rows, and the newest close's date label.
  */
-export async function buildStarterPage({ histories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
+export async function buildStarterPage({ histories: rawHistories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
+  const histories = trimToCommonClose(rawHistories);
   const groups = buildRoundup(histories);
   const rows = groups.flatMap((g) => g.rows);
   const row = (id) => rows.find((r) => r.id === id);
