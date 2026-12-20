@@ -195,24 +195,58 @@ jobs:
           fi
 
       - name: Verify the public site serves this commit
-        run: node scripts/deploy/verify-live.mjs --base https://blogspro.in --commit "$GITHUB_SHA" --attempts 30 --interval 10
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          status=0
+          node scripts/deploy/verify-live.mjs --base https://blogspro.in --commit "$GITHUB_SHA" --attempts 30 --interval 10 || status=$?
+          # Exit 3: Cloudflare kept showing the runner its bot challenge, so the public site could not be read from here.
+          # Ask nginx for version.json from the pulse VPS instead. This skips Cloudflare's cache, so a stale edge copy would
+          # go unnoticed; the warning says so.
+          [ "$status" = 3 ] || exit "$status"
+          for attempt in 1 2 3 4 5 6; do
+            served=$($SSH "$VPS_USER@$VPS_HOST" "curl -s --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in/version.json?v=$GITHUB_RUN_ID.$attempt'" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            echo "nginx attempt $attempt/6: serving ${served:-nothing}"
+            if [ "$served" = "$GITHUB_SHA" ]; then
+              echo "::warning::Cloudflare challenged the runner, so only nginx was checked: it serves $GITHUB_SHA, but Cloudflare's copy was not seen."
+              exit 0
+            fi
+            [ "$attempt" = 6 ] || sleep 10
+          done
+          echo "::error::nginx on the web VPS is not serving commit $GITHUB_SHA (Cloudflare challenged the runner, so this was checked from the pulse VPS)."
+          exit 1
 
       - name: Smoke check
         run: |
           # Public pages, plus admin modules that 404'd while deploys were silently skipped:
           # if these load, the legacy js/ tree really was synced. The per-run query string skips
           # any 404 Cloudflare cached for these files while they were missing.
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          challenged="$RUNNER_TEMP/cloudflare-challenged"
+          # Prints curl's -w output for a path through Cloudflare. When Cloudflare answers with its bot challenge, it asks
+          # nginx the same thing from the pulse VPS instead and leaves a marker for the warning at the end.
+          fetch() {
+            local path=$1 format=$2 headers out
+            headers=$(mktemp)
+            out=$(curl -s -D "$headers" -o /dev/null -w "$format" --max-time 20 "https://blogspro.in$path" || true)
+            if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+              touch "$challenged"
+              out=$($SSH "$VPS_USER@$VPS_HOST" "curl -s -o /dev/null -w '$format' --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in$path'" || true)
+            fi
+            printf '%s\n' "$out"
+          }
           for path in / /login.html /js/main.js /js/hil-view.js /js/chart-engine/index.js; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://blogspro.in$path?smoke=$GITHUB_RUN_ID")
+            code=$(fetch "$path?smoke=$GITHUB_RUN_ID" '%{http_code}')
             echo "$path -> $code"
             [ "$code" = 200 ] || { echo "::error::$path returned $code"; exit 1; }
           done
           # nginx puts /admin.html behind an Authentik sign-in, so an anonymous request gets a
           # 302 to the outpost. Accept that or a plain 200; anything else is a broken page.
-          read -r code location < <(curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' --max-time 20 https://blogspro.in/admin.html)
+          read -r code location < <(fetch /admin.html '%{http_code} %{redirect_url}\n')
           echo "/admin.html -> $code $location"
           case "$code" in
             200) ;;
             302) [[ "$location" == https://blogspro.in/outpost.goauthentik.io/* ]] || { echo "::error::/admin.html redirects to an unexpected place: $location"; exit 1; } ;;
             *) echo "::error::/admin.html returned $code"; exit 1 ;;
           esac
+          [ ! -e "$challenged" ] || echo "::warning::Cloudflare challenged the runner during the smoke check, so the challenged paths were checked on nginx from the pulse VPS."
