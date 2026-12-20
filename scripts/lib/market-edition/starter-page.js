@@ -52,17 +52,25 @@ export function commonLastClose(lastPointTimes) {
 }
 
 const DAY_MS = 24 * 3_600_000;
+const SYMBOLS_QUOTED_LIVE = new Set(ROUNDUP_INSTRUMENTS.filter((i) => i.group === 'currencies').map((i) => i.symbol));
+
+/** Midnight ending the day most markets last closed on, or null when no history has points. */
+export function commonCloseCutoff(histories) {
+  const lastTimes = histories.filter((h) => h.points?.length).map((h) => h.points[h.points.length - 1].t);
+  if (!lastTimes.length) return null;
+  const closeDay = new Date(commonLastClose(lastTimes)).toISOString().slice(0, 10);
+  return Date.parse(`${closeDay}T00:00:00Z`) + DAY_MS;
+}
 
 /**
- * Histories cut at the end of the common close day, so a session still in progress (Sydney on a Monday morning,
- * weekend currency quotes) is not shown as a close. Returns new objects; the input is left as it was.
+ * Histories cut at the end of the common close day, so a session still in progress (Sydney on a Monday morning)
+ * is not shown as a close. Currency pairs keep their latest quote: it is the number that matters before the
+ * Indian open, and the table labels it live. Returns new objects; the input is left as it was.
  */
 export function trimToCommonClose(histories) {
-  const lastTimes = histories.filter((h) => h.points?.length).map((h) => h.points[h.points.length - 1].t);
-  if (!lastTimes.length) return histories;
-  const closeDay = new Date(commonLastClose(lastTimes)).toISOString().slice(0, 10);
-  const cutoff = Date.parse(`${closeDay}T00:00:00Z`) + DAY_MS;
-  return histories.map((h) => (h.points?.length ? { ...h, points: h.points.filter((p) => p.t < cutoff) } : h));
+  const cutoff = commonCloseCutoff(histories);
+  if (cutoff === null) return histories;
+  return histories.map((h) => (h.points?.length && !SYMBOLS_QUOTED_LIVE.has(h.symbol) ? { ...h, points: h.points.filter((p) => p.t < cutoff) } : h));
 }
 
 const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
@@ -103,6 +111,7 @@ function assertNoTells(sentences, label) {
  */
 export async function buildStarterPage({ histories: rawHistories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
   const histories = trimToCommonClose(rawHistories);
+  const liveAfter = commonCloseCutoff(rawHistories);
   const groups = buildRoundup(histories);
   const rows = groups.flatMap((g) => g.rows);
   const row = (id) => rows.find((r) => r.id === id);
@@ -138,7 +147,7 @@ ${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}`}
 <p class="lede-note">Each reading pairs what the numbers show with what such a pattern usually means. Neither names a cause for today's moves: that needs a headline, and none is used here.</p>
 ${readings.map((r) => `<div class="reading"><h3>${escapeHtml(r.heading)}</h3><p>${escapeHtml(r.observation)}</p><p class="why"><b>Usual reading.</b> ${escapeHtml(r.inference)}</p></div>`).join('\n')}
 <h2>Global markets</h2>
-${roundupTable(groups, closesById, notes)}
+${roundupTable(groups, closesById, notes, liveAfter)}
 ${aggregatorTableHtml(aggregator)}
 ${monthlyTableHtml(monthly)}
 <h2>Twelve months in four equity markets</h2>
