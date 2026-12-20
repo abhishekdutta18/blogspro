@@ -1,5 +1,17 @@
 [
   {
+    "title": "Bombay HC allows former stockbroker Ketan Parekh to travel abroad",
+    "date": "2026-12-20",
+    "timestamp": 1797733837876,
+    "excerpt": "The Bombay High Court cleared former stockbroker Ketan Parekh to travel overseas for 15 days, overriding a SEBI order. The ruling adds a legal footnote to market sentiment but does not directly affect price movements.",
+    "fileName": "swarm-hourly-1797733836884.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": null
+  },
+  {
     "title": "Europe and US close higher, Indian markets set for modest open",
     "date": "2026-12-19",
     "timestamp": 1797698007061,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides below 25,650 as RBI policy looms, volatility eases",
-    "date": "2026-12-03",
-    "timestamp": 1796294019295,
-    "excerpt": "The Nifty 50 closed at 25,648.50, down 0.95%, while the Sensex fell 1.32% to 83,367.37 amid weak bank and IT stocks. A modest dip in India VIX and mixed sector performance set the stage for the RBI's upcoming policy decision.",
-    "fileName": "swarm-hourly-1796294018528.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
