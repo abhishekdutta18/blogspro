@@ -1,5 +1,17 @@
 [
   {
+    "title": "Indian markets close flat as FPIs buy equity but sell futures",
+    "date": "2026-12-20",
+    "timestamp": 1797762882076,
+    "excerpt": "Indian benchmarks ended the session with marginal gains as domestic flows offset foreign selling in derivatives. The rupee held steady against the dollar while gold declined and Bitcoin traded lower live.",
+    "fileName": "swarm-hourly-1797762881249.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "constructive"
+  },
+  {
     "title": "Bombay HC allows former stockbroker Ketan Parekh to travel abroad",
     "date": "2026-12-20",
     "timestamp": 1797733837876,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe slides, US steadies; Indian markets brace for volatile open",
-    "date": "2026-12-03",
-    "timestamp": 1796315598691,
-    "excerpt": "European equities edged lower while US indices traded flat, setting a cautious tone for India. Domestic indices fell amid weak sector breadth, rising volatility and shifting foreign fund positions, suggesting a muted start tomorrow.",
-    "fileName": "swarm-hourly-1796315597930.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
