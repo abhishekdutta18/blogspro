@@ -16,6 +16,7 @@ import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
 import { runViewBoard } from './view-board.js';
 import { headlinesToText, writeEdition } from './edition-writer.js';
 import { renderEditionBody, renderEditionPage } from './edition-template.js';
+import { fetchBondMarket } from './bond-market.js';
 import { renderSitePage } from './site-page.js';
 import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, keyLevels, levelsToText, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
@@ -104,9 +105,12 @@ const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.qu
 
 /**
  * Builds one edition. `askAI` and `fetchImpl` are injectable for tests.
+ * `readBondsFile` overrides how data/bonds.json is read (tests).
  * Returns the fields the tome generator publishes, plus `renderPage(canonicalUrl)` for the final HTML.
  */
-export async function generateMarketEdition({ askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', render }) {
+export async function generateMarketEdition({
+  askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', readBondsFile, render,
+}) {
   const edition = (editionId && getEdition(editionId)) || resolveEdition(now);
   const timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
@@ -132,8 +136,9 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
   }
 
   // NSE internals and NSDL FPI flows are optional: a failure leaves them out of the data, it never stops the edition.
-  const [markets, histories, headlines, internals, fpi] = await Promise.all([
+  const [equities, bondGroup, histories, headlines, internals, fpi] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period }),
+    fetchBondMarket({ fetchImpl, env, now: now.getTime(), query: edition.period.query, readFile: readBondsFile }),
     fetchHistories({ fetchImpl, ...(isDesk(edition) ? { instruments: DESK_HISTORY_INSTRUMENTS } : {}) }),
     fetchHeadlines({ fetchImpl }),
     fetchNseInternals({ fetchImpl, now }).catch((error) => {
@@ -142,6 +147,7 @@ export async function generateMarketEdition({ askAI, env = process.env, now = ne
     }),
     fetchFpiFlows({ fetchImpl }), // never rejects: logs its reason and gives null
   ]);
+  const markets = [...equities, bondGroup];
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
