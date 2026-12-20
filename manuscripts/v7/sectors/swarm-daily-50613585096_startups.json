@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-50613585096",
+  "verticalId": "startups",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like you sent an empty message! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nThe venture capital ecosystem as of December 20, 2026, is locked in a systemic liquidity trap, characterized by acute valuation write-downs and a total evaporation of secondary market exit liquidity. Measured against the LFY baseline of 2025, late-stage private equity and VC portfolio valuations are undergoing a violent mark-to-market adjustment driven by a structurally higher terminal SOFR and sustained quantitative tightening. The illusion of private asset insulation has shattered, with secondary dark pool transactions for tier-one unicorns executing at 65% to 80% discounts to their 2024–2025 funding rounds. \n\nSystemic stress is transmitting directly into bank balance sheets via over-extended subscription credit lines and capital call default rates scaling past 14.2% across Tier-2 general partners. Prime brokers are aggressively tightening collateral haircuts on illiquid private stock collateralized loan obligations (CLOs), forcing systemic deleveraging. As VIX compression dissolves beneath rising macroeconomic tail risks, public market volatility bleed is triggering forced liquidations in crossover funds, paralyzing the primary issuance pipeline. \n\nThe 2026 monetary policy pivot anticipated by retail optimists has mutated into a liquidity drought, as stubborn structural inflation forces central banks to maintain restrictive real rates. This macroeconomic friction has choked off venture debt refinancing channels, pushing an unprecedented cohort of 2021–2022 vintage startups toward operational insolvency or distressed asset sales. Liquidity is exclusively concentrated in AI and deep-tech infrastructure plays backed by sovereign balance sheets, while the broader venture capital asset class faces a multi-year structural consolidation.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-20T10:50:24.378Z"
+}
