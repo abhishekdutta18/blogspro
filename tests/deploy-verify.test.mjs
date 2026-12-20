@@ -4,12 +4,17 @@ import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildVersionInfo, writeVersionFile } from '../scripts/deploy/write-version.mjs';
-import { fetchLiveCommit, waitForCommit } from '../scripts/deploy/verify-live.mjs';
+import { EXIT_CHALLENGED, exitCodeFor, fetchLiveCommit, waitForCommit } from '../scripts/deploy/verify-live.mjs';
 
 const SHA = 'e04b63629e04b63629e04b63629e04b63629abcd';
 const OLD_SHA = '8b5f2df9a8b5f2df9a8b5f2df9a8b5f2df9a1234';
 
 const jsonResponse = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+// Cloudflare's bot challenge: a 403 whose cf-mitigated header says "challenge".
+const challengeResponse = () => ({
+  ok: false, status: 403, headers: { get: (name) => (name === 'cf-mitigated' ? 'challenge' : null) },
+  json: async () => { throw new Error('html'); },
+});
 
 test('buildVersionInfo rejects anything that is not a full commit SHA', () => {
   assert.throws(() => buildVersionInfo('main'), /40-character/);
@@ -68,4 +73,41 @@ test('waitForCommit fails after the last attempt when the site never serves the 
   assert.equal(result.ok, false);
   assert.equal(result.attempts, 3);
   assert.match(result.reason, /expected e04b63629/);
+});
+
+test('fetchLiveCommit marks a Cloudflare challenge apart from other refusals', async () => {
+  const challenged = await fetchLiveCommit('https://x', SHA, { fetchImpl: async () => challengeResponse() });
+  assert.deepEqual(challenged, { ok: false, challenged: true, reason: 'HTTP 403 (Cloudflare challenge)' });
+
+  const plain403 = await fetchLiveCommit('https://x', SHA, {
+    fetchImpl: async () => ({ ok: false, status: 403, headers: { get: () => null }, json: async () => ({}) }),
+  });
+  assert.deepEqual(plain403, { ok: false, reason: 'HTTP 403' });
+});
+
+test('waitForCommit gives up early when Cloudflare keeps challenging the runner', async () => {
+  const result = await waitForCommit({
+    baseUrl: 'https://x', commit: SHA, attempts: 30, intervalMs: 0,
+    fetchImpl: async () => challengeResponse(), sleep: async () => {}, log: () => {},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.challenged, true);
+  assert.equal(result.attempts, 3);
+});
+
+test('waitForCommit keeps polling when a challenge clears', async () => {
+  const answers = [challengeResponse(), challengeResponse(), jsonResponse({ commit: OLD_SHA }), challengeResponse(), jsonResponse({ commit: SHA })];
+  const result = await waitForCommit({
+    baseUrl: 'https://x', commit: SHA, attempts: 10, intervalMs: 0,
+    fetchImpl: async () => answers.shift(), sleep: async () => {}, log: () => {},
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.attempts, 5);
+});
+
+test('exitCodeFor tells the workflow a challenge apart from a real failure', () => {
+  assert.equal(exitCodeFor({ ok: true }), 0);
+  assert.equal(exitCodeFor({ ok: false, challenged: true }), EXIT_CHALLENGED);
+  assert.equal(exitCodeFor({ ok: false, reason: 'HTTP 502' }), 1);
+  assert.notEqual(EXIT_CHALLENGED, 1);
 });
