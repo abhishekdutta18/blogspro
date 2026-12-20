@@ -48,3 +48,24 @@ test('a failed writer still publishes the starter from the data alone', async ()
   assert.equal(result.snapshot.text.title, result.title);
   assert.match(result.renderPage('https://blogspro.in/x.html'), /<html/i);
 });
+
+// Weekend: equities last closed on Friday, but currency pairs quote around the clock and end on Sunday night.
+const SUNDAY_NOON = Date.UTC(2026, 11, 20, 23, 30);
+const FRIDAY_CLOSE = Date.UTC(2026, 11, 18, 21, 0);
+const fetchOnAWeekend = async (url) => {
+  if (!url.includes('finance.yahoo.com')) return fetchWithHistory(url);
+  const isCurrency = decodeURIComponent(url).includes('=X');
+  const lastAt = isCurrency ? SUNDAY_NOON : FRIDAY_CLOSE;
+  const timestamp = Array.from({ length: 30 }, (_, i) => Math.floor((lastAt - (29 - i) * DAY) / 1000));
+  const close = timestamp.map((_, i) => 100 + i);
+  const result = { meta: { regularMarketPrice: 129, chartPreviousClose: 128, currency: 'USD' }, timestamp, indicators: { quote: [{ close }] } };
+  return { ok: true, json: async () => ({ chart: { result: [result] } }) };
+};
+
+test('the title dates the table by the markets\' last close, not by a currency pair that quotes on Sunday', async () => {
+  const monday = new Date(Date.UTC(2026, 11, 21, 2, 30));
+  const result = await generateStarterEdition({
+    askAI: brokenWriter, env: {}, now: monday, edition: MORNING, timeLabel: '21 Dec 2026, 08:00 IST', fetchImpl: fetchOnAWeekend, render: noPages,
+  });
+  assert.match(result.title, /close of Friday, 18 December 2026$/);
+});

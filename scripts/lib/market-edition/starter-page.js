@@ -36,6 +36,21 @@ const lastYear = (pts) => {
   return pts.slice(first > 0 ? first - 1 : Math.max(first, 0));
 };
 
+/**
+ * The timestamp the page is dated by: the last point of the day most instruments end on. The latest point overall
+ * is wrong at weekends, when currency pairs and a market that has just opened in Sydney end on Sunday night while
+ * every equity index last closed on Friday. Ties go to the later day.
+ */
+export function commonLastClose(lastPointTimes) {
+  const byDay = new Map();
+  for (const t of lastPointTimes) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    const entry = byDay.get(day) ?? { count: 0, t: 0 };
+    byDay.set(day, { count: entry.count + 1, t: Math.max(entry.t, t) });
+  }
+  return [...byDay.entries()].sort(([dayA, a], [dayB, b]) => b.count - a.count || (dayB > dayA ? 1 : -1))[0][1].t;
+}
+
 const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
 
 function yieldsTableHtml({ heading, note, periodLabel, rows }) {
@@ -86,7 +101,7 @@ export async function buildStarterPage({ histories, monthly = [], aggregator = [
   assertNoTells(readings.flatMap((r) => [r.observation, r.inference]), 'Readings');
   assertNoTells(facts, 'Fact sentences');
 
-  const latest = Math.max(...[...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
+  const latest = commonLastClose([...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
   const dateLabel = new Date(latest).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const kpi = KPI_IDS.map(row).filter(Boolean).map((r) => {
     const cell = changeCell(r.day, r.kind, 'day').replace(/^<td class="chg"[^>]*style="[^"]*color:([^;"]+)[^"]*">/, '<small style="color:$1">').replace('</td>', '</small>');
