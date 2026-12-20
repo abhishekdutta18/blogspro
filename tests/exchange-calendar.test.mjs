@@ -5,17 +5,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CALENDAR_YEARS, EXCHANGES, exchangeStatus, tradingCalendarText, zonedTimeToUtc,
+  EXCHANGES, exchangeStatus, nseHolidayMap, tradingCalendarText, zonedTimeToUtc,
 } from '../scripts/lib/market-edition/exchange-calendar.js';
+import { NSE_HOLIDAYS } from '../scripts/lib/market-edition/market-holidays.js';
 import { INSTRUMENT_GROUPS, marketStatus, snapshotToText } from '../scripts/lib/market-edition/market-data.js';
 import { HOME_INSTRUMENTS, buildHomeMarkets } from '../scripts/lib/market-edition/home-markets.js';
 
 const ist = (y, mo, d, h, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) - 330 * 60 * 1000;
 
-test('NSE on Guru Nanak Jayanti (24 Nov 2026) is a holiday between the 23 Nov and 25 Nov sessions', () => {
+test('NSE on Prakash Gurpurb Sri Guru Nanak Dev (24 Nov 2026) is a holiday between the 23 Nov and 25 Nov sessions', () => {
   const s = exchangeStatus('NSE', ist(2026, 11, 24, 16, 2));
   assert.equal(s.state, 'holiday');
-  assert.equal(s.holiday, 'Guru Nanak Jayanti');
+  assert.equal(s.holiday, 'Prakash Gurpurb Sri Guru Nanak Dev');
   assert.equal(s.lastSession, '2026-11-23');
   assert.equal(s.nextSession, '2026-11-25');
 });
@@ -68,7 +69,7 @@ test('holiday data: weekdays only, inside the covered years, early closes inside
   for (const ex of Object.values(EXCHANGES)) {
     for (const [day, name] of Object.entries(ex.holidays)) {
       assert.match(day, /^\d{4}-\d{2}-\d{2}$/);
-      assert.ok(CALENDAR_YEARS.includes(Number(day.slice(0, 4))), `${ex.id} ${day} outside covered years`);
+      assert.ok(ex.years.includes(Number(day.slice(0, 4))), `${ex.id} ${day} outside covered years`);
       assert.ok(![0, 6].includes(new Date(`${day}T12:00:00Z`).getUTCDay()), `${ex.id} ${day} (${name}) is a weekend`);
     }
     for (const close of Object.values(ex.earlyCloses || {})) {
@@ -76,6 +77,19 @@ test('holiday data: weekdays only, inside the covered years, early closes inside
     }
   }
   assert.equal(Object.keys(EXCHANGES.NSE.holidays).length, 15, 'NSE 2026: 15 weekday holidays');
+});
+
+test('NSE holidays come from market-holidays.js, the list the daily report and the NSE circular job keep', () => {
+  const expected = Object.fromEntries(Object.values(NSE_HOLIDAYS).flat().map((h) => [h.date, h.name]));
+  assert.deepEqual({ ...EXCHANGES.NSE.holidays }, expected);
+  assert.deepEqual(EXCHANGES.NSE.years, Object.keys(NSE_HOLIDAYS).map(Number));
+});
+
+test('a year loaded from the NSE circular counts as known for NSE only', () => {
+  const map = nseHolidayMap({ 2027: [{ date: '2027-01-26', name: 'Republic Day' }] });
+  assert.deepEqual(map, { '2027-01-26': 'Republic Day' });
+  assert.ok(Object.isFrozen(map));
+  for (const ex of Object.values(EXCHANGES).filter((e) => e.id !== 'NSE')) assert.deepEqual(ex.years, [2026], ex.id);
 });
 
 test('every equity and rates instrument names an exchange; 24-hour markets do not', () => {
@@ -87,7 +101,7 @@ test('every equity and rates instrument names an exchange; 24-hour markets do no
 test('marketStatus: a fresh quote on a holiday is not "live"', () => {
   const now = ist(2026, 11, 24, 16, 2);
   const quote = { exchange: 'NSE', asOf: now - 5 * 60 * 1000, exchangeTz: 'Asia/Kolkata' };
-  assert.equal(marketStatus(quote, now), 'closed today for Guru Nanak Jayanti, last session Mon 23 Nov');
+  assert.equal(marketStatus(quote, now), 'closed today for Prakash Gurpurb Sri Guru Nanak Dev, last session Mon 23 Nov');
   assert.equal(marketStatus({ ...quote, asOf: ist(2026, 11, 25, 15, 30) }, ist(2026, 11, 25, 22)), 'closed for the day, last session Wed 25 Nov');
   assert.equal(marketStatus({ exchange: 'NYSE', asOf: ist(2026, 11, 25, 21, 50), exchangeTz: 'America/New_York' }, ist(2026, 11, 25, 22)), 'live');
 });
@@ -96,7 +110,7 @@ test('the prompt data starts with the trading calendar and the rule for closed m
   const now = ist(2026, 11, 24, 16, 2);
   const text = tradingCalendarText(now);
   assert.match(text, /^TRADING CALENDAR \(24 Nov 2026, 16:02 IST\):/);
-  assert.match(text, /- NSE\/BSE \(India\): closed today for Guru Nanak Jayanti\. Last session Mon 23 Nov; next session Wed 25 Nov, 09:15–15:30 IST\./);
+  assert.match(text, /- NSE\/BSE \(India\): closed today for Prakash Gurpurb Sri Guru Nanak Dev\. Last session Mon 23 Nov; next session Wed 25 Nov, 09:15–15:30 IST\./);
   assert.match(text, /- NYSE\/Nasdaq \(US\): opens 20:00 IST \(09:30 New York\), closes 02:30 IST\./);
   assert.match(text, /never describe it as moving today/);
   assert.match(snapshotToText([], now), /^TRADING CALENDAR/);

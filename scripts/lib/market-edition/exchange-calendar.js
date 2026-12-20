@@ -4,13 +4,20 @@
  * (Yahoo can stamp a fresh time on an unchanged price), so the editions ask this calendar whether a market
  * traded, and every prompt carries the result so the writer never describes a closed market as moving.
  *
- * Holidays are per calendar year. 2026 dates up to 26 Nov were checked against the exchanges' daily bars
- * (weekdays with no bar); the rest come from the exchanges' published 2026 calendars. A year missing from
- * CALENDAR_YEARS is reported (`calendarKnown: false`) and weekday hours are used: add the next year's lists
- * when the exchanges publish them (NSE usually in December).
+ * Holidays are per calendar year. NSE's come from market-holidays.js (the circular's list, plus any year the
+ * nse-holidays job loads into data/nse-holidays.json), the same list the daily report's run gate uses. The other
+ * exchanges' 2026 dates up to 26 Nov were checked against their daily bars (weekdays with no bar); the rest come
+ * from their published 2026 calendars. A year missing from an exchange's `years` is reported
+ * (`calendarKnown: false`) and weekday hours are used: add the next year's lists when the exchanges publish them.
  */
+import { NSE_HOLIDAYS } from './market-holidays.js';
 
+/** Years whose holiday lists are written out below, for every exchange except NSE. */
 export const CALENDAR_YEARS = Object.freeze([2026]);
+
+/** market-holidays.js's { YYYY: [{ date, name }] } as the calendar's { date: name }; frozen. */
+export const nseHolidayMap = (byYear) =>
+  Object.freeze(Object.fromEntries(Object.values(byYear).flat().map((h) => [h.date, h.name])));
 
 const NYSE_HOLIDAYS = Object.freeze({
   '2026-01-01': "New Year's Day", '2026-01-19': 'Martin Luther King Jr. Day', '2026-02-16': "Washington's Birthday",
@@ -20,19 +27,14 @@ const NYSE_HOLIDAYS = Object.freeze({
 });
 const NYSE_EARLY_CLOSES = Object.freeze({ '2026-11-27': '13:00', '2026-12-24': '13:00' });
 
-const exchange = (e) => Object.freeze({ earlyCloses: {}, ...e });
+const exchange = (e) => Object.freeze({ earlyCloses: {}, years: CALENDAR_YEARS, ...e });
 
 /** Exchanges by id. `sessions` are local [open, close] pairs (two pairs = lunch break); times are 'HH:MM'. */
 export const EXCHANGES = Object.freeze({
   NSE: exchange({
     id: 'NSE', name: 'NSE/BSE (India)', timeZone: 'Asia/Kolkata', city: 'Mumbai', sessions: [['09:15', '15:30']],
-    holidays: Object.freeze({
-      '2026-01-26': 'Republic Day', '2026-03-03': 'Holi', '2026-03-26': 'Shri Ram Navami',
-      '2026-03-31': 'Shri Mahavir Jayanti', '2026-04-03': 'Good Friday', '2026-04-14': 'Dr. Baba Saheb Ambedkar Jayanti',
-      '2026-05-01': 'Maharashtra Day', '2026-05-28': 'Bakri Id', '2026-06-26': 'Muharram', '2026-09-14': 'Ganesh Chaturthi',
-      '2026-10-02': 'Mahatma Gandhi Jayanti', '2026-10-20': 'Dussehra', '2026-11-10': 'Diwali Balipratipada',
-      '2026-11-24': 'Guru Nanak Jayanti', '2026-12-25': 'Christmas',
-    }),
+    holidays: nseHolidayMap(NSE_HOLIDAYS),
+    years: Object.freeze(Object.keys(NSE_HOLIDAYS).map(Number)),
   }),
   NYSE: exchange({
     id: 'NYSE', name: 'NYSE/Nasdaq (US)', timeZone: 'America/New_York', city: 'New York', sessions: [['09:30', '16:00']],
@@ -142,7 +144,7 @@ export function exchangeStatus(id, ms) {
   if (!ex) throw new Error(`Unknown exchange "${id}"`);
   const { date, minutes } = localParts(ms, ex.timeZone);
   const base = {
-    id, name: ex.name, date, calendarKnown: CALENDAR_YEARS.includes(Number(date.slice(0, 4))),
+    id, name: ex.name, date, calendarKnown: ex.years.includes(Number(date.slice(0, 4))),
     lastSession: stepTradingDay(ex, date, -1), nextSession: stepTradingDay(ex, date, 1),
   };
   if (isWeekend(date)) return { ...base, state: 'weekend' };
