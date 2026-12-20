@@ -75,11 +75,11 @@ test('a repairable tell (em dash) is fixed in place without a second call', asyn
 });
 
 test('a hype verb cannot be repaired, so it is sent back once with the phrase named', async () => {
-  const hype = [{ heading: 'What moved', paragraphs: [para('The S&P 500 surged 2.85% to 7,173.04.')] }, ...good.slice(1)];
+  const hype = [{ heading: 'What moved', paragraphs: [para('The S&P 500 is skyrocketing, up 2.85% to 7,173.04.')] }, ...good.slice(1)];
   const prompts = [];
   const note = await writeStarter({ ...ctx, askAI: async (p) => { prompts.push(p); return reply(prompts.length === 1 ? hype : good); } });
   assert.equal(prompts.length, 2);
-  assert.match(prompts[1], /without these phrases: "surged"/);
+  assert.match(prompts[1], /without these phrases: "skyrocketing"/);
   assert.equal(note.dropped.length, 0);
 });
 

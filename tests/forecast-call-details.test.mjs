@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseJsonl, callDetails, STATUS } from '../frontend/src/lib/scorecard-calls.js';
+import { parseJsonl, callDetails, filterCalls, typeCounts, STATUS, CALL_TYPE } from '../frontend/src/lib/scorecard-calls.js';
 
 const MADE = Date.parse('2026-12-17T01:31:00Z');
 const daily = (over = {}) => ({
@@ -98,4 +98,28 @@ test('rows are newest first, waiting calls after graded ones of the same age, an
 
 test('a call whose instrument is not a plain symbol is dropped, not shown', () => {
   assert.deepEqual(callDetails([daily({ instrument: '<img src=x>' })], []), []);
+});
+
+test('each row carries the type of its call: daily price forecast, monthly macro forecast or briefing stance', () => {
+  const rows = callDetails([daily(), macro(), stance()], []);
+  const byId = Object.fromEntries(rows.map((r) => [r.id, r.type]));
+  assert.equal(byId['forecast:daily:NSE:NIFTY:2026-12-16:1'], CALL_TYPE.daily);
+  assert.equal(byId['forecast:macro:cpi:2026-11:3'], CALL_TYPE.macro);
+  assert.equal(byId['briefing:a.html'], CALL_TYPE.stance);
+});
+
+test('filterCalls narrows by type and status together, and "all" leaves a dimension open', () => {
+  const d = daily({ id: 'd' });
+  const m = macro({ id: 'm' });
+  const s = stance({ id: 's' });
+  const rows = callDetails([d, m, s], [grade('d'), grade('s')]);
+  assert.equal(filterCalls(rows, { type: 'all', status: 'all' }).length, 3);
+  assert.deepEqual(filterCalls(rows, { type: CALL_TYPE.daily }).map((r) => r.id), ['d']);
+  assert.deepEqual(filterCalls(rows, { type: 'all', status: STATUS.waiting }).map((r) => r.id), ['m']);
+  assert.deepEqual(filterCalls(rows, { type: CALL_TYPE.macro, status: STATUS.hit }), []);
+});
+
+test('typeCounts counts rows per type', () => {
+  const rows = callDetails([daily({ id: 'a' }), daily({ id: 'b' }), stance({ id: 'c' })], []);
+  assert.deepEqual(typeCounts(rows), { [CALL_TYPE.daily]: 2, [CALL_TYPE.stance]: 1 });
 });

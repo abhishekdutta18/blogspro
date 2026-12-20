@@ -6,8 +6,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nssYield } from '../scripts/lib/home-bonds/ccil.js';
-import { BOND_GROUP_ID, fetchBondMarket, indiaBondRows, loadIndiaBonds } from '../scripts/lib/market-edition/bond-market.js';
-import { snapshotToText } from '../scripts/lib/market-edition/market-data.js';
+import { BOND_GROUP_ID, US_TREASURIES, fetchBondMarket, indiaBondRows, loadIndiaBonds } from '../scripts/lib/market-edition/bond-market.js';
+import { isYieldQuote, moveText, quoteUnit, snapshotToText } from '../scripts/lib/market-edition/market-data.js';
 import { renderEditionBody } from '../scripts/lib/market-edition/edition-template.js';
 
 const LATEST = { b0: 7.3485, b1: -1.9009, b2: 4.5822, b3: 2.9311, t1: 20, t2: 2.0796 };
@@ -105,4 +105,13 @@ test('yields reach the prompt in % and bp, never as a percent change of a yield'
   assert.match(html, /<caption>Government bond yields/);
   assert.match(html, /<td>7\.26%<\/td><td class="up">\+4\.2 bp<\/td>/);
   assert.match(html, /India 10Y minus US 10Y: \+305 bp/);
+});
+
+test('every US Treasury in the bond group reads its move in basis points', () => {
+  for (const { symbol } of US_TREASURIES) {
+    const q = { symbol, price: 4.2, change: 0.05, changePct: 1.2 };
+    assert.equal(isYieldQuote(q), true, symbol);
+    assert.equal(quoteUnit(q), '% yield', symbol);
+    assert.equal(moveText(q), '+5 bp', symbol);
+  }
 });

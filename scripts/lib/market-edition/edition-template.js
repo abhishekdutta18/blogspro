@@ -4,7 +4,7 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { PERIODS, formatLastTrade, latestQuoteTime, quotesBySymbol, withLatestClose } from './market-data.js';
+import { PERIODS, formatLastTrade, latestQuoteTime, moveText, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
@@ -36,7 +36,7 @@ function quoteRow(q) {
   if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="3" class="na">Unavailable</td></tr>`;
   const dir = direction(q.change);
   return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}</td>` +
-    `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${signed(q.changePct, '%')}</td></tr>`;
+    `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${moveText(q)?.replace('-', '−') ?? '—'}</td></tr>`;
 }
 
 function yieldRow(q) {

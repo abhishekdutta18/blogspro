@@ -61,9 +61,12 @@ export const INSTRUMENT_GROUPS = Object.freeze([
 
 // Index levels are points; Yahoo still reports the listing currency for them (INR for ^NSEI), which led editions to
 // write "Nifty at 25,819 rupees". Instruments that are not indices carry their own `unit` above.
-const UNIT_BY_SYMBOL = Object.freeze(
-  Object.fromEntries(INSTRUMENT_GROUPS.flatMap((g) => g.instruments).filter((i) => i.unit).map((i) => [i.symbol, i.unit])),
-);
+// US Treasury yields are listed in bond-market.js (which imports this file), so their unit is declared here.
+export const TREASURY_YIELD_SYMBOLS = Object.freeze(['^IRX', '^FVX', '^TNX', '^TYX']);
+const UNIT_BY_SYMBOL = Object.freeze({
+  ...Object.fromEntries(INSTRUMENT_GROUPS.flatMap((g) => g.instruments).filter((i) => i.unit).map((i) => [i.symbol, i.unit])),
+  ...Object.fromEntries(TREASURY_YIELD_SYMBOLS.map((symbol) => [symbol, '% yield'])),
+});
 
 /**
  * The unit a quote's price is in: the instrument's declared unit, "points" for an index, else its currency.
@@ -76,6 +79,25 @@ export function quoteUnit(quote) {
   if (UNIT_BY_SYMBOL[symbol]) return UNIT_BY_SYMBOL[symbol];
   if (symbol.startsWith('^')) return 'points';
   return quote.currency || '';
+}
+
+const BASIS_POINTS = 100;
+
+/** True for a yield quote, whose change is a difference in percentage points and reads in basis points. */
+export const isYieldQuote = (quote) => quote.kind === 'yield' || quoteUnit(quote) === '% yield';
+
+/**
+ * A quote's day move as text: "+8 bp" for a yield (percentage-point change times 100), "+1.16%" otherwise, or
+ * null when the change is unknown. A yield's "% change" (4.90 up 1.16%) means nothing to a reader.
+ */
+export function moveText(quote, digits = 2) {
+  if (!Number.isFinite(quote.changePct)) return null;
+  const sign = (v) => (v > 0 ? '+' : v < 0 ? '-' : '');
+  if (isYieldQuote(quote)) {
+    const bp = Math.round(Math.abs(quote.change) * BASIS_POINTS); // symmetric: Math.round(-12.5) would give -12
+    return `${bp === 0 ? '' : sign(quote.change)}${bp} bp`;
+  }
+  return `${sign(quote.changePct)}${Math.abs(quote.changePct).toFixed(digits)}%`;
 }
 
 /** A positive finite number, else null (Yahoo reports an unknown day high/low as 0). */
@@ -356,7 +378,7 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
       const lines = group.quotes.map((q) => {
         if (!q.ok) return `- ${q.name}: unavailable`;
         if (q.kind === 'yield') return yieldLine(q, now, period);
-        const move = q.changePct === null ? 'change n/a' : `${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}% ${period.text}`;
+        const move = q.changePct === null ? 'change n/a' : `${moveText(q)} ${period.text}`;
         return `- ${q.name}: ${q.price.toFixed(2)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
       });
       return [`${group.title}:`, ...lines, ...(group.notes || []).map((n) => `- ${n}`)].join('\n');
