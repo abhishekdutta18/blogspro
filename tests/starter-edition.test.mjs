@@ -4,7 +4,6 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 import { generateStarterEdition } from '../scripts/lib/market-edition/starter-edition.js';
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
 
@@ -29,8 +28,8 @@ const refuseAll = async () => ({ ok: false, status: 503 });
 const noPages = async () => '<html></html>';
 const brokenWriter = async () => { throw new Error('FLEET_EXHAUSTION_PERMANENT'); };
 
-test('the morning edition asks for the starter layout', () => {
-  assert.equal(MORNING.layout, 'starter');
+test('the starter is rolled back: the morning edition uses the standard layout', () => {
+  assert.equal(MORNING.layout, undefined);
 });
 
 test('too few instruments with history hands back to the standard morning edition (null)', async () => {
@@ -41,11 +40,10 @@ test('too few instruments with history hands back to the standard morning editio
 });
 
 test('a failed writer still publishes the starter from the data alone', async () => {
-  const result = await generateMarketEdition({ askAI: brokenWriter, env: {}, now: NOW, editionId: 'morning', fetchImpl: fetchWithHistory, render: noPages });
-  assert.equal(result.edition.id, 'morning');
+  const result = await generateStarterEdition({ askAI: brokenWriter, env: {}, now: NOW, edition: MORNING, timeLabel: '18 Dec 2026, 08:00 IST', fetchImpl: fetchWithHistory, render: noPages });
   assert.equal(result.hasCommentary, false);
-  assert.match(result.final, /Global markets/);
-  assert.match(result.final, /Reading the data/);
+  assert.match(result.body, /Global markets/);
+  assert.match(result.body, /Reading the data/);
   assert.match(result.title, /^Morning starter/);
   assert.equal(result.snapshot.text.title, result.title);
   assert.match(result.renderPage('https://blogspro.in/x.html'), /<html/i);

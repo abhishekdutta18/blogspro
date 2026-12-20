@@ -14,8 +14,8 @@ export const EDITIONS = Object.freeze([
     id: 'morning',
     hourIst: 8,
     label: 'Morning brief',
-    // Starter layout (starter-edition.js); if its data is too thin the standard morning brief is built instead.
-    layout: 'starter',
+    // Rolled back to the standard morning brief. The starter (starter-edition.js) stays in the tree but is off:
+    // set `layout: 'starter'` here to turn it on again.
     focus:
       'Pre-market setup for India. Lead with how US and European markets last closed and how Asia is trading (or last closed), ' +
       'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). End with the events and data due today.',
