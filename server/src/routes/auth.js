@@ -133,6 +133,9 @@ function finishSignIn(ctx, identity) {
   redirect(ctx.res, '/login.html', [startSession(ctx, user), clearStateCookie()]);
 }
 
+/** The only pages sign-in may return to, so `next` cannot become an open redirect. */
+const AUTHENTIK_DESTINATIONS = new Set(['/admin.html', '/stock.html']);
+
 /**
  * GET /auth/login/authentik — nginx has already authenticated this request with Authentik.
  * Only the admin group is let in, so no other Authentik account can claim a site account by
@@ -145,7 +148,8 @@ function authentikSignIn(ctx) {
   if (!isValidEmail(email)) return oauthFail(ctx, 'no_email');
   const { id } = verifiedAccount(ctx, { email, name, provider: 'authentik' });
   const user = ctx.users.update(id, { role: 'admin' });
-  redirect(ctx.res, '/stock.html', [startSession(ctx, user)]);
+  const next = ctx.url.searchParams.get('next');
+  redirect(ctx.res, AUTHENTIK_DESTINATIONS.has(next) ? next : '/stock.html', [startSession(ctx, user)]);
 }
 
 /**

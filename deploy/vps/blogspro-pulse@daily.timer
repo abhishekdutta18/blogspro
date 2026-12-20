@@ -1,8 +1,9 @@
 [Unit]
-Description=BlogsPro daily article (00:00 UTC / 05:30 IST)
+Description=BlogsPro daily strategy report, weekdays (08:30 IST pre-open, 12:00 IST midday)
 
 [Timer]
-OnCalendar=*-*-* 00:00:00 UTC
+OnCalendar=Mon..Fri *-*-* 08:30:00 Asia/Kolkata
+OnCalendar=Mon..Fri *-*-* 12:00:00 Asia/Kolkata
 AccuracySec=1min
 Persistent=true
 

@@ -33,6 +33,7 @@ export const siteConfig: SiteConfig = {
   ],
   nav: [
     { label: 'Briefings', href: '/briefings.html' },
+    { label: 'Forecast', href: '/forecast.html' },
     { label: 'Research', href: '/#research' },
     { label: 'India macro', href: '/#policy' },
     { label: 'Markets', href: '/#markets' },

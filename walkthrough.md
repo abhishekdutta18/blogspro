@@ -4,7 +4,7 @@ I have resolved a critical issue in the newly modularized frontend architecture 
 
 ## Changes
 
-### [js/init.js](file:///Users/nandadulaldutta/Documents/New%20project/blogspro/js/init.js)
+### [js/init.js](js/init.js)
 - Removed redundant `const` declarations for `k` and `symU` inside the `loadUpstoxMarketData` loop. 
 - These variables were already declared at the top of the loop, and the re-declaration caused the script to fail during parsing.
 

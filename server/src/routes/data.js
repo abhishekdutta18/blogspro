@@ -6,6 +6,7 @@ import { HttpError, readJson, sendJson, clientIp } from '../http.js';
 import { canRead, canWrite, isValidCollection, PUBLIC_COLLECTIONS } from '../permissions.js';
 import { toPublicUser, ROLES, REQUESTABLE_ROLES, isValidEmail } from '../users.js';
 import { profileFields } from './auth.js';
+import { handleSwarm } from './swarm.js';
 
 /** The longest id is a subscriber's, which is their email address. */
 const MAX_ID = 254;
@@ -85,7 +86,11 @@ async function privateData(ctx) {
   const { collection, id } = parsePath(ctx.url.pathname, '/api/data/');
   const isWrite = method !== 'GET';
 
-  // POST /api/data/<col>/<action> is a pipeline action (swarm, newsletter); not on the VPS yet.
+  if (collection === 'swarm' && method === 'POST' && id) {
+    if (!canWrite(ctx.user, collection, id)) throw new HttpError(403, 'Forbidden');
+    return handleSwarm(ctx, id);
+  }
+  // Any other POST /api/data/<col>/<action> is a pipeline action (newsletter); not on the VPS yet.
   if (method === 'POST' && id) throw new HttpError(501, `"${id}" on ${collection} has not moved to the VPS yet.`);
   const allowed = isWrite ? canWrite(ctx.user, collection, id) : canRead(ctx.user, collection, id);
   if (!allowed) throw new HttpError(ctx.user ? 403 : 401, 'Forbidden');

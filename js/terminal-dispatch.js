@@ -6,29 +6,26 @@ import { showToast, slugify } from './config.js'; // config.js is likely in publ
 import { mountDashboardChart } from './dashboard-charts.js';
 import { renderAuditList, bindAuditActions } from './hil-view.js';
 import { renderNewsfeedEntry, renderDispatchStatus } from './dispatch-view.js';
+import { runFinishedSince } from './swarm-status.js';
 
 let dispatchTimerInterval = null;
 let dispatchStartTime = null;
 let dispatchSafetyTimeout = null;
 let activePollToken = 0;
-
-const GH_OWNER = 'abhishekdutta18';
-const GH_REPO = 'blogspro';
-const GH_BRANCH = 'main';
-const GH_WORKFLOW = 'manual-dispatch.yml';
-const GH_ACTIONS_URL = `https://github.com/${GH_OWNER}/${GH_REPO}/actions/workflows/${GH_WORKFLOW}`;
+/** Telemetry statuses that mean the run ended badly. */
+const FAILED_STATUSES = new Set(['error', 'failed', 'failure']);
 
 function padZero(num) {
   return String(num).padStart(2, '0');
 }
 
 /**
- * DISPATCH SWARM (V5.4 Durable Inngest)
- * Triggers the Pulse orchestrator via the secure Auth Proxy.
+ * DISPATCH SWARM
+ * Asks the API server to start a pulse run (hourly, daily or weekly) on the content VPS.
  */
 export async function dispatchSwarm(frequency = 'daily') {
   const statusEl = document.getElementById('swarmDispatchStatus');
-  const btnId = frequency === 'daily' ? 'btnDispatchDaily' : (frequency === 'weekly' ? 'btnDispatchWeekly' : 'btnDispatchManual');
+  const btnId = frequency === 'daily' ? 'btnDispatchDaily' : 'btnDispatchWeekly';
   const btn = document.getElementById(btnId);
 
   if (btn) {
@@ -42,7 +39,7 @@ export async function dispatchSwarm(frequency = 'daily') {
   if (statusEl) statusEl.textContent = `Initializing node cluster for ${frequency} research cascade...`;
 
   try {
-    const data = await api.data.swarm.dispatch(frequency);
+    await api.data.swarm.dispatch({ frequency });
     showToast(`Swarm ${frequency} dispatch successful!`, 'success');
     if (statusEl) statusEl.innerHTML = `<span style="color:var(--gold)">🛰 Swarm Active</span>: Propagation started. Monitor the Reinforcement Ledger below.`;
     
@@ -56,8 +53,8 @@ export async function dispatchSwarm(frequency = 'daily') {
     setTimeout(() => {
       if (btn) {
         btn.disabled = false;
-        const icons = { daily: '🛰', weekly: '📚', manual: '🏗' };
-        const labels = { daily: 'Dispatch Daily (Pulse)', weekly: 'Dispatch Weekly (Tome)', manual: 'Manual Heavy Research' };
+        const icons = { daily: '🛰', weekly: '📚' };
+        const labels = { daily: 'Dispatch Daily (Pulse)', weekly: 'Dispatch Weekly (Tome)' };
         btn.innerHTML = `<span>${icons[frequency]}</span> ${labels[frequency]}`;
       }
     }, 3000);
@@ -127,7 +124,7 @@ export async function triggerTerminalDispatch() {
   }
 
   try {
-    await api.data.swarm.triggerGithub({ frequency: 'weekly' });
+    await api.data.swarm.dispatch({ frequency: 'weekly' });
     showToast('Weekly dispatch triggered successfully!', 'success');
     startDispatchTimer();
     pollDispatchStatus();
@@ -205,14 +202,14 @@ export async function initSwarmMonitoring() {
   if (!newsfeed) return;
 
   try {
-    const data = await api.data.swarm.telemetry();
+    const data = await api.data.swarm.telemetry({});
     if (data) {
        const history = data.history || [];
        if (history.length > 0) {
           appendToNewsfeed("SYNC", `Resuming historical log. ${history.length} events recovered.`);
           history.forEach(log => appendToNewsfeed(log.stage || "PULSE", log.message));
        }
-       if (data.active || data.stage) {
+       if (data.active) {
           appendToNewsfeed("SYNC", "Detected active swarm run. Subscribing to live telemetry...");
           pollDispatchStatus();
        }
@@ -226,9 +223,9 @@ window.initSwarmMonitoring = initSwarmMonitoring;
 export async function triggerManualArchive() {
   showToast('Initiating deep ledger archival...', 'info');
   try {
-    const data = await api.data.swarm.archive();
+    const data = await api.data.swarm.archive({});
     if (data && data.success) {
-      showToast('Archival completed. Records moved to deep storage.', 'success');
+      showToast(`Archival completed. ${data.moved} record${data.moved === 1 ? '' : 's'} moved to the archive.`, 'success');
       appendToNewsfeed('ARCHIVE', 'V7.0 Perpetual Archiving Successful. 90-day window enforced.');
     } else {
       throw new Error(data.message || 'Archival failed');
@@ -245,12 +242,7 @@ async function pollDispatchStatus() {
   const pollToken = ++activePollToken;
   const fillEl = document.getElementById('dispatchFill');
   const statusEl = document.getElementById('dispatchStatusText');
-  const linkEl = document.getElementById('dispatchRunLink');
-
-  if (linkEl) {
-    linkEl.href = GH_ACTIONS_URL;
-    linkEl.style.display = 'inline-block';
-  }
+  const startedAt = Date.now();
 
   let isSwarmDone = false;
   let pollCount = 0;
@@ -260,16 +252,18 @@ async function pollDispatchStatus() {
     pollCount++;
 
     try {
-      const data = await api.data.swarm.telemetry();
+      const data = await api.data.swarm.telemetry({});
       if (data) {
-        const latestJob = Object.values(data).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))[0];
+        const latestJob = data.latest;
         if (latestJob) {
           if (statusEl) statusEl.innerHTML = renderDispatchStatus(latestJob.stage, latestJob.message);
           appendToNewsfeed(latestJob.stage, latestJob.message);
-          const stages = { 'START': 5, 'INIT': 10, 'RESEARCH': 40, 'DRAFTING': 80, 'COMPLETE': 100, 'SUCCESS': 100 };
-          const progress = stages[latestJob.stage] || 10;
-          if (fillEl) fillEl.style.width = `${progress}%`;
-          if (latestJob.stage === 'COMPLETE' || latestJob.stage === 'SUCCESS') isSwarmDone = true;
+          isSwarmDone = runFinishedSince(data, startedAt);
+          if (isSwarmDone) {
+            stopDispatchTimer(!FAILED_STATUSES.has(latestJob.status));
+            return;
+          }
+          if (fillEl) fillEl.style.width = '40%';
         }
       }
     } catch (e) { console.warn('Telemetry poll error:', e); }
@@ -294,14 +288,14 @@ function stopDispatchTimer(success) {
     fillEl.style.background = success ? 'var(--emerald)' : '#fca5a5';
   }
   if (statusEl) {
-    statusEl.innerHTML = success ? '✅ Successfully completed and deployed!' : '❌ Pipeline failed! Please check logs.';
+    statusEl.innerHTML = success ? '✅ Run finished.' : '❌ Run failed. Check the activity log.';
     statusEl.style.color = success ? 'var(--emerald)' : '#fca5a5';
   }
   if (btn) {
     btn.disabled = false;
     btn.innerHTML = '⚡ Trigger Weekly Pipeline';
   }
-  if (success) showToast('Masterpiece Generation Completed!', 'success');
+  if (success) showToast('Pulse run finished.', 'success');
 }
 
 window.triggerTerminalDispatch = triggerTerminalDispatch;

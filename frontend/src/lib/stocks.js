@@ -181,7 +181,8 @@ function priceSpec(stock, window) {
   return {
     series: [{ cls: 'lc-accent', points, end: true }],
     yFormat: formatAxis,
-    hover: points.map(([x, close]) => ({ x, y: close, title: formatInr(close), detail: window.priceDetail(x) })),
+    hover: points.map(([x, close]) => ({ x, y: close, series: stock.symbol, xLabel: window.at(x), value: formatInr(close), title: formatInr(close), detail: window.priceDetail(x) })),
+    meta: { title: `${stock.name} (${stock.symbol}) ${window.unit}`, units: 'INR', source: 'Yahoo Finance (NSE prices)', xHeader: 'time' },
     label: points.length
       ? `${stock.name}: ${points.length} ${window.unit} from ${window.at(points[0][0])}, last ${formatInr(points.at(-1)[1])}.`
       : `${stock.name}: no prices for this range yet.`,
@@ -206,7 +207,9 @@ function compareSpec(stock, other, window) {
       x, y: v,
       title: `${stock.symbol} ${formatIndex(v)} · ${other.symbol} ${atB.has(x) ? formatIndex(atB.get(x)) : '—'}`,
       detail: `${window.at(x)}, both rebased to 100 ${since}`,
+      xLabel: window.at(x), value: formatIndex(v),
     })),
+    meta: { title: `${stock.symbol} against ${other.symbol}, rebased to 100`, units: 'index, 100 at the start of the window (main stock shown)', source: 'Yahoo Finance (NSE prices)', xHeader: 'time' },
     label: `${stock.name} against ${other.name}, both rebased to 100 ${since}: `
       + `${stock.symbol} ends at ${formatIndex(pa.at(-1)[1])}, ${other.symbol} at ${formatIndex(pb.at(-1)[1])}.`,
   };

@@ -136,8 +136,9 @@ test('sessionQuote widens the range to include the latest price', () => {
 
 test('sessionQuote falls back to the last daily bar when the intraday window has no bars yet', () => {
   // Gold on a Sunday: range=1d points at the session that has not opened, so the previous close equals the price.
-  const empty = quote({ price: 3783.3, prevClose: 3783.3, change: 0, changePct: 0, open: null, dayHigh: 3821.8, dayLow: 3653.6, bars: [], points: [] });
-  const daily = { ok: true, bars: [bar(1, 3687.1, 3803.6, 3662.9, 3770.9), bar(2, 3759.1, 3821.8, 3653.6, 3783.3)] };
+  const friday = Date.UTC(2026, 10, 20, 22);
+  const empty = quote({ price: 3783.3, prevClose: 3783.3, change: 0, changePct: 0, open: null, dayHigh: 3821.8, dayLow: 3653.6, bars: [], points: [], asOf: friday, exchangeTz: 'America/New_York' });
+  const daily = { ok: true, bars: [bar(Date.UTC(2026, 10, 19, 5), 3687.1, 3803.6, 3662.9, 3770.9), bar(Date.UTC(2026, 10, 20, 5), 3759.1, 3821.8, 3653.6, 3783.3)] };
   const s = sessionQuote(empty, daily);
   assert.equal(s.prevClose, 3770.9);
   assert.ok(Math.abs(s.change - 12.4) < 1e-9);

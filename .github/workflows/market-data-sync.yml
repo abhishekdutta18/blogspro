@@ -6,6 +6,10 @@ on:
     - cron: '0 23 * * *'
   workflow_dispatch: # Allows manual trigger from the Actions tab
 
+# The bot pushes the refreshed cache back to main, which needs write access.
+permissions:
+  contents: write
+
 jobs:
   sync-market-data:
     runs-on: ubuntu-latest
@@ -19,14 +23,14 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
           
       - name: Install dependencies
         run: npm ci
         
       - name: Run Market Data Sync Script
-        run: node scripts/sync-market-data.js
+        run: node scripts/sync-market-data.cjs
         env:
           YAHOO_FINANCE_API_KEY: ${{ secrets.YAHOO_FINANCE_API_KEY }}
           # Add any other required environment variables here
@@ -37,4 +41,5 @@ jobs:
           git config --global user.email 'github-actions[bot]@users.noreply.github.com'
           git add knowledge/market_history.json
           # Check if there are changes before committing
-          git diff --staged --quiet || (git commit -m "chore: auto-sync market data cache [skip ci]" && git push)
+          # Rebase first: the sync runs for minutes and main may move meanwhile.
+          git diff --staged --quiet || (git commit -m "chore: auto-sync market data cache [skip ci]" && git pull --rebase origin main && git push)

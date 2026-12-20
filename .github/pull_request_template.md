@@ -16,15 +16,15 @@ Mark all items before requesting review.
 - [ ] Dispatch buttons succeed via worker or GH token fallback (`js/terminal-dispatch.js`).
 - [ ] `js/posts.js` still saves required author fields on post save: `authorUid`, `authorName`, `authorEmail`.
 - [ ] Author fallback rendering is intact in all views:
-  - [ ] [index.html](/Users/nandadulaldutta/Documents/New%20project/index.html) post cards (`name -> email prefix -> BlogsPro`)
-  - [ ] [post.html](/Users/nandadulaldutta/Documents/New%20project/post.html) author bar fallback
-  - [ ] [js/posts.js](/Users/nandadulaldutta/Documents/New%20project/js/posts.js) admin posts table author column
-- [ ] Mobile editor remains single-scroll at small breakpoints (no nested scroll regressions in [css/admin.css](/Users/nandadulaldutta/Documents/New%20project/css/admin.css) for `.v2-shell`, `.v2-editor-main`, `.v2-editor-scroll`, `#editor`).
-- [ ] Mobile editor focus hardening is preserved in [js/editor.js](/Users/nandadulaldutta/Documents/New%20project/js/editor.js) (`touchstart -> editor.focus()` and click-to-focus fallback).
+  - [ ] `index.html` post cards (`name -> email prefix -> BlogsPro`)
+  - [ ] `post.html` author bar fallback
+  - [ ] `js/posts.js` admin posts table author column
+- [ ] Mobile editor remains single-scroll at small breakpoints (no nested scroll regressions in `css/admin.css` for `.v2-shell`, `.v2-editor-main`, `.v2-editor-scroll`, `#editor`).
+- [ ] Mobile editor focus hardening is preserved in `js/editor.js` (`touchstart -> editor.focus()` and click-to-focus fallback).
 - [ ] Admin account editing flow is still wired:
-  - [ ] [admin.html](/Users/nandadulaldutta/Documents/New%20project/admin.html) has `People -> Account` and `#view-account`
-  - [ ] [js/admin-account.js](/Users/nandadulaldutta/Documents/New%20project/js/admin-account.js) load/save works
-  - [ ] [js/nav.js](/Users/nandadulaldutta/Documents/New%20project/js/nav.js) routes `data-view="account"`
+  - [ ] `admin.html` has `People -> Account` and `#view-account`
+  - [ ] `js/admin-account.js` load/save works
+  - [ ] `js/nav.js` routes `data-view="account"`
 
 ## Smoke Tests (Required)
 

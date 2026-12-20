@@ -14,6 +14,8 @@ export const EDITIONS = Object.freeze([
     id: 'morning',
     hourIst: 8,
     label: 'Morning brief',
+    // Starter layout (starter-edition.js); if its data is too thin the standard morning brief is built instead.
+    layout: 'starter',
     focus:
       'Pre-market setup for India. Lead with how US and European markets last closed and how Asia is trading (or last closed), ' +
       'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). End with the events and data due today.',
@@ -24,15 +26,15 @@ export const EDITIONS = Object.freeze([
     label: 'Market close',
     focus:
       'Indian market close. Lead with how Nifty 50, Sensex, Bank Nifty and Nifty IT finished and why, using the day\'s news. ' +
-      'Cover volatility (India VIX), the rupee and commodities, then what it sets up for tomorrow.',
+      'Cover volatility (India VIX), the rupee, G-Sec yields and commodities, then what it sets up for the next session.',
   }),
   session({
     id: 'evening',
     hourIst: 22,
     label: 'Evening wrap',
     focus:
-      'Global evening wrap. Lead with how Europe closed and the US session (live if its quotes are live, otherwise its last close), plus bonds, the dollar, oil, gold ' +
-      'and crypto. Connect it back to how Indian markets are likely to open tomorrow.',
+      'Global evening wrap. Lead with how Europe closed and the US session (live if its quotes are live, otherwise its last close), plus Treasury and G-Sec yields, the dollar, oil, gold ' +
+      'and crypto. Connect it back to how Indian markets are likely to open in their next session.',
   }),
 ]);
 

@@ -5,6 +5,7 @@ import { VERTICALS } from "./prompts.js";
 import { Cerebras } from "@cerebras/cerebras_cloud_sdk";
 import { pushTelemetryLog, saveToCloudBucket } from "./storage-bridge.js"; // REST-based for Worker compatibility
 import { GoogleGenAI } from "@google/genai";
+import { resolveGeminiModels, markRetired } from "./gemini-models.js";
 import { GoogleAuth } from "google-auth-library";
 
 import { fetchDynamicNews, fetchFullPageContent, fetchDocument } from "./data-fetchers.js";
@@ -14,7 +15,7 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // --- RESILIENT ENV NORMALIZATION ---
 const normalizeEnv = () => {
     const cleanKeys = [
-        'GROQ_API_KEY', 'GROQ_KEY',
+        'GROQ_API_KEY', 'GROQ_KEY', 'GROQ_API_KEY_2',
         'MISTRAL_API_KEY', 'MISTRAL_KEY',
         'OPENROUTER_KEY', 'OPENROUTER_API_KEY',
         'SAMBANOVA_API_KEY', 'SAMBANOVA_KEY',
@@ -23,7 +24,7 @@ const normalizeEnv = () => {
         'QWEB_API_KEY', 'QWEN_API_KEY', 'DASHSCOPE_API_KEY', 'QWEB_KEY',
         'CF_API_TOKEN', 'CLOUDFLARE_API_TOKEN', 'CF_API_KEY',
         'CF_ACCOUNT_ID', 'CLOUDFLARE_ACCOUNT_ID',
-        'GEMINI_API_KEY', 'GEMINI_KEY', 'GOOGLE_API_KEY'
+        'GEMINI_API_KEY', 'GEMINI_KEY', 'GOOGLE_API_KEY', 'GEMINI_API_KEY_2'
     ];
     for (const k of cleanKeys) {
         if (process.env[k] !== undefined) {
@@ -74,6 +75,21 @@ function isValidIntelligence(response) {
     return !refusals.some(r => lower.includes(r));
 }
 
+// Tool calls a model wrote into its reply as text: <tool_call>…</tool_call> blocks and bare <function=…>…</function>.
+const TOOL_CALL_BLOCK = /<tool_call>[\s\S]*?(?:<\/tool_call>|$)/gi;
+const FUNCTION_BLOCK = /<function=[^>]*>[\s\S]*?(?:<\/function>|$)/gi;
+
+/**
+ * The reply with any tool-call markup removed. Empty when the reply was nothing but tool calls (askAI then
+ * fails that node and tries another provider).
+ * @param {string} response
+ * @returns {string}
+ */
+export function stripToolCallMarkup(response) {
+    if (typeof response !== 'string' || !/<tool_call>|<function=/i.test(response)) return response;
+    return response.replace(TOOL_CALL_BLOCK, '').replace(FUNCTION_BLOCK, '').trim();
+}
+
 function isEcho(response) {
     if (!response || typeof response !== 'string') return false;
     const lower = response.toLowerCase();
@@ -110,8 +126,67 @@ function mapLegacyModel(model) {
 const DEFAULT_GROQ_MODEL = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 /** A second free Groq model with its own daily token quota (the gpt-oss ones run out first). */
 const GROQ_QWEN_MODEL = process.env.GROQ_QWEN_MODEL || "qwen/qwen3.8-27b";
+/**
+ * Groq's free tier gives the Qwen model 1,000 output tokens per minute and rejects any request expected to need
+ * more ("Request too large ... OTPM: Limit 1000, Requested 1470"). Capping max_tokens would only cut a section off
+ * mid-JSON, so the balancer skips this node for calls that expect a longer reply.
+ */
+export const GROQ_QWEN_MAX_OUTPUT_TOKENS = 1000;
 /** Groq quotas are per organization and model; nodes that share one also share its daily limit. */
 const groqQuota = (model) => `groq:${model}`;
+
+/**
+ * A copy of a Groq node for a second Groq organization (GROQ_API_KEY_2): it calls with that key, even when the
+ * caller's context carries GROQ_API_KEY, and counts against that organization's quota ("groq-2:<model>").
+ * @param {object} node a Groq pool node
+ * @param {string} key the second organization's key
+ * @returns {object}
+ */
+export function secondGroqNode(node, key) {
+    return {
+        ...node,
+        name: `${node.name}-2`,
+        quota: node.quota ? node.quota.replace(/^groq:/, 'groq-2:') : node.quota,
+        fn: (p, m, c) => node.fn(p, m, { ...c, GROQ_API_KEY: key }),
+    };
+}
+
+/**
+ * A copy of a Gemini node for a second Google project (GEMINI_API_KEY_2): it calls with that key, even when the
+ * caller's context carries GEMINI_API_KEY. Gemini quota is per project, so the copy has its own allowance.
+ * @param {object} node a Gemini pool node
+ * @param {string} key the second project's key
+ * @returns {object}
+ */
+export function secondGeminiNode(node, key) {
+    return {
+        ...node,
+        name: `${node.name}-2`,
+        fn: (p, m, c) => node.fn(p, m, { ...c, GEMINI_API_KEY: key }),
+    };
+}
+
+/**
+ * Extra request fields for a gpt-oss JSON call. By default Groq caps a reply at 3,072 completion tokens and gpt-oss
+ * spent 3,070 of them reasoning on an edition overview, returning empty content every run (diagnosed 30 Nov 2026).
+ * Low reasoning leaves the room to the answer. The explicit cap stays modest: Groq counts it against the 8,000
+ * tokens-per-minute limit, and a ~2,200-token section prompt plus 4,096 still fits. Qwen takes other values.
+ * @param {string} model
+ * @returns {object}
+ */
+function groqJsonOptions(model) {
+    return /gpt-oss/i.test(model) ? { reasoning_effort: "low", max_completion_tokens: GROQ_JSON_MAX_COMPLETION_TOKENS } : {};
+}
+const GROQ_JSON_MAX_COMPLETION_TOKENS = 4096;
+
+/** Why a Groq reply had no text: stop reason and how much of the reply went to reasoning. Never a rate-limit word. */
+function emptyGroqReplyMessage(data) {
+    const choice = data.choices?.[0] || {};
+    const used = data.usage?.completion_tokens;
+    const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens;
+    const spent = reasoning !== undefined && used !== undefined ? ` (reasoning used ${reasoning} of ${used} tokens)` : '';
+    return `Groq empty reply: finish_reason=${choice.finish_reason || 'unknown'}${spent}`;
+}
 
 export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, context = {}) {
     const key = context?.GROQ_API_KEY || process.env.GROQ_API_KEY;
@@ -142,7 +217,12 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
             method: "POST",
             signal: controller.signal,
             headers: { "Authorization": `Bearer ${key}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ model, messages: [{ role: "user", content: promptStr }], tools, tool_choice: "auto", temperature: 0.2 })
+            // A JSON reply must come from the prompt alone: offered web search, Qwen wrote the tool calls out as
+            // text and edition sections were lost. gpt-oss gets the room it needs to answer (see groqJsonOptions).
+            body: JSON.stringify({
+                model, messages: [{ role: "user", content: promptStr }], temperature: 0.2,
+                ...(context?.responseFormat === 'json' ? groqJsonOptions(model) : { tools, tool_choice: "auto" }),
+            })
         });
         let data = await res.json();
         
@@ -185,7 +265,9 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
 
         if (data && data.choices && data.choices.length > 0) {
             const content = data.choices[0].message.content;
-            return typeof content === 'string' ? content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : content;
+            const text = typeof content === 'string' ? content.replace(/<think>[\s\S]*?<\/think>/g, '').trim() : content;
+            if (!text) throw new Error(emptyGroqReplyMessage(data));
+            return text;
         }
         // Keep the status and code so markFailure can tell rate limits (cooldown) from dead keys (blacklist).
         throw new Error(`Groq API Error: ${res.status} ${data.error?.code || ''} - ${data.error?.message || "Unknown error"}`);
@@ -196,18 +278,16 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
     }
 }
 
-async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite-preview", context = {}) {
+async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite", context = {}) {
     const key = context?.GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY;
     if (!key) throw new Error("GEMINI_API_KEY missing.");
 
     // [V21.0] Prompt Sanitizer: Callers may pass objects; normalize to string before dispatch.
     const promptStr = (typeof prompt === 'string') ? prompt : JSON.stringify(prompt);
 
-    let models = ["gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite-preview", "gemini-flash-latest", "gemini-2.5-pro", "gemini-3.1-pro-preview"];
-    if (model?.includes('gemini')) {
-        const mappedModel = mapLegacyModel(model);
-        models = [mappedModel, ...models.filter(m => m !== mappedModel)];
-    }
+    // The order comes from gemini-models.js: our preference list narrowed to what this key can call, so a model Google
+    // retires drops out by itself instead of failing every run.
+    const models = await resolveGeminiModels(key, model?.includes('gemini') ? mapLegacyModel(model) : null);
     
     await sleep(Math.floor(Math.random() * 1000) + 500);
 
@@ -239,6 +319,7 @@ async function generateGeminiContent(prompt, model = "gemini-3.1-flash-lite-prev
                 console.warn(`⚠️ [Gemini-Fleet] Daily quota exceeded for ${modelName}, trying next...`);
                 continue;
             }
+            if (/\b404\b|NOT_FOUND|is not found/i.test(err.message)) markRetired(modelName);
             if (err.message.includes('quota') || err.message.includes('404')) continue;
             throw err;
         }
@@ -759,7 +840,9 @@ export const ResourceManager = {
 
         const activeKeys = {
             Groq: sanitize(env.GROQ_API_KEY || process.env.GROQ_API_KEY || process.env.GROQ_KEY, 'Groq', true),
+            Groq2: sanitize(env.GROQ_API_KEY_2 || process.env.GROQ_API_KEY_2, 'Groq-2', false),
             Gemini: sanitize(env.GEMINI_API_KEY || process.env.GEMINI_API_KEY || process.env.GEMINI_KEY, 'Gemini', true),
+            Gemini2: sanitize(env.GEMINI_API_KEY_2 || process.env.GEMINI_API_KEY_2, 'Gemini-2', false),
             Cerebras: sanitize(rawCerebras, 'Cerebras', true),
             HF_TOKEN: sanitize(env.HF_TOKEN || process.env.HF_TOKEN, 'HuggingFace', true),
             SambaNova: sanitize(rawSamba, 'SambaNova', true),
@@ -794,7 +877,7 @@ export const ResourceManager = {
         }
         if (activeKeys.Groq) {
             this.pool.push({ name: 'Groq', quota: groqQuota(DEFAULT_GROQ_MODEL), fn: (p, m, c) => generateGroqContent(p, DEFAULT_GROQ_MODEL, c), tier: 1, roles: ['research', 'edit', 'draft', 'generate'], match: /groq|node-research|node-edit|node-draft|node-generate|llama/i });
-            this.pool.push({ name: 'Groq-Qwen', quota: groqQuota(GROQ_QWEN_MODEL), fn: (p, m, c) => generateGroqContent(p, GROQ_QWEN_MODEL, c), tier: 1, roles: ['research', 'edit', 'draft', 'audit', 'repair', 'generate'], match: /qwen|groq|node-draft|node-audit/i });
+            this.pool.push({ name: 'Groq-Qwen', quota: groqQuota(GROQ_QWEN_MODEL), maxOutputTokens: GROQ_QWEN_MAX_OUTPUT_TOKENS, fn: (p, m, c) => generateGroqContent(p, GROQ_QWEN_MODEL, c), tier: 1, roles: ['research', 'edit', 'draft', 'audit', 'repair', 'generate'], match: /qwen|groq|node-draft|node-audit/i });
             // this.pool.push({ name: 'Llama-4-Scout-17B', fn: (p, m, c) => generateGroqContent(p, "meta-llama/llama-4-scout-17b-16e-instruct", c), tier: 1, roles: ['research', 'edit', 'draft'], match: /scout|llama-4/i });
             // this.pool.push({ name: 'GPT-OSS-120B', fn: (p, m, c) => generateGroqContent(p, "openai/gpt-oss-120b", c), tier: 1, roles: ['research', 'edit', 'generate'], match: /gpt-oss-120b|oss/i });
             
@@ -807,12 +890,24 @@ export const ResourceManager = {
             // this.pool.push({ name: 'Groq-Compound', fn: (p, m, c) => generateGroqContent(p, "groq/compound", c), tier: 2, roles: ['draft', 'research'], match: /compound/i });
         }
 
+        // A second Groq organization's key runs copies of the Groq nodes on that organization's quota. The same key
+        // pasted twice would only double-count one quota, so it is ignored.
+        if (activeKeys.Groq2 && activeKeys.Groq2 !== activeKeys.Groq) {
+            const firstOrg = this.pool.filter((n) => n.name === 'Groq' || n.name === 'Groq-Qwen');
+            for (const node of firstOrg) this.pool.push(secondGroqNode(node, activeKeys.Groq2));
+        }
         if (activeKeys.Gemini) {
             this.pool.push({ name: 'Gemini-3.1-Pro', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-pro-preview", c), tier: 0, roles: ['research', 'edit', 'draft', 'audit', 'generate', 'manager', 'consolidate'], match: /gemini|pro|vertex|node-draft/i });
-            this.pool.push({ name: 'Gemini-3.1-Flash', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite-preview", c), tier: 1, roles: ['draft', 'audit', 'generate', 'edit'], match: /gemini|flash/i });
+            this.pool.push({ name: 'Gemini-3.1-Flash', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite", c), tier: 1, roles: ['draft', 'audit', 'generate', 'edit'], match: /gemini|flash/i });
             // [V21.0] Vertex nodes now route through Gemini API (Vertex SDK deprecated June 2025)
             this.pool.push({ name: 'Vertex-Gemini-Pro-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-pro-preview", c), tier: 2, roles: ['research', 'edit'], match: /vertex.*pro/i });
-            this.pool.push({ name: 'Vertex-Gemini-Flash-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite-preview", c), tier: 3, roles: ['draft', 'audit'], match: /vertex.*flash/i });
+            this.pool.push({ name: 'Vertex-Gemini-Flash-Fallback', fn: (p, m, c) => generateGeminiContent(p, "gemini-3.1-flash-lite", c), tier: 3, roles: ['draft', 'audit'], match: /vertex.*flash/i });
+            // A second Google project's key runs copies of the Gemini nodes on that project's quota. The same key
+            // pasted twice would only double-count one quota, so it is ignored.
+            if (activeKeys.Gemini2 && activeKeys.Gemini2 !== activeKeys.Gemini) {
+                const firstProject = this.pool.filter((n) => /^(Gemini-3\.1-(Pro|Flash)|Vertex-Gemini-(Pro|Flash)-Fallback)$/.test(n.name));
+                for (const node of firstProject) this.pool.push(secondGeminiNode(node, activeKeys.Gemini2));
+            }
         }
 
         // [V1.0] GKE Native: Vertex AI Fallback (Zero-Key Resilience)
@@ -821,7 +916,7 @@ export const ResourceManager = {
         if (gcpProject) {
             // Downgraded tier because billing is permanently disabled
             this.pool.push({ name: 'Vertex-Gemini-Pro', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-pro-preview", c), tier: 5, roles: ['research', 'manager', 'edit', 'draft', 'audit', 'generate'], match: /vertex|institutional|pro|gemini|node-editor|node-draft/i });
-            this.pool.push({ name: 'Vertex-Gemini-Flash', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-flash-lite-preview", c), tier: 6, roles: ['audit', 'generate'], match: /vertex|flash/i });
+            this.pool.push({ name: 'Vertex-Gemini-Flash', fn: (p, m, c) => generateVertexContent(p, "gemini-3.1-flash-lite", c), tier: 6, roles: ['audit', 'generate'], match: /vertex|flash/i });
             console.log("🏙️ [AI-Balancer] GKE Native Vertex AI nodes activated.");
         }
         */
@@ -928,6 +1023,9 @@ export const ResourceManager = {
             if (this.failed.has(p.name)) {
                 return false;
             }
+
+            // A node that cannot return the expected reply (output cap per minute) would reject the call outright.
+            if (p.maxOutputTokens && context?.outputTokens > p.maxOutputTokens) return false;
 
             const cooldown = this.cooldownUntil(p);
             if (cooldown && now < cooldown) { 
@@ -1108,13 +1206,13 @@ export async function askAI(prompt, options = {}) {
 
     // [V5.4.1] Role-Aware Dispatch with Request-Local Exclusion
     const triedNodes = options.triedNodes || new Set();
-    let provider = ResourceManager.getAvailable(seed, targetModel, { role: role }, triedNodes);
+    let provider = ResourceManager.getAvailable(seed, targetModel, { role, outputTokens: options.outputTokens }, triedNodes);
     
     // [V12.5] Speculative Yield: If override is busy but task is speculative, fallback to auto
     if (!provider && targetModel && targetModel !== 'auto' && options.isSpeculative) {
         console.warn(`⏳ [AI-Yield] Speculative task (${role}) yielding override '${targetModel}' due to congestion. Falling back to auto-balancer.`);
         targetModel = 'auto'; 
-        provider = ResourceManager.getAvailable(seed, targetModel, { role: role }, triedNodes);
+        provider = ResourceManager.getAvailable(seed, targetModel, { role, outputTokens: options.outputTokens }, triedNodes);
     }
     
     if (!provider) {
@@ -1159,8 +1257,11 @@ export async function askAI(prompt, options = {}) {
         console.log(`🌐 [AI-Provisioned] ${role.toUpperCase()} -> ${provider.name} (Requested: ${targetModel || 'auto'})`);
         // responseFormat 'json' lets providers with a JSON mode (Sarvam) guarantee parseable output.
         const providerEnv = options.responseFormat ? { ...env, responseFormat: options.responseFormat } : env;
-        const response = await provider.fn(prompt, targetModel, providerEnv);
-        
+        const raw = await provider.fn(prompt, targetModel, providerEnv);
+        // A reply of tool calls written as text has no answer in it: fail the node so the next try uses another one.
+        const response = stripToolCallMarkup(raw);
+        if (raw && !response) throw new Error(`TOOL_CALL_ONLY: ${provider.name} replied with tool-call markup and no answer.`);
+
         // [V15.8] Content Integrity Check
         if (!isValidIntelligence(response)) {
             throw new Error(`INTELLIGENCE_CORRUPTED: ${provider.name} returned invalid/HTML content.`);

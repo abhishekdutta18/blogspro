@@ -16,7 +16,7 @@ concurrency:
 jobs:
   smoke:
     name: Playwright Smoke Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright has no Chromium build for ubuntu-latest (26.04) yet
     # Only run if BlogsPro CI passed (or triggered manually)
     if: >-
       github.event_name == 'workflow_dispatch' ||

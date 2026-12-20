@@ -66,10 +66,10 @@ test('no summary means no standfirst', () => {
   assert.ok(!renderSitePage({ ...BASE, summary: '' }).includes('class="standfirst"'));
 });
 
-test('only the weekly review asks for the site layout; the daily report has the desk layout', () => {
+test('the weekly review asks for the site layout, the daily report the desk layout, the morning edition the starter', () => {
   assert.equal(getEdition('weekly').layout, 'site');
   assert.equal(getEdition('daily').layout, 'desk');
-  assert.ok(EDITIONS.every((e) => e.layout === undefined));
+  assert.deepEqual(EDITIONS.map((e) => [e.id, e.layout]), [['morning', 'starter'], ['close', undefined], ['evening', undefined]]);
 });
 
 test('links the PDF copy only when one was written, outside the article and hidden in print', () => {

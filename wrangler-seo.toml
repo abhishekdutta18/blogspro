@@ -1,6 +1,12 @@
 name = "blogspro-seo-worker"
 main = "api/seo-worker.js"
 compatibility_date = "2024-02-15"
+
+# Only old post.html?id= links go through the worker (it 301s them to /p/<slug>.html).
+# Without a route the worker deploys but never sees a request, which was the case until Dec 2026.
+routes = [
+  { pattern = "blogspro.in/post.html*", zone_name = "blogspro.in" }
+]
 account_id = "b3f4edff1fdc616f329e7d7cb6698307"
 
 [vars]

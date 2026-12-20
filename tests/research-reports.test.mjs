@@ -2,7 +2,7 @@
  * Daily and weekly report tests: the report definitions, week-over-week quotes, the week's edition digest
  * read from snapshots, full report runs with fake fetch and AI, and the token-budget fallback.
  */
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -12,6 +12,10 @@ import { PERIODS, fetchMarketSnapshot, snapshotToText } from '../scripts/lib/mar
 import { recentEditionsText } from '../scripts/lib/market-edition/week-digest.js';
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 import { BudgetExceededError } from '../scripts/lib/token-budget.js';
+
+// The pipeline logs progress to stdout, which the test runner also uses for its own event stream; with the
+// bond fetch in every edition those lines landed mid-frame ("Unable to deserialize cloned data"). Keep stdout clean.
+mock.method(console, 'log', () => {});
 
 const NOW = new Date('2026-11-22T01:00:00Z'); // Sunday 06:30 IST, the weekly slot
 
@@ -34,7 +38,8 @@ test('fetchMarketSnapshot asks for the period range and snapshotToText names the
     return { ok: true, json: async () => ({ chart: { result: [{ meta: { regularMarketPrice: 105, chartPreviousClose: 100, currency: 'INR' } }] } }) };
   };
   const groups = await fetchMarketSnapshot({ fetchImpl, period: PERIODS.week });
-  assert.ok(urls.length > 0 && urls.every((u) => u.includes('range=5d')));
+  // Indian groups read the week-over-week change from a month of daily bars (sessionChange); the rest use range=5d.
+  assert.ok(urls.length > 0 && urls.every((u) => u.includes(/%5E(NSE|BSE|CNX|INDIAVIX)/.test(u) ? 'interval=1d&range=1mo' : 'interval=1d&range=5d')));
   const text = snapshotToText(groups, NOW.getTime(), PERIODS.week);
   assert.match(text, /\+5\.00% over the last 5 sessions/);
   assert.doesNotMatch(text, /vs previous close/);
@@ -70,12 +75,18 @@ function fakeFetch() {
   };
 }
 
+/** A lead sentence padded to `words` words, so a fixture paragraph meets the writer's word floors. */
+const prose = (lead, words = 130) => [lead, ...Array.from({ length: Math.max(0, words - lead.split(' ').length) }, () => 'detail')].join(' ');
+
+/** `count` fixture paragraphs that meet their floors, the first led by `lead`. */
+const paras = (count, lead, words = 130) => Array.from({ length: count }, (_, i) => prose(i === 0 ? lead : `More ${i}.`, words));
+
 function fakeWriter(prompt) {
   if (prompt.includes('Write the market description')) {
-    return JSON.stringify({ title: 'A week of gains', summary: 'Nifty rose.', india: ['Nifty rose 3.00% over the week.'], global: ['US firm.'], macro: ['Rupee firm.'] });
+    return JSON.stringify({ title: 'A week of gains', summary: 'Nifty rose.', india: paras(4, 'Nifty rose 3.00% over the week.'), global: paras(3, 'US firm.'), macro: paras(3, 'Rupee firm.') });
   }
-  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: 'Policy steady.' }] });
-  return JSON.stringify({ thesis: ['Stay invested.'], sectors: [], risks: ['Oil.'], watch: ['CPI'] });
+  if (prompt.includes('most market-relevant stories')) return JSON.stringify({ stories: [{ id: 1, analysis: prose('Policy steady.', 160) }] });
+  return JSON.stringify({ thesis: paras(4, 'Stay invested.'), sectors: [], risks: paras(3, 'Oil.', 95), watch: ['CPI'] });
 }
 
 test('a weekly report uses week-over-week quotes, the week digest, and the weekly page labels', async () => {
@@ -107,7 +118,7 @@ test('a refused budget fails the report with EDITION_NO_COMMENTARY instead of pu
   const askAI = async () => { calls += 1; throw new BudgetExceededError('day cap reached'); };
   const error = await generateMarketEdition({ askAI, env: {}, now: NOW, editionId: 'daily', fetchImpl: fakeFetch() }).catch((e) => e);
   assert.equal(error.name, 'EditionIncompleteError');
-  assert.match(error.message, /^EDITION_NO_COMMENTARY: Daily strategy overview failed/);
+  assert.match(error.message, /^EDITION_NO_COMMENTARY: Daily strategy brief failed/);
   assert.match(error.message, /TOKEN_BUDGET_EXCEEDED: day cap reached/);
   assert.equal(error.snapshot.edition, 'daily');
   assert.ok(calls <= 5, 'board calls plus one overview attempt; refusals do not retry');

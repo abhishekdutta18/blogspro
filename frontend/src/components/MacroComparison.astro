@@ -1,0 +1,91 @@
+---
+/**
+ * MacroComparison — the ten largest economies side by side: real GDP growth, CPI inflation, unemployment,
+ * policy rate, current account and government debt. Every figure shows its period and source underneath;
+ * a figure the sources lack is a dash with the reason. Unemployment for China, India and Brazil and Japan's CPI come
+ * from those countries' statistics offices first. GDP growth, inflation and unemployment come from the OECD's
+ * quarterly and monthly releases where it has them, otherwise the latest year the IMF or World Bank published (the
+ * period says which); the policy rate is the latest BIS observation with its date.
+ * Data: /data/macros.json (scripts/publish-home-macros.js, daily) via lib/macros.js; rendered with textContent.
+ */
+---
+
+<section id="macro-world" class="pt-16 scroll-mt-6" aria-labelledby="macro-world-heading">
+  <div class="section-head">
+    <h2 id="macro-world-heading" class="section-title">Top 10 economies: macro comparison</h2>
+    <span class="text-sm text-ink-3" data-macro-world-label>Loading OECD, IMF, World Bank and BIS data…</span>
+  </div>
+
+  <div class="overflow-x-auto" role="region" aria-labelledby="macro-world-heading" tabindex="0" data-macro-world-wrap hidden>
+    <table class="w-full min-w-[46rem] text-sm">
+      <caption class="sr-only">
+        Macro indicators for the ten largest economies by nominal GDP. Each figure shows the period it refers to
+        and its source; a dash means the source has no figure.
+      </caption>
+      <thead data-macro-world-head></thead>
+      <tbody class="divide-y divide-rule" data-macro-world-body></tbody>
+    </table>
+  </div>
+
+  <ul class="mt-3 space-y-1 text-xs text-ink-3" data-macro-world-notes hidden></ul>
+  <p class="mt-3 text-xs text-ink-3" data-macro-world-legend hidden>
+    OECD = OECD Data Explorer (quarterly GDP, monthly CPI and unemployment), IMF = IMF DataMapper,
+    WB = World Bank (World Development Indicators), BIS = Bank for International Settlements. National offices:
+    NBS (China), MoSPI (India), IBGE (Brazil), SBJ = Statistics Bureau of Japan. Each figure is the
+    most recent one any of these sources has published for that country, so periods can differ between countries.
+  </p>
+</section>
+
+<script>
+  import { loadMacros, macroRows } from '../lib/macros.js';
+
+  const root = document.getElementById('macro-world');
+  if (root) {
+    const el = (tag, className, content) => Object.assign(document.createElement(tag), { className, textContent: content ?? '' });
+    const label = root.querySelector('[data-macro-world-label]');
+
+    const headerCell = (indicator) => {
+      const th = el('th', 'py-2 pr-4 font-medium text-right align-bottom');
+      th.scope = 'col';
+      th.append(el('span', '', indicator.label), el('span', 'block text-[10px] normal-case tracking-normal text-ink-3', indicator.unit));
+      return th;
+    };
+
+    const bodyCell = (cell) => {
+      const td = el('td', 'py-2 pr-4 text-right align-top');
+      td.append(el('span', `block font-mono num ${cell.missing ? 'text-ink-3' : ''}`, cell.text + (cell.note ? ' †' : '')));
+      td.append(el('span', 'block text-[11px] leading-tight text-ink-3', cell.meta));
+      if (cell.note) td.title = cell.note;
+      return td;
+    };
+
+    loadMacros().then((data) => {
+      if (!data) {
+        label.textContent = 'Macro data is unavailable right now.';
+        return;
+      }
+      const headRow = el('tr', 'border-b border-rule-strong text-left text-xs uppercase tracking-wider text-ink-3');
+      const corner = el('th', 'py-2 pr-4 font-medium', 'Country');
+      corner.scope = 'col';
+      headRow.append(corner, ...data.indicators.map(headerCell));
+      root.querySelector('[data-macro-world-head]').replaceChildren(headRow);
+
+      const rows = macroRows(data).map((row) => {
+        const tr = document.createElement('tr');
+        const name = el('th', 'py-2 pr-4 text-left font-medium align-top whitespace-nowrap', row.name);
+        name.scope = 'row';
+        tr.append(name, ...row.cells.map(bodyCell));
+        return tr;
+      });
+      root.querySelector('[data-macro-world-body]').replaceChildren(...rows);
+      root.querySelector('[data-macro-world-wrap]').hidden = false;
+
+      const notes = [...new Set(macroRows(data).flatMap((r) => r.cells.map((c) => c.note)).filter(Boolean))];
+      const list = root.querySelector('[data-macro-world-notes]');
+      list.replaceChildren(...notes.map((n) => el('li', '', `† ${n}`)));
+      list.hidden = notes.length === 0;
+      root.querySelector('[data-macro-world-legend]').hidden = false;
+      label.textContent = data.generatedAt ? `Updated ${new Date(data.generatedAt).toISOString().slice(0, 10)}` : '';
+    });
+  }
+</script>
