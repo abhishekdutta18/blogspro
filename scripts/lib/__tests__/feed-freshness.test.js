@@ -30,8 +30,6 @@ function freshFiles(now = NOW) {
     "markets/fx.json": { generatedAt: now - 5 * MIN },
     "markets/commodities.json": { generatedAt: now - 5 * MIN },
     "markets/crypto.json": { generatedAt: now - 5 * MIN, items: [{ symbol: "SOLUSDT", asOf: now - 4 * MIN }] },
-    "markets/rates.json": { generatedAt: now - 5 * MIN },
-    "markets/changes.json": { generatedAt: now - 5 * MIN },
     "macros.json": {
       generatedAt: now - 3 * HOUR,
       sections: { gdpGrowth: { fetchedAt: now - 3 * HOUR, error: null }, policyRate: { fetchedAt: now - 3 * HOUR, error: null }, debt: { fetchedAt: now - 27 * HOUR, error: "HTTP 503" } },
@@ -43,7 +41,7 @@ const problemsFor = (files, now = NOW, missing = []) =>
   findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "macros.json", "markets.json", "markets/changes.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "markets/rates.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "macros.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -234,22 +232,4 @@ test("the extended markets feeds stay quiet until the VPS timer has published th
   const missing = Object.keys(freshFiles()).filter((f) => f.startsWith("markets/"));
   assert.deepEqual([...problemsFor(files, NOW, missing).keys()], []);
   assert.equal(problemsFor(files, NOW, []).has("markets/indices.json:file"), true, "a server error is not 'not published yet'");
-});
-
-test("the hourly country-yields file is stale after four hours", () => {
-  const ok = freshFiles();
-  ok["markets/rates.json"] = { generatedAt: NOW - 239 * MIN };
-  assert.equal(problemsFor(ok).has("markets/rates.json:file"), false);
-  const stale = freshFiles();
-  stale["markets/rates.json"] = { generatedAt: NOW - 241 * MIN };
-  assert.match(problemsFor(stale).get("markets/rates.json:file"), /limit 4h 00m/);
-});
-
-test("the daily 1M and 1Y base-close file tolerates one missed run but not two", () => {
-  const ok = freshFiles();
-  ok["markets/changes.json"] = { generatedAt: NOW - 35 * HOUR };
-  assert.equal(problemsFor(ok).has("markets/changes.json:file"), false);
-  const stale = freshFiles();
-  stale["markets/changes.json"] = { generatedAt: NOW - 37 * HOUR };
-  assert.match(problemsFor(stale).get("markets/changes.json:file"), /limit 1d 12h|limit 36h/);
 });

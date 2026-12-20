@@ -1,5 +1,5 @@
 /**
- * The wider Markets rows, browser side: loads the small group files the 15-minute job publishes under
+ * The wider Markets rows, browser side: loads the four small group files the 15-minute job publishes under
  * /data/markets/ (scripts/publish-home-markets-extended.js), validates them with the same parser as
  * data/markets.json, and writes the figures into rows by data attribute with textContent only. A file that
  * is missing or malformed is skipped, so one bad group never blanks the others; rows with no data keep
@@ -7,7 +7,7 @@
  */
 import { parseMarkets, applyMarkets, marketsLabel } from './markets.js';
 
-export const EXTENDED_URLS = Object.freeze(['indices', 'fx', 'commodities', 'crypto', 'rates'].map((group) => `/data/markets/${group}.json`));
+export const EXTENDED_URLS = Object.freeze(['indices', 'fx', 'commodities', 'crypto'].map((group) => `/data/markets/${group}.json`));
 
 // The server republishes every 15 minutes; checking every 5 keeps the page at most ~20 minutes behind.
 const REFRESH_MS = 5 * 60 * 1000;

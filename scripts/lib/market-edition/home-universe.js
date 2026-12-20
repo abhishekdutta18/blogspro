@@ -14,7 +14,6 @@
 export const REGIONS = Object.freeze({
   US: 'United States', CN: 'China', DE: 'Germany', JP: 'Japan', IN: 'India', UK: 'United Kingdom',
   FR: 'France', IT: 'Italy', CA: 'Canada', BR: 'Brazil', EU: 'Euro area', GLOBAL: 'Global',
-  AU: 'Australia', KR: 'South Korea', MX: 'Mexico', ZA: 'South Africa', TR: 'Turkey', ID: 'Indonesia',
 });
 
 export const GROUPS = Object.freeze([
@@ -103,27 +102,3 @@ export const CORE_DISPLAY = Object.freeze([
   { symbol: 'BTCUSDT', name: 'Bitcoin (BTC)', group: 'crypto', region: 'GLOBAL' },
   { symbol: 'ETHUSDT', name: 'Ethereum (ETH)', group: 'crypto', region: 'GLOBAL' },
 ]);
-
-/**
- * The 10-year government yields of other countries (the US one is core), published hourly by
- * scripts/publish-home-rates.js into data/markets/rates.json. `source` says where the figure comes from:
- * 'daily' official series (GOV:<region> in government-yields.js), 'monthly' OECD averages (monthly-yields.js id)
- * or 'aggregator' (aggregator-yields.js id). They are not Yahoo quotes, so they are not in EXTENDED_INSTRUMENTS.
- */
-export const RATES_DISPLAY = Object.freeze([
-  { symbol: 'IN10Y', name: 'India 10-year yield', region: 'IN', source: 'aggregator', key: 'in' },
-  { symbol: 'CN10Y', name: 'China 10-year yield', region: 'CN', source: 'aggregator', key: 'cn' },
-  { symbol: 'JP10Y', name: 'Japan 10-year yield', region: 'JP', source: 'daily', key: 'GOV:JP' },
-  { symbol: 'DE10Y', name: 'Germany 10-year yield', region: 'DE', source: 'daily', key: 'GOV:DE' },
-  { symbol: 'UK10Y', name: 'UK 10-year yield', region: 'UK', source: 'daily', key: 'GOV:UK' },
-  { symbol: 'FR10Y', name: 'France 10-year yield', region: 'FR', source: 'monthly', key: 'fr' },
-  { symbol: 'IT10Y', name: 'Italy 10-year yield', region: 'IT', source: 'monthly', key: 'it' },
-  { symbol: 'CA10Y', name: 'Canada 10-year yield', region: 'CA', source: 'daily', key: 'GOV:CA' },
-  { symbol: 'BR10Y', name: 'Brazil 10-year yield', region: 'BR', source: 'aggregator', key: 'br' },
-  { symbol: 'AU10Y', name: 'Australia 10-year yield', region: 'AU', source: 'monthly', key: 'au' },
-  { symbol: 'KR10Y', name: 'South Korea 10-year yield', region: 'KR', source: 'monthly', key: 'kr' },
-  { symbol: 'MX10Y', name: 'Mexico 10-year yield', region: 'MX', source: 'monthly', key: 'mx' },
-  { symbol: 'ID10Y', name: 'Indonesia 10-year yield', region: 'ID', source: 'aggregator', key: 'id' },
-  { symbol: 'TR10Y', name: 'Turkey 10-year yield', region: 'TR', source: 'aggregator', key: 'tr' },
-  { symbol: 'ZA10Y', name: 'South Africa 10-year yield', region: 'ZA', source: 'monthly', key: 'za' },
-].map((row) => Object.freeze({ ...row, group: 'rates' })));

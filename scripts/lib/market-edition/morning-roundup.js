@@ -62,12 +62,12 @@ const BASIS_POINTS = 100;
 const MIN_POINTS = 2;
 
 /** The close on or just before `time`, or null when the history starts later or has a gap there. */
-export function closeAt(points, time) {
+function closeAt(points, time) {
   const hit = [...points].reverse().find((p) => p.t <= time);
   return hit && time - hit.t <= GAP_TOLERANCE_DAYS * DAY_MS ? hit.close : null;
 }
 
-export function monthsBack(time, months) {
+function monthsBack(time, months) {
   const date = new Date(time);
   date.setUTCMonth(date.getUTCMonth() - months);
   return date.getTime();
@@ -78,8 +78,7 @@ function change(kind, last, before) {
   return kind === 'yield' ? (last - before) * BASIS_POINTS : ((last / before) - 1) * 100;
 }
 
-/** One instrument's level and 1-day, 1-month and 1-year change from its closes (basis points for a yield). */
-export function toRow(instrument, points) {
+function toRow(instrument, points) {
   const last = points[points.length - 1];
   const previous = points[points.length - 2];
   const at = (time) => change(instrument.kind, last.close, closeAt(points, time));
