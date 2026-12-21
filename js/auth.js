@@ -15,10 +15,8 @@ function sentryCaptureException(err) {
 export async function initAuth() {
   try {
     const res = await api.auth.me();
-    if (!res.authenticated) {
-      window.location.href = 'login.html';
-      return;
-    }
+    // admin.html's head guard owns the signed-out redirect.
+    if (!res.authenticated) return;
 
     const { user } = res;
     state.currentUser = user;

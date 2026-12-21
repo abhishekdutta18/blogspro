@@ -1,12 +1,10 @@
 name: "Deploy Swarm 4.0 hierarchy"
 
+# Manual only. The site now runs on the VPS (see deploy.yml), so pushes to main no longer
+# redeploy the old swarm Workers (pulse, miro-sync, mirofish and the base tiers), and no
+# swarm run is started after a deploy. Run this by hand only if those Workers need new code.
+# The auth and upstox Workers have their own workflows (deploy-auth.yml, deploy-upstox.yml).
 on:
-  push:
-    branches: ["main"]
-    paths:
-      - "scripts/**"
-      - "wrangler.toml"
-      - "wrangler.miro-sync.toml"
   workflow_dispatch:
 
 jobs:
@@ -14,15 +12,15 @@ jobs:
     name: "Wave 0: MiroSync"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy MiroSync (Wave 0)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -36,17 +34,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: ["data-hub", "relevance", "auditor", "seo", "templates", "upstox", "auth"]
+        environment: ["data-hub", "relevance", "auditor", "seo", "templates"]
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: "Deploy Tier [${{ matrix.environment }}]"
-        uses: "cloudflare/wrangler-action@v3"
+        uses: "cloudflare/wrangler-action@v4"
         with:
           apiToken: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           accountId: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
@@ -59,15 +57,15 @@ jobs:
     needs: "deploy-base"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy Base Tiers (Wave 1)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -80,15 +78,15 @@ jobs:
     needs: "deploy-mirosync"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy MiroFish (Wave 3)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -101,8 +99,8 @@ jobs:
     needs: ["deploy-orchestrator", "deploy-discovery"]
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
@@ -127,18 +125,13 @@ jobs:
           INNGEST_EVENT_KEY: "${{ secrets.INNGEST_EVENT_KEY }}"
           INNGEST_SIGNING_KEY: "${{ secrets.INNGEST_SIGNING_KEY }}"
           VAULT_MASTER_KEY: "${{ secrets.VAULT_MASTER_KEY }}"
-          SESSION_SECRET: "${{ secrets.SESSION_SECRET }}"
-          GOOGLE_CLIENT_ID: "${{ secrets.GOOGLE_CLIENT_ID }}"
-          GOOGLE_CLIENT_SECRET: "${{ secrets.GOOGLE_CLIENT_SECRET }}"
-          GITHUB_CLIENT_ID: "${{ secrets.GH_CLIENT_ID }}"
-          GITHUB_CLIENT_SECRET: "${{ secrets.GH_CLIENT_SECRET }}"
         run: |
           echo "🔐 Pushing HIL station secrets..."
           echo "$SWARM_INTERNAL_TOKEN" | npx wrangler secret put SWARM_INTERNAL_TOKEN --env hil-station --config wrangler.toml
           [ -z "$TELEGRAM_BOT_TOKEN" ] || echo "$TELEGRAM_BOT_TOKEN" | npx wrangler secret put TELEGRAM_BOT_TOKEN --env hil-station --config wrangler.toml
           [ -z "$TELEGRAM_CHAT_ID" ] || echo "$TELEGRAM_CHAT_ID" | npx wrangler secret put TELEGRAM_ADMIN_CHAT_ID --env hil-station --config wrangler.toml
 
-          for env in data-hub relevance auditor seo upstox pulse miro-sync mirofish newsletter templates auth; do
+          for env in data-hub relevance auditor seo pulse miro-sync mirofish newsletter templates; do
             echo "🔐 Pushing secrets to $env..."
 
             CONF="wrangler.toml"
@@ -171,28 +164,6 @@ jobs:
               [ -z "$INNGEST_SIGNING_KEY" ] || echo "$INNGEST_SIGNING_KEY" | npx wrangler secret put INNGEST_SIGNING_KEY $OPTS --config $CONF
             fi
 
-            # [V12.0] Auth-specific Secret Propagation
-            if [ "$env" = "auth" ]; then
-              echo "🔐 Pushing OAuth relay secrets..."
-              echo "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET $OPTS --config $CONF
-              echo "$GOOGLE_CLIENT_ID" | npx wrangler secret put GOOGLE_CLIENT_ID $OPTS --config $CONF
-              echo "$GOOGLE_CLIENT_SECRET" | npx wrangler secret put GOOGLE_CLIENT_SECRET $OPTS --config $CONF
-              echo "$GITHUB_CLIENT_ID" | npx wrangler secret put GITHUB_CLIENT_ID $OPTS --config $CONF
-              echo "$GITHUB_CLIENT_SECRET" | npx wrangler secret put GITHUB_CLIENT_SECRET $OPTS --config $CONF
-            fi
           done
           echo "Swarm 4.0 secrets synchronized."
 
-  trigger-swarm:
-    name: "Autonomous Swarm Initialization"
-    needs: ["push-swarm-secrets"]
-    runs-on: "ubuntu-latest"
-    steps:
-      - name: "Trigger All Frequencies"
-        env:
-          SWARM_TOKEN: "${{ secrets.SWARM_INTERNAL_TOKEN }}"
-          BASE_URL: "https://blogspro-pulse.abhishek-dutta1996.workers.dev"
-        run: |
-          echo "Initializing Swarm 4.0 Low-Latency Pulse..."
-          curl -sf -H "X-Swarm-Token: $SWARM_TOKEN" "$BASE_URL/?freq=hourly" || echo "⚠️ Hourly trigger attempted (non-fatal error)"
-          echo "Swarm Deployment Pulse Complete. (Heavy research cycles deferred to schedule/manual triggers)."

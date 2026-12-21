@@ -5,6 +5,9 @@
 import { callAI } from "./ai-core.js";
 import { showToast, sanitize, setBtnLoading, parseAIJson } from "./config.js";
 import { state } from "./state.js";
+import { renderCalendar } from "./calendar-view.js";
+import { renderCluster } from "./cluster-view.js";
+import { renderAnalysisList, renderPostOptions } from "./analysis-view.js";
 
 
 // ═══════════════════════════════════════
@@ -250,11 +253,7 @@ Return ONLY JSON:
 export function populateAnalyzeSelect() {
   const sel = document.getElementById('analyzePostSelect');
   if (!sel) return;
-  sel.innerHTML = '<option value="">— Select a post —</option>' +
-    (state.allPosts || [])
-      .filter(p => p.published)
-      .map(p => `<option value="${p.id}">${p.title || '(Untitled)'}</option>`)
-      .join('');
+  sel.innerHTML = renderPostOptions(state.allPosts);
 }
 
 
@@ -281,9 +280,7 @@ window.analyzePostSEO = async () => {
     const sub = document.getElementById('seoScoreSub');
     if (sub) sub.textContent = `Word count: ~${post.content?.split(/\s+/).length||0} · Score based on structure, keywords, and content quality`;
     const improvements = document.getElementById('seoImprovements');
-    if (improvements) improvements.innerHTML =
-      (parsed.strengths||[]).map(s=>`<div class="result-item"><div class="result-item-icon">✅</div><div class="result-item-body"><div class="result-item-title">${s}</div></div></div>`).join('')+
-      (parsed.improvements||[]).map(s=>`<div class="result-item"><div class="result-item-icon">⚠️</div><div class="result-item-body"><div class="result-item-title">${s}</div></div></div>`).join('');
+    if (improvements) improvements.innerHTML = renderAnalysisList(parsed);
     document.getElementById('seoAnalysisResult').style.display = 'block';
   } else { showToast(result.error||'Analysis failed.','error'); }
 };
@@ -302,15 +299,7 @@ window.generateTopicClusters = async () => {
   const el = document.getElementById('clusterResult');
   if (el && parsed) {
     el.style.display = 'block';
-    el.innerHTML = `
-      <div style="background:rgba(201,168,76,0.08);border:1px solid rgba(201,168,76,0.2);border-radius:3px;padding:0.8rem;margin-bottom:0.8rem">
-        <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;color:var(--gold);margin-bottom:0.3rem">PILLAR</div>
-        <div style="font-size:0.9rem;font-weight:600;color:var(--cream)">${parsed.pillar||topic}</div>
-        <div style="font-size:0.75rem;color:var(--muted);margin-top:0.2rem">${parsed.pillar_desc||''}</div>
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem">
-        ${(parsed.clusters||[]).map(c=>{const _e=(s)=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');return`<div class="result-item" style="cursor:pointer" onclick="quickNewPost(this)" data-title="${_e(c.title)}"><div class="result-item-body"><div class="result-item-title">${_e(c.title)}</div><div class="result-item-sub">${_e(c.angle||'')}</div></div></div>`;}).join('')}
-      </div>`;
+    el.innerHTML = renderCluster(parsed, topic);
     showToast('Content cluster ready!','success');
   } else { showToast(result.error||'Failed.','error'); }
 };
@@ -330,17 +319,9 @@ window.generateContentCalendar = async () => {
   setBtnLoading('btnCalendar','calBtnTxt','calSpinner',false,'Generate Calendar');
   let parsed = parseAIJson(result.error ? '' : (result.text || ''));
   if (parsed) {
-    const weekColors  = ['rgba(201,168,76,0.1)','rgba(59,130,246,0.08)','rgba(34,197,94,0.08)','rgba(168,85,247,0.08)'];
-    const weekBorders = ['rgba(201,168,76,0.3)','rgba(59,130,246,0.3)','rgba(34,197,94,0.3)','rgba(168,85,247,0.3)'];
-    const weekLabels  = ['Week 1','Week 2','Week 3','Week 4'];
     const renderGrid  = (gridId) => {
       const grid = document.getElementById(gridId);
-      if (!grid) return;
-      grid.innerHTML = ['week1','week2','week3','week4'].map((w,wi)=>`
-        <div style="background:${weekColors[wi]};border:1px solid ${weekBorders[wi]};border-radius:3px;padding:1rem">
-          <div style="font-size:0.65rem;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:0.75rem">${weekLabels[wi]}</div>
-          ${(parsed[w]||[]).map(item=>`<div style="background:var(--navy);border:1px solid var(--border);border-radius:3px;padding:0.6rem 0.75rem;margin-bottom:0.5rem;cursor:pointer;transition:all 0.15s" onmouseover="this.style.borderColor='var(--gold)'" onmouseout="this.style.borderColor='var(--border)'" onclick="quickNewPost(this)" data-title="${item.title||''}"><div style="font-size:0.68rem;color:var(--muted)">Day ${item.day} · ${item.category||'Fintech'}</div><div style="font-size:0.82rem;font-weight:600;color:var(--cream);margin:0.2rem 0">${item.title||'—'}</div><div style="font-size:0.7rem;color:var(--muted);font-style:italic">${item.hook||''}</div></div>`).join('')}
-        </div>`).join('');
+      if (grid) grid.innerHTML = renderCalendar(parsed);
     };
     ['calendarGrid','calendarGrid2'].forEach(id => { if(document.getElementById(id)) renderGrid(id); });
     ['calendarResult','calendarResult2'].forEach(id => { const el=document.getElementById(id); if(el) el.style.display='block'; });

@@ -1,5 +1,5 @@
 /**
- * routes/auth.js — /auth/* : password and Google/GitHub sign-in, sessions, profile.
+ * routes/auth.js — /auth/* : password, Google/GitHub and Authentik sign-in, sessions, profile.
  * Error codes like INVALID_LOGIN_CREDENTIALS match the messages js/services/api.js maps.
  */
 import { HttpError, readJson, sendJson, redirect, clientIp, log } from '../http.js';
@@ -119,12 +119,37 @@ function oauthStart(ctx, provider) {
   ctx.res.end();
 }
 
-/** Signs in (or creates) the account for a provider-verified identity and opens a session. */
-function finishSignIn(ctx, { email, name, provider }) {
+/** The account for a provider-verified identity, created if need be. */
+function verifiedAccount(ctx, { email, name, provider }) {
   const { user, wasUnverified } = ctx.users.upsertVerifiedUser({ email, name, provider });
   // Sessions opened with the old, unproven password must not survive the takeover check.
   if (wasUnverified) ctx.sessions.revokeAllForUser(user.id);
+  return user;
+}
+
+/** Signs in (or creates) the account for a provider-verified identity and opens a session. */
+function finishSignIn(ctx, identity) {
+  const user = verifiedAccount(ctx, identity);
   redirect(ctx.res, '/login.html', [startSession(ctx, user), clearStateCookie()]);
+}
+
+/** The only pages sign-in may return to, so `next` cannot become an open redirect. */
+const AUTHENTIK_DESTINATIONS = new Set(['/admin.html', '/stock.html']);
+
+/**
+ * GET /auth/login/authentik — nginx has already authenticated this request with Authentik.
+ * Only the admin group is let in, so no other Authentik account can claim a site account by
+ * carrying its email address.
+ */
+function authentikSignIn(ctx) {
+  const access = ctx.authentik?.check(ctx.req) ?? 'anonymous';
+  if (access !== 'admin') return oauthFail(ctx, access === 'forbidden' ? 'forbidden' : 'unavailable');
+  const { email, name } = ctx.authentik.identity(ctx.req);
+  if (!isValidEmail(email)) return oauthFail(ctx, 'no_email');
+  const { id } = verifiedAccount(ctx, { email, name, provider: 'authentik' });
+  const user = ctx.users.update(id, { role: 'admin' });
+  const next = ctx.url.searchParams.get('next');
+  redirect(ctx.res, AUTHENTIK_DESTINATIONS.has(next) ? next : '/stock.html', [startSession(ctx, user)]);
 }
 
 /**
@@ -179,6 +204,7 @@ export async function handleAuth(ctx) {
   }
   const routes = {
     'GET /auth/bridge': oauthBridge,
+    'GET /auth/login/authentik': authentikSignIn,
     'POST /auth/register': register,
     'POST /auth/login': login,
     'GET /auth/me': me,

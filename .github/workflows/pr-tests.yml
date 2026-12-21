@@ -20,9 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -32,9 +32,17 @@ jobs:
         working-directory: server
         run: npm test
 
+      # Homepage macro comparison: feed parsers, source fallbacks, publisher and page loader. No packages.
+      - name: Macro comparison tests
+        run: node --test tests/home-macros.test.mjs tests/home-macros-publish.test.mjs tests/home-macros-client.test.mjs
+
       # Imports frontend TypeScript directly; Node 24 strips types natively.
       - name: Article content tests
         run: node --test tests/articleContent.test.mjs
+
+      # ngrok is retired and the repo is public: no ngrok config, no committed authtoken.
+      - name: No ngrok config or committed authtoken
+        run: node --test tests/ngrok-config.test.mjs
 
       # The chart pipeline tests import pipeline code that needs root packages.
       # --ignore-scripts: no install-time code runs (package.json has no install hooks).

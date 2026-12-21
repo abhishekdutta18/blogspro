@@ -13,25 +13,30 @@ function apiErrorMessage(raw) {
   return raw?.error?.message || raw?.error || "Request failed";
 }
 
+/** Only these are safe to send twice: a POST that failed with a 5xx may already have run. */
+const RETRY_METHODS = new Set(['GET', 'HEAD']);
+/** 501 means "not implemented", which sending the request again cannot change. */
+const isTransient = status => status === 429 || (status >= 500 && status < 600 && status !== 501);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+/**
+ * Sends the request, retrying a safe method on a transient failure. The last response is always
+ * returned, so the caller can show the server's own error message.
+ */
 async function fetchWithRetry(url, options = {}, retries = 3, backoff = 1000) {
-    for (let i = 0; i < retries; i++) {
-        try {
-            const res = await fetch(url, options);
-            if (res.ok) return res;
-            if (res.status === 429 || (res.status >= 500 && res.status < 600)) {
-                const delay = backoff * Math.pow(2, i);
-                console.warn(`⏳ [API-Retry] Transient failure (${res.status}). Retrying in ${delay}ms...`);
-                await new Promise(r => setTimeout(r, delay));
-                continue;
-            }
-            return res;
-        } catch (e) {
-            if (i === retries - 1) throw e;
-            const delay = backoff * Math.pow(2, i);
-            console.warn(`⏳ [API-Retry] Connection error. Retrying in ${delay}ms...`);
-            await new Promise(r => setTimeout(r, delay));
-        }
+  const attempts = RETRY_METHODS.has(String(options.method || 'GET').toUpperCase()) ? retries : 1;
+  for (let attempt = 1; ; attempt++) {
+    const isLast = attempt >= attempts;
+    try {
+      const res = await fetch(url, options);
+      if (res.ok || isLast || !isTransient(res.status)) return res;
+      console.warn(`⏳ [API-Retry] Transient failure (${res.status}). Retrying...`);
+    } catch (e) {
+      if (isLast) throw e;
+      console.warn('⏳ [API-Retry] Connection error. Retrying...');
     }
+    await sleep(backoff * 2 ** (attempt - 1));
+  }
 }
 
 /**
@@ -137,6 +142,13 @@ async function patch(url, data) {
   });
 }
 
+/** A record id as exactly one URL segment: ids are stored text and may hold /, ?, # or %. */
+function idSegment(id) {
+  const text = String(id);
+  if (text === '.' || text === '..') throw new Error('Invalid id.');
+  return encodeURIComponent(text);
+}
+
 // ── Data Service (Proxy for Dynamic Collections) ──────────────────────────────
 const dataProxy = (publicMode = false) => {
   const base = publicMode ? "/api/public/data" : "/api/data";
@@ -152,7 +164,7 @@ const dataProxy = (publicMode = false) => {
           let options = {};
 
           if (prop === 'get') {
-            if (idOrData) url += `/${idOrData}`;
+            if (idOrData) url += `/${idSegment(idOrData)}`;
             if (paramsOrData) url += '?' + new URLSearchParams(paramsOrData).toString();
             return fetchJson(url);
           }
@@ -165,13 +177,13 @@ const dataProxy = (publicMode = false) => {
           if (prop === 'save' || prop === 'update') {
              // Handle save(coll, id, data) or save(coll, data)
              const hasId = typeof idOrData === 'string';
-             const finalUrl = hasId ? `${url}/${idOrData}` : url;
+             const finalUrl = hasId ? `${url}/${idSegment(idOrData)}` : url;
              const finalData = hasId ? paramsOrData : idOrData;
              return post(finalUrl, finalData, { method: hasId ? 'PUT' : 'POST' });
           }
 
           if (prop === 'delete') {
-            return fetchJson(`${url}/${idOrData}`, { method: 'DELETE' });
+            return fetchJson(`${url}/${idSegment(idOrData)}`, { method: 'DELETE' });
           }
         };
       }
@@ -180,7 +192,7 @@ const dataProxy = (publicMode = false) => {
       const collectionMethods = {
         get: (id, params) => {
           let url = `${base}/${prop}`;
-          if (id) url += `/${id}`;
+          if (id) url += `/${idSegment(id)}`;
           if (params) url += '?' + new URLSearchParams(params).toString();
           return fetchJson(url);
         },
@@ -190,7 +202,7 @@ const dataProxy = (publicMode = false) => {
         },
         save: (id, payload) => {
           const hasId = typeof id === 'string';
-          const url = hasId ? `${base}/${prop}/${id}` : `${base}/${prop}`;
+          const url = hasId ? `${base}/${prop}/${idSegment(id)}` : `${base}/${prop}`;
           const data = hasId ? payload : id;
           return post(url, data, { method: hasId ? 'PUT' : 'POST' });
         },
@@ -219,14 +231,12 @@ const publicApi = {
   // Shorthand used by index.html: await api.public.data('posts')
   data: (col, id) => {
     const base = `/api/public/data/${col}`;
-    return id ? fetchJson(`${base}/${id}`) : fetchJson(base);
+    return id ? fetchJson(`${base}/${idSegment(id)}`) : fetchJson(base);
   },
   subscribe: (email) => post("/api/subscribe", { 
     email, 
     source: window.location.hostname 
-  }),
-  calendar: () => fetchJson(`${ENDPOINTS.upstox}/calendar`),
-  indiaCalendar: () => fetchJson(`${ENDPOINTS.upstox}/calendar-india`)
+  })
 };
 
 // ── Consolidated API Object ──────────────────────────────────────────────────

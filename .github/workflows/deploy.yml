@@ -7,10 +7,19 @@
 # serves the site, and the commit-back rewrote the same files on every run, so every open PR hit
 # merge conflicts. This workflow never writes to the repository.
 #
-# Deploy runs only on pushes to main, and only once both repository secrets exist:
-#   VPS_SSH_KEY     private key for a deploy user that can write /var/www/blogspro
-#   VPS_KNOWN_HOSTS the server's host key line (ssh-keyscan -t ed25519 <host>), so the
-#                   connection is pinned instead of trusting whatever answers first
+# Deploy runs only on pushes to main. It signs in with the ORACLE_SSH_KEY repository secret
+# (VPS_SSH_KEY wins if it is ever added) as a user that can write /var/www/blogspro.
+# The server's host key is pinned below in VPS_HOST_KEY (a VPS_KNOWN_HOSTS secret overrides it),
+# so the connection never trusts whatever answers first. If the server is rebuilt, refresh it with:
+#   ssh-keyscan -t ed25519 130.210.53.134
+# A push to main with no deploy key fails the run instead of passing silently: for weeks the old
+# "skip" passed green while blogspro.in kept serving a November copy of js/.
+#
+# Two hosts. 130.210.53.134 (the pulse VPS) is the only one this runner can reach. blogspro.in is served by
+# the web VPS (WEB_VPS, a private address), which used to get new files only when the next pulse timer ran
+# (up to 8 hours later). "Relay to web VPS" now copies the deployed paths on from the pulse VPS over the ssh
+# key it already uses for that, and "Verify the public site" fails the run unless https://blogspro.in/version.json
+# (stamped in the build job) names this commit.
 name: BlogsPro CI
 
 on:
@@ -25,14 +34,20 @@ permissions:
 
 concurrency:
   group: blogspro-ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but never cut a main deploy off halfway through its rsync.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   VPS_HOST: 130.210.53.134
   VPS_USER: ubuntu
+  # Private address of the web VPS that serves blogspro.in; reachable only from the pulse VPS.
+  WEB_VPS: ubuntu@10.0.0.159
+  VPS_HOST_KEY: 130.210.53.134 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDwu+/OAlgFf4AfefAqTCsb3IcqGLarzexO+DqzChiLg
   WEB_ROOT: /var/www/blogspro
   # Legacy pages still served beside the Astro build (admin, account, dashboard and their scripts).
-  LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js js css
+  LEGACY_PATHS: account.html admin.html dashboard.html endpoints.js logo-crop.png js css
+  # Source files the pulse reads inside the web root. generate-sitemap.js lists the curated articles from this one.
+  PIPELINE_DATA: frontend/src/data/articles.ts
 
 jobs:
   build:
@@ -40,9 +55,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm
@@ -50,7 +65,7 @@ jobs:
             package-lock.json
             frontend/package-lock.json
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -74,7 +89,10 @@ jobs:
       - name: Build site
         run: npm run build --prefix frontend
 
-      - uses: actions/upload-artifact@v4
+      - name: Stamp build with the commit
+        run: node scripts/deploy/write-version.mjs frontend/dist "$GITHUB_SHA"
+
+      - uses: actions/upload-artifact@v7
         with:
           name: site
           path: frontend/dist
@@ -85,35 +103,34 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
-      HAS_DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_KNOWN_HOSTS != '' }}
+    timeout-minutes: 20
     steps:
-      - name: Skip when deploy secrets are missing
-        if: env.HAS_DEPLOY_KEY != 'true'
-        run: echo "::notice::VPS_SSH_KEY / VPS_KNOWN_HOSTS not set; build passed, deploy skipped."
+      - name: Require a deploy key
+        env:
+          HAS_DEPLOY_KEY: ${{ secrets.VPS_SSH_KEY != '' || secrets.ORACLE_SSH_KEY != '' }}
+        run: |
+          if [ "$HAS_DEPLOY_KEY" != 'true' ]; then
+            echo "::error::No deploy key: set the ORACLE_SSH_KEY (or VPS_SSH_KEY) repository secret. blogspro.in was NOT updated."
+            exit 1
+          fi
 
-      - uses: actions/checkout@v4
-        if: env.HAS_DEPLOY_KEY == 'true'
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
-        if: env.HAS_DEPLOY_KEY == 'true'
+      - uses: actions/download-artifact@v8
         with:
           name: site
           path: frontend/dist
 
       - name: Configure SSH
-        if: env.HAS_DEPLOY_KEY == 'true'
         env:
-          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY || secrets.ORACLE_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+          printf '%s\n' "${KNOWN_HOSTS:-$VPS_HOST_KEY}" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
 
       - name: Sync site
-        if: env.HAS_DEPLOY_KEY == 'true'
         run: |
           SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
           # No --delete: the web root also holds briefings the VPS pulse writes every hour.
@@ -121,11 +138,115 @@ jobs:
           rsync -az --exclude sitemap.xml --exclude robots.txt -e "$SSH" frontend/dist/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
           rsync -azR -e "$SSH" $LEGACY_PATHS "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
 
-      - name: Smoke check
-        if: env.HAS_DEPLOY_KEY == 'true'
+      - name: Sync pipeline scripts
         run: |
-          for path in / /login.html /admin.html; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://blogspro.in$path")
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # The pulse and the homepage data timers (deploy/vps/) run node from $WEB_ROOT/scripts, which the site
+          # sync above does not carry: a merged fix never reached them, and bonds.json stayed stale for four days.
+          # No --delete: the VPS keeps one-off scripts of its own. Tests and local tool journals stay out. The
+          # build job has already run the pipeline tests, so only code that passed them is copied.
+          rsync -az --exclude '__tests__/' --exclude 'test_*' --exclude '.governor/' --exclude '._*' \
+            -e "$SSH" scripts/ "$VPS_USER@$VPS_HOST:$WEB_ROOT/scripts/"
+          rsync -azR -e "$SSH" $PIPELINE_DATA "$VPS_USER@$VPS_HOST:$WEB_ROOT/"
+
+      - name: Relay to web VPS
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # Everything the three syncs above put on the pulse VPS, and only that: the dist entries, the legacy
+          # paths, the pipeline scripts and data file. The script is piped in, so nothing is installed on the host.
+          paths=( $(ls -A frontend/dist) $LEGACY_PATHS scripts $PIPELINE_DATA )
+          $SSH "$VPS_USER@$VPS_HOST" env WEB_ROOT="$WEB_ROOT" WEB_VPS="$WEB_VPS" bash -s -- "${paths[@]}" < deploy/vps/relay-to-web.sh
+
+      - name: Deploy API
+        # Off until the web VPS has deploy/vps/deploy-api.sh installed and the sudoers rule (README, "Deploying the API").
+        # Then set the repository variable DEPLOY_API to true.
+        if: ${{ vars.DEPLOY_API == 'true' }}
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          printf '%s\n' "$GITHUB_SHA" > server/REVISION
+          # server/ has no runtime dependencies, so the tarball is the whole release. It travels pulse VPS -> web VPS
+          # on stdin; the installed script restarts blogspro-api, checks /api/health and rolls back on failure.
+          tar -czf - -C server --exclude=./test --exclude=./deploy --exclude=./node_modules . \
+            | $SSH "$VPS_USER@$VPS_HOST" "ssh -o BatchMode=yes $WEB_VPS sudo -n /usr/local/sbin/blogspro-deploy-api"
+          # Check nginx on the web VPS from the pulse VPS, not through Cloudflare: Cloudflare intermittently answers
+          # GitHub runner IPs with 403, which marked successful deploys as failed. --resolve keeps the real hostname,
+          # so TLS and the nginx server block are the ones visitors get.
+          health=$($SSH "$VPS_USER@$VPS_HOST" "curl -s -w '\n%{http_code}' --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID'" || true)
+          code=$(tail -n 1 <<<"$health")
+          echo "/api/health through nginx -> $code"
+          if [ "$code" != 200 ]; then
+            sed '$d' <<<"$health" | head -c 600 || true; echo
+            echo "::error::/api/health returned $code through nginx after the API deploy"; exit 1
+          fi
+          # The API reports the commit in server/REVISION, so a restart that kept the old code cannot pass.
+          served=$(sed '$d' <<<"$health" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))')
+          echo "API commit: $served"
+          [ "$served" = "$GITHUB_SHA" ] || { echo "::error::API serves commit '$served', expected $GITHUB_SHA"; exit 1; }
+          # Still look through Cloudflare, but only warn: a 403 here is usually Cloudflare refusing the runner's IP.
+          headers=$(mktemp) body=$(mktemp)
+          public=$(curl -s -D "$headers" -o "$body" -w '%{http_code}' --max-time 20 "https://blogspro.in/api/health?smoke=$GITHUB_RUN_ID" || true)
+          echo "/api/health through Cloudflare -> $public"
+          if [ "$public" != 200 ]; then
+            # The headers say who refused: cf-mitigated or a Cloudflare block page means the edge, otherwise the server.
+            # Cookies are left out because run logs are public.
+            grep -vi '^set-cookie:' "$headers" || true
+            head -c 600 "$body"; echo
+            echo "::warning::/api/health returned $public through Cloudflare from the runner; nginx answered 200. If visitors get it too, check Cloudflare's WAF and bot rules for /api."
+          fi
+
+      - name: Verify the public site serves this commit
+        run: |
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          status=0
+          node scripts/deploy/verify-live.mjs --base https://blogspro.in --commit "$GITHUB_SHA" --attempts 30 --interval 10 || status=$?
+          # Exit 3: Cloudflare kept showing the runner its bot challenge, so the public site could not be read from here.
+          # Ask nginx for version.json from the pulse VPS instead. This skips Cloudflare's cache, so a stale edge copy would
+          # go unnoticed; the warning says so.
+          [ "$status" = 3 ] || exit "$status"
+          for attempt in 1 2 3 4 5 6; do
+            served=$($SSH "$VPS_USER@$VPS_HOST" "curl -s --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in/version.json?v=$GITHUB_RUN_ID.$attempt'" \
+              | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit",""))' 2>/dev/null || true)
+            echo "nginx attempt $attempt/6: serving ${served:-nothing}"
+            if [ "$served" = "$GITHUB_SHA" ]; then
+              echo "::warning::Cloudflare challenged the runner, so only nginx was checked: it serves $GITHUB_SHA, but Cloudflare's copy was not seen."
+              exit 0
+            fi
+            [ "$attempt" = 6 ] || sleep 10
+          done
+          echo "::error::nginx on the web VPS is not serving commit $GITHUB_SHA (Cloudflare challenged the runner, so this was checked from the pulse VPS)."
+          exit 1
+
+      - name: Smoke check
+        run: |
+          # Public pages, plus admin modules that 404'd while deploys were silently skipped:
+          # if these load, the legacy js/ tree really was synced. The per-run query string skips
+          # any 404 Cloudflare cached for these files while they were missing.
+          SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          challenged="$RUNNER_TEMP/cloudflare-challenged"
+          # Prints curl's -w output for a path through Cloudflare. When Cloudflare answers with its bot challenge, it asks
+          # nginx the same thing from the pulse VPS instead and leaves a marker for the warning at the end.
+          fetch() {
+            local path=$1 format=$2 headers out
+            headers=$(mktemp)
+            out=$(curl -s -D "$headers" -o /dev/null -w "$format" --max-time 20 "https://blogspro.in$path" || true)
+            if grep -qi '^cf-mitigated: *challenge' "$headers"; then
+              touch "$challenged"
+              out=$($SSH "$VPS_USER@$VPS_HOST" "curl -s -o /dev/null -w '$format' --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in$path'" || true)
+            fi
+            printf '%s\n' "$out"
+          }
+          for path in / /login.html /js/main.js /js/hil-view.js /js/chart-engine/index.js; do
+            code=$(fetch "$path?smoke=$GITHUB_RUN_ID" '%{http_code}')
             echo "$path -> $code"
             [ "$code" = 200 ] || { echo "::error::$path returned $code"; exit 1; }
           done
+          # nginx puts /admin.html behind an Authentik sign-in, so an anonymous request gets a
+          # 302 to the outpost. Accept that or a plain 200; anything else is a broken page.
+          read -r code location < <(fetch /admin.html '%{http_code} %{redirect_url}\n')
+          echo "/admin.html -> $code $location"
+          case "$code" in
+            200) ;;
+            302) [[ "$location" == https://blogspro.in/outpost.goauthentik.io/* ]] || { echo "::error::/admin.html redirects to an unexpected place: $location"; exit 1; } ;;
+            *) echo "::error::/admin.html returned $code"; exit 1 ;;
+          esac
+          [ ! -e "$challenged" ] || echo "::warning::Cloudflare challenged the runner during the smoke check, so the challenged paths were checked on nginx from the pulse VPS."

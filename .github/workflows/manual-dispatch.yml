@@ -63,8 +63,8 @@ jobs:
     outputs:
       verticals: ${{ steps.set-matrix.outputs.verticals }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Discover Swarm Registry
@@ -85,8 +85,8 @@ jobs:
         vertical: ${{ fromJSON(needs.setup-matrix.outputs.verticals) }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -101,9 +101,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GOOGLE_CLOUD_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
-          # [V12.3] Hybrid "Best of Both Worlds" Tunnel
-          OLLAMA_PROD_URL: ${{ secrets.NGROK_REMOTE_URL }}
-          OLLAMA_PROD_KEY: ${{ secrets.OLLAMA_PROD_KEY }}
+          MIRO_SYNC_URL: ${{ vars.MIRO_SYNC_URL }}
+          MIRO_SYNC_TOKEN: ${{ secrets.MIRO_SYNC_TOKEN }}
           # [V16.1] Institutional Multi-Agent Sync
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_KEY }}
@@ -134,7 +133,7 @@ jobs:
           node scripts/generate-institutional-tome.js --freq=$FREQ --type=$TYPE --mode=$MODE --vertical=${{ matrix.vertical }} --model=$MODEL
       
       - name: Upload Sector Fragment Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sector-${{ matrix.vertical }}
           path: manuscripts/v7/sectors/*_${{ matrix.vertical }}.json
@@ -147,8 +146,8 @@ jobs:
     if: always()
     timeout-minutes: 60 # [V12.3] Expansive window for Sovereign Self-Healing
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -156,7 +155,7 @@ jobs:
         run: npm ci --no-audit --fund=false
       
       - name: Download all Sector Fragments
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: manuscripts/v7/sectors/
           pattern: sector-*
@@ -174,14 +173,13 @@ jobs:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
           GOOGLE_CLOUD_PROJECT: ${{ secrets.FIREBASE_PROJECT_ID }}
+          MIRO_SYNC_URL: ${{ vars.MIRO_SYNC_URL }}
+          MIRO_SYNC_TOKEN: ${{ secrets.MIRO_SYNC_TOKEN }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           UPSTOX_ACCESS_TOKEN: ${{ secrets.UPSTOX_ACCESS_TOKEN }}
           QWEB_API_KEY: ${{ secrets.QWEB_API_KEY }}
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          # Failover Tunnel for Consolidator (Audit pass)
-          OLLAMA_PROD_URL: ${{ secrets.NGROK_REMOTE_URL }}
-          OLLAMA_PROD_KEY: ${{ secrets.OLLAMA_PROD_KEY }}
           # [V16.1] Consolidated Archival Telemetry
           SWARM_JOB_ID: "swarm-${{ github.event.inputs.frequency || 'daily' }}-${{ github.run_id }}"
         run: |
@@ -221,12 +219,17 @@ jobs:
         run: |
           git config --global user.name "BlogsPro Bot"
           git config --global user.email "bot@blogspro.in"
-          git add briefings/ articles/ posts/ index.json dist/ manuscripts/ *.pdf 2>/dev/null || echo "No changes"
+          # Stage each output path that exists. A single `git add` with a missing
+          # pathspec stages nothing, which left changes unstaged and broke the rebase below.
+          for p in briefings articles posts index.json dist manuscripts; do
+            if [ -e "$p" ]; then git add -- "$p"; fi
+          done
+          git add -- *.pdf 2>/dev/null || true
           git commit -m "chore: autonomous hybrid dispatch [registry: Institutional-AI]" || echo "No changes"
           
           # [V16.1] Resilient Git Archival with Randomized Jitter Retry
           for i in {1..5}; do
-            git pull --rebase origin main && git push && exit 0 || {
+            git pull --rebase --autostash origin main && git push && exit 0 || {
               echo "⚠️ [Archival] Push collision (Attempt $i). Jittering..."
               sleep $[ ( $RANDOM % 10 ) + 1 ]s
             }

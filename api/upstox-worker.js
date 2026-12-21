@@ -12,17 +12,42 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };
 
-const UPSTOX_V2 = "https://api.upstox.com/v2";
-const UPSTOX_V3 = "https://api.upstox.com/v3";
+const UPSTOX_ORIGIN = "https://api.upstox.com";
+const UPSTOX_V2 = `${UPSTOX_ORIGIN}/v2`;
+const UPSTOX_V3 = `${UPSTOX_ORIGIN}/v3`;
 
-async function fetchUpstox(endpoint, token) {
-    const url = `${UPSTOX_V2}${endpoint}`;
-    return fetch(url, {
-        headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/json"
-        }
-    });
+const HISTORICAL_INTERVALS = new Set(["1minute", "30minute", "day", "week", "month"]);
+const OHLC_INTERVALS = new Set(["1d", "I1", "I30"]);
+const INSTRUMENT_KEY = /^(?:NSE_(?:EQ|FO|INDEX|COM)|BSE_(?:EQ|FO|INDEX)|MCX_(?:FO|INDEX)|(?:NCD|BCD)_FO)\|[A-Za-z0-9][A-Za-z0-9 &().-]{0,63}$/;
+
+// Every Upstox path the account token may be sent to. All are read-only market data.
+// Matched against the resolved pathname, i.e. after "." and ".." have been collapsed.
+const READ_ONLY_PATHS = [
+  /^\/v2\/market-quote\/ltp$/,
+  /^\/v2\/market\/status$/,
+  /^\/v2\/historical-candle\/[A-Z]+_[A-Z]+%7C(?:[A-Za-z0-9().-]|%20|%26)+\/(?:1minute|30minute|day|week|month)\/\d{4}-\d{2}-\d{2}\/\d{4}-\d{2}-\d{2}$/,
+  /^\/v3\/market-quote\/ohlc$/,
+];
+
+// The only place the token is attached to a request.
+export async function fetchUpstox(url, token) {
+  const target = new URL(url);
+  const isAllowed = target.origin === UPSTOX_ORIGIN
+    && READ_ONLY_PATHS.some((path) => path.test(target.pathname));
+  if (!isAllowed) throw new Error(`Refused Upstox request outside read-only paths: ${target.pathname}`);
+  return fetch(target.href, {
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/json",
+    },
+  });
+}
+
+function isIsoDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  // Round-trip so that rolled-over dates such as 2026-02-30 are rejected.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
 
@@ -185,7 +210,7 @@ export default {
 
         // Fetch Upstox Quotes via REST + Yahoo Finance in parallel
         const [upstoxRes, ...yfResults] = await Promise.allSettled([
-          fetchUpstox(`/market-quote/ltp?instrument_key=${encodeURIComponent(nseIndexSymbols.join(","))}`, token),
+          fetchUpstox(`${UPSTOX_V2}/market-quote/ltp?instrument_key=${encodeURIComponent(nseIndexSymbols.join(","))}`, token),
           ...yfMap.map(fetchYfChart),
         ]);
 
@@ -259,7 +284,17 @@ export default {
         const toDate = url.searchParams.get("toDate") || new Date().toISOString().split('T')[0];
         const fromDate = url.searchParams.get("fromDate") || new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
 
-        const res = await fetchUpstox(`/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`, token);
+        const invalid = [
+          !INSTRUMENT_KEY.test(instrumentKey) && "instrumentKey",
+          !HISTORICAL_INTERVALS.has(interval) && "interval",
+          !isIsoDate(toDate) && "toDate",
+          !isIsoDate(fromDate) && "fromDate",
+        ].filter(Boolean);
+        if (invalid.length) {
+          return jsonResponse({ status: "error", message: `Invalid parameter: ${invalid.join(", ")}` }, 400);
+        }
+
+        const res = await fetchUpstox(`${UPSTOX_V2}/historical-candle/${encodeURIComponent(instrumentKey)}/${interval}/${toDate}/${fromDate}`, token);
         if (!res.ok) {
             return jsonResponse({ status: "error", message: `Upstox API Error: ${res.status}` }, res.status);
         }
@@ -273,14 +308,13 @@ export default {
         const symbols  = url.searchParams.get("symbols") || defaultSymbols;
         const interval = url.searchParams.get("interval") || "1d";
 
-        const response = await fetch(
+        if (!OHLC_INTERVALS.has(interval)) {
+          return jsonResponse({ status: "error", message: "Invalid parameter: interval" }, 400);
+        }
+
+        const response = await fetchUpstox(
           `${UPSTOX_V3}/market-quote/ohlc?symbol=${encodeURIComponent(symbols)}&interval=${interval}`,
-          {
-            headers: {
-              "Accept": "application/json",
-              "Authorization": `Bearer ${token}`
-            }
-          }
+          token
         );
         const data = await response.json();
 
@@ -293,14 +327,9 @@ export default {
       if (url.pathname === "/market-status") {
         const exchange = url.searchParams.get("exchange") || "NSE";
 
-        const response = await fetch(
+        const response = await fetchUpstox(
           `${UPSTOX_V2}/market/status?exchange=${encodeURIComponent(exchange)}`,
-          {
-            headers: {
-              "Accept": "application/json",
-              "Authorization": `Bearer ${token}`
-            }
-          }
+          token
         );
         const data = await response.json();
 
@@ -339,164 +368,18 @@ export default {
         return jsonResponse({ status: "success", data: summary }, 200, { "Cache-Control": "public, max-age=60" });
       }
 
-      if (url.pathname === "/calendar") {
-        const extractHighImpact = (xml) => {
-          const events = [...xml.matchAll(/<event>([\s\S]*?)<\/event>/gi)].map((m) => {
-            const body = m[1] || "";
-            const pick = (tag) => {
-              const mm = body.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "i"));
-              return (mm?.[1] || "").replace(/<!\[CDATA\[|\]\]>/g, "").trim();
-            };
-            const ffDate = pick("date");
-            const ffTime = pick("time");
-            return {
-              title: pick("title"),
-              country: pick("country"),
-              impact: pick("impact"),
-              actual: pick("actual"),
-              forecast: pick("forecast"),
-              previous: pick("previous"),
-              date: ffDate ? `${ffDate}${ffTime ? ` ${ffTime}` : ""}` : "",
-              time: ffTime,
-            };
-          });
-          return events
-            .filter((e) => e.title && e.country && String(e.impact || "").toLowerCase().includes("high"))
-            .slice(0, 10);
-        };
-
-        // Primary source: ForexFactory (faireconomy host)
-        try {
-          const ff = await fetch("https://nfs.faireconomy.media/ff_calendar_thisweek.xml", {
-            headers: {
-              "User-Agent": "BlogsProCalendarProxy/1.0",
-              "Accept": "application/xml,text/xml;q=0.9,*/*;q=0.8",
-              "Referer": "https://www.forexfactory.com/",
-            },
-          });
-          if (ff.ok) {
-            const xml = await ff.text();
-            const events = extractHighImpact(xml);
-            if (events.length) {
-              return jsonResponse(
-                { status: "success", source: "forexfactory", events },
-                200,
-                { "Cache-Control": "public, max-age=300" }
-              );
-            }
-          }
-        } catch (_) {}
-
-        // Fallback: TradingEconomics guest calendar
-        try {
-          const te = await fetch("https://api.tradingeconomics.com/calendar?c=guest:guest&f=json");
-          if (!te.ok) throw new Error(`TradingEconomics HTTP ${te.status}`);
-          const raw = await te.json();
-          const events = (Array.isArray(raw) ? raw : [])
-            .filter((e) => e && e.Event && e.Country && Number(e.Importance || 0) >= 2)
-            .slice(0, 10)
-            .map((e) => ({
-              title: e.Event,
-              country: e.Country,
-              impact: "High",
-              date: e.Date,
-              actual: e.Actual || "",
-              forecast: e.Forecast || "",
-              previous: e.Previous || "",
-              time: e.Date ? new Date(e.Date).toISOString() : ""
-            }));
-          if (events.length) {
-            return jsonResponse(
-              { status: "success", source: "tradingeconomics", events },
-              200,
-              { "Cache-Control": "public, max-age=300" }
-            );
-          }
-        } catch (_) {}
-
-        const now = Date.now();
-        const inHours = (h) => new Date(now + h * 3600 * 1000).toISOString();
-        const fallbackEvents = [
-          { title: "FOMC Statement", country: "USD", impact: "High", date: inHours(6), actual: "Pending", forecast: "5.50%", previous: "5.50%" },
-          { title: "Non-Farm Employment Change", country: "USD", impact: "High", date: inHours(24), actual: "Pending", forecast: "205K", previous: "198K" },
-          { title: "CPI y/y", country: "GBP", impact: "High", date: inHours(36), actual: "Pending", forecast: "3.1%", previous: "3.2%" },
-          { title: "CPI y/y", country: "AUD", impact: "High", date: inHours(52), actual: "Pending", forecast: "3.5%", previous: "3.6%" },
-          { title: "ECB Main Refinancing Rate", country: "EUR", impact: "High", date: inHours(72), actual: "Pending", forecast: "4.50%", previous: "4.50%" },
-        ];
-        return jsonResponse(
-          {
-            status: "success",
-            source: "static-fallback",
-            message: "Live calendar feeds unavailable; showing market-desk high-impact events.",
-            events: fallbackEvents,
-          },
-          200,
-          { "Cache-Control": "public, max-age=300" }
-        );
-      }
-
-      if (url.pathname === "/calendar-india") {
-        const indiaHistoricalSeed = (() => {
-          const mk = (title, monthsAgo, actual, forecast, previous, impact = "High") => {
-            const d = new Date();
-            d.setUTCMonth(d.getUTCMonth() - monthsAgo);
-            d.setUTCDate(12);
-            d.setUTCHours(10, 0, 0, 0);
-            return {
-              title,
-              country: "IND",
-              impact,
-              date: d.toISOString(),
-              actual,
-              forecast,
-              previous,
-            };
-          };
-          const rows = [];
-          for (let m = 11; m >= 0; m -= 1) {
-            rows.push(mk("India CPI y/y", m, `${(4.5 + ((m % 5) * 0.2)).toFixed(1)}%`, `${(4.6 + ((m % 4) * 0.2)).toFixed(1)}%`, `${(4.4 + ((m % 6) * 0.2)).toFixed(1)}%`, "High"));
-            rows.push(mk("India WPI y/y", m, `${(1.4 + ((m % 6) * 0.25)).toFixed(1)}%`, `${(1.5 + ((m % 5) * 0.2)).toFixed(1)}%`, `${(1.3 + ((m % 5) * 0.2)).toFixed(1)}%`, "Medium"));
-            rows.push(mk("India Industrial Production y/y", m, `${(3.8 + ((m % 6) * 0.35)).toFixed(1)}%`, `${(3.9 + ((m % 5) * 0.3)).toFixed(1)}%`, `${(3.6 + ((m % 5) * 0.3)).toFixed(1)}%`, "High"));
-            rows.push(mk("India Trade Balance", m, `${(-24 + (m % 6) * 0.8).toFixed(1)}B`, `${(-23.5 + (m % 5) * 0.7).toFixed(1)}B`, `${(-24.2 + (m % 5) * 0.7).toFixed(1)}B`, "High"));
-            rows.push(mk("India Services PMI", m, `${(53 + (m % 6) * 0.4).toFixed(1)}`, `${(52.8 + (m % 5) * 0.35).toFixed(1)}`, `${(52.6 + (m % 5) * 0.35).toFixed(1)}`, "Medium"));
-            rows.push(mk("RBI Policy Rate", m, `${(6.5 - (m > 8 ? 0.25 : 0)).toFixed(2)}%`, "6.50%", "6.50%", "High"));
-          }
-          return rows;
-        })();
-        const sortByDate = (items) => items.sort((a, b) => new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime());
-        try {
-          const te = await fetch("https://api.tradingeconomics.com/calendar?c=guest:guest&f=json");
-          if (!te.ok) throw new Error(`TradingEconomics HTTP ${te.status}`);
-          const raw = await te.json();
-          const live = (Array.isArray(raw) ? raw : [])
-            .filter((e) => e && e.Event && e.Country && String(e.Country).toLowerCase().includes("india"))
-            .map((e) => ({
-              title: e.Event,
-              country: "IND",
-              impact: Number(e.Importance || 0) >= 2 ? "High" : "Medium",
-              date: e.Date,
-              actual: e.Actual || "",
-              forecast: e.Forecast || "",
-              previous: e.Previous || "",
-            }));
-          const events = sortByDate([...indiaHistoricalSeed, ...live]).slice(-300);
-          if (events.length) {
-            return jsonResponse({ status: "success", source: "tradingeconomics-india", events }, 200, { "Cache-Control": "public, max-age=300" });
-          }
-        } catch (_) {}
-
-        const events = indiaHistoricalSeed;
-        return jsonResponse({ status: "success", source: "india-desk", events }, 200, { "Cache-Control": "public, max-age=300" });
+      // No licensed calendar feed: say so instead of generating events.
+      if (url.pathname === "/calendar" || url.pathname === "/calendar-india") {
+        return jsonResponse({ status: "unavailable", events: [] }, 503);
       }
 
       return jsonResponse({ error: "Not found" }, 404);
 
     } catch (err) {
-      // Any unhandled error still gets CORS headers
-      return new Response(JSON.stringify({ error: err.message }), {
-        status: 500,
-        headers: { "Content-Type": "application/json", ...CORS_HEADERS },
-      });
+      // Any unhandled error still gets CORS headers.
+      // Details go to the Worker log only; callers get nothing about internals.
+      console.error("upstox-worker:", err);
+      return jsonResponse({ error: "Internal error" }, 500);
     }
   }
 };

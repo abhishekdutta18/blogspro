@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-50800722572",
+  "verticalId": "fmcg",
+  "content": {
+    "manuscript": "It looks like your message was empty! How can I help you today?",
+    "brief": "It looks like your message was empty (`{}`). \n\nHow can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nFMCG and Consumer Durables sectors are facing a terminal liquidity drainage entering the final weeks of Q4 2026, driven by a structural collapse in discretionary real disposable yields and persistent margin compression. Comparative baseline analysis against LFY (2025) reveals a 310-basis-point expansion in inventory carrying costs, forcing Tier-1 institutional balance sheets to aggressively unwind long equity tranches in legacy staples. \n\nSecond-order derivative impacts indicate negative Gamma Exposure (GEX) clustering heavily around major index components, exacerbating downside volatility as systematic trend-followers and volatility-managed funds breach dynamic stop-loss thresholds. Short-term funding pressures are bleeding directly into commercial paper (CP) markets, with Tier-2 corporate spreads widening by 65 bps over SOFR. This liquidity friction constrains working capital availability, rendering corporate buyback programs mathematically untenable.\n\nWithin the options surface, skew has inverted violently toward deep out-of-the-money puts, signalling a institutional rush for tail-risk monetization. Market makers, heavily short gamma on the downside, are forced into aggressive delta-hedging loops, mechanically accelerating equity drawdowns during intraday liquidity vacuums. \n\nThe anticipated 2026-2027 monetary pivot will offer zero macroeconomic relief to consumer discretionary cash flows. Central bank accommodation is currently failing to transmit to Main Street balance sheets due to impaired credit creation channels and choked repo facilities. Retail inflows are entirely exhausted, categorized as transient noise masking systemic distribution by smart money. Liquidation algorithms are systematically targeting high-multiple consumer durables, anticipating a protracted earnings recession through H1 2027. Alpha generation is strictly confined to short-delta positioning and asymmetric volatility trades.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-21T12:51:28.761Z"
+}

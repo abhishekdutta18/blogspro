@@ -1,186 +1,299 @@
-# MiroFish backend on the pipeline VPS
+# BlogsPro pulse on blogspro-ai-vps
 
-The MiroFish Python backend (`mirofish/backend`: Flask + `camel-oasis` +
-`camel-ai` + `zep-cloud`) runs as a systemd service on `blogspro-ai-vps`.
-It replaces `deploy/cloud-run-mirofish.yaml`, which died when GCP billing closed.
+Hourly, daily and weekly generation runs on the Oracle A1 instance `blogspro-ai-vps`
+(BlogsPro OCI account), driven by systemd timers. This replaces `scripts/oracle-cron-runner.sh`,
+which hid generation failures and ran from a crontab with no overlap protection.
 
-| What | Where |
-|------|-------|
-| URL (VPS only) | `http://127.0.0.1:5001` (health: `GET /health`) |
-| Public port | none: bound to loopback, not reachable from outside |
-| Service | `mirofish.service` (user `mirofish`, `Restart=on-failure`) |
-| Code | `/opt/mirofish/app` (a `git archive` of `mirofish/backend`) |
-| Python | `/opt/mirofish/venv` (3.12, deps from `uv.lock`, CPU torch) |
-| Secrets | `/var/www/blogspro/.env`, read by systemd only, never copied |
-| Data | `/opt/mirofish/app/uploads` (projects, simulations, reports) |
+| Timer | Schedule (UTC) | Tome type | Generation limit |
+|-------|----------------|-----------|------------------|
+| `blogspro-pulse@hourly.timer` | 08:00, 16:00, 22:00 IST | market edition | 45 min |
+| `blogspro-pulse@daily.timer` | Mon–Fri 08:30, 12:00 IST | daily strategy (pre-open, then midday brief) | 2 h |
+| `blogspro-pulse@weekly.timer` | Sunday 01:00 | weekly review (edition pipeline) | 5 h |
+| `blogspro-pulse@pages.timer` | 08:15 | none (page build + sync only) | n/a |
 
-MiroFish is **not** wired into the briefing pipeline. The daily editions' "our
-view" uses the lightweight JS persona board (`scripts/lib/mirofish-qa-service.js`),
-not this service. It is also separate from the MiroSync worker.
+The daily report skips days the Indian market is shut: `blogspro-pulse@daily.service.d/nse-holidays.conf` runs
+`scripts/nse-trading-day.mjs` as an `ExecCondition` (a skip is not a failure, so no alert). It skips weekends and the
+NSE holidays in `scripts/lib/market-edition/market-holidays.js`, and at the 12:00 run also skips when the Nifty has not
+traded today (an unscheduled closure). Every check fails open. The report's calendar comes from the same holiday list
+plus the RBI, Fed and BLS dates in `market-events.js`; at the 08:30 run a Telegram alert goes out every weekday while
+any of these lists has under a month left, naming the source to copy the next dates from. Install with
+`sudo cp -r blogspro-pulse@daily.service.d /etc/systemd/system/ && sudo systemctl daemon-reload`.
 
-## Deploy or update
+### Starting a run from the admin portal
 
-From the repo root, at the commit you want to ship:
+The Intelligence Swarm buttons (Dispatch Daily, Dispatch Weekly, Trigger Weekly Pipeline) ask the API server to queue a
+pulse run here. The API server connects over SSH with a key that can do one thing: run `dispatch-pulse.sh`, which accepts
+only `hourly`, `daily` or `weekly` and queues that unit with `systemctl start --no-block` (the units are oneshot and run
+for hours, so the click returns once the run is queued). Telemetry and the 90-day archive need no setup; they read the
+`telemetry_logs` records the pulse already writes.
 
-```bash
-deploy/vps/deploy-mirofish.sh
-```
-
-The script is idempotent. It ships `mirofish/backend` and the unit file,
-installs `python3.12-venv`, `python3-dev` and `gcc` if missing, creates the
-`mirofish` user, installs the locked dependencies, restarts the service and
-waits for `/health`.
-
-Notes on aarch64 (all checked on the VPS, 2026-11-22):
-
-- Every locked package installs. `psutil` 5.9.8 has no linux-aarch64 wheel and
-  compiles from source, so `gcc` is required. `docopt` and `langdetect` are
-  pure-Python sdists, and `pywin32` is skipped (Windows only).
-- The lock's Linux `torch` 2.15.0 pulls about 3 GB of CUDA 13 libraries. The
-  VPS has no GPU, so the script installs the same version from the PyTorch CPU
-  index and skips `nvidia-*`, `cuda-*` and `triton`. Result: a 1.4 GB venv and
-  `torch 2.15.0+cpu`, with a clean `uv pip check`.
-
-## Check it
+One-off setup. On this VPS, as an admin:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519 ubuntu@130.210.53.134 'curl -fsS http://127.0.0.1:5001/health; systemctl status mirofish --no-pager | head -5'
+sudo adduser --disabled-password --gecos '' pulse-dispatch
+sudo install -m 0755 deploy/vps/dispatch-pulse.sh /opt/blogspro-pulse/dispatch-pulse.sh
+sudo install -m 0440 deploy/vps/blogspro-pulse-dispatch.sudoers /etc/sudoers.d/blogspro-pulse-dispatch
+sudo visudo -cf /etc/sudoers.d/blogspro-pulse-dispatch
 ```
 
-Expected: `{"service":"MiroFish Backend","status":"ok"}`. Logs:
-`journalctl -u mirofish -f`.
-
-## Keys (not set yet)
-
-MiroFish starts without keys, but every model and graph endpoint fails until
-these are in `/var/www/blogspro/.env`:
-
-| Variable | Needed for | Example |
-|----------|-----------|---------|
-| `LLM_API_KEY` | ontology, personas, config, every agent action, reports | (secret) |
-| `LLM_BASE_URL` | any OpenAI-compatible endpoint | `https://api.groq.com/openai/v1` |
-| `LLM_MODEL_NAME` | model id at that endpoint | `openai/gpt-oss-120b` |
-| `ZEP_API_KEY` | knowledge-graph build and search (Zep Cloud) | (secret) |
-
-The pipeline does not read these names (only `scripts/test-mirofish*.js` do),
-so adding them doesn't change the briefings. **Use a separate provider key
-from the pipeline's `GROQ_API_KEY`.** Sharing it puts simulations on the same
-free quota that already ran out on 2026-11-22.
-
-Enter the secrets yourself through a hidden prompt (nothing echoes, nothing goes
-into shell history or the process list):
+On the API server, create the key and pin this VPS's host key (the connection refuses any other host):
 
 ```bash
-ssh -t -i ~/.ssh/id_ed25519 ubuntu@130.210.53.134 'for v in LLM_API_KEY ZEP_API_KEY; do grep -q "^$v=" /var/www/blogspro/.env && { echo "$v already set, skipping"; continue; }; read -rsp "$v: " s; echo; printf "%s=%s\n" "$v" "$s" >> /var/www/blogspro/.env; done; unset s'
+sudo install -d -m 0750 -o root -g blogspro-api /etc/blogspro-api
+sudo ssh-keygen -t ed25519 -N '' -C blogspro-api-dispatch -f /etc/blogspro-api/pulse_dispatch
+sudo chgrp blogspro-api /etc/blogspro-api/pulse_dispatch && sudo chmod 0640 /etc/blogspro-api/pulse_dispatch
+ssh-keyscan -t ed25519 <this-vps-private-ip> | sudo tee /etc/blogspro-api/pulse_known_hosts
+sudo cat /etc/blogspro-api/pulse_dispatch.pub
 ```
 
-Then add the non-secret settings and restart:
+Back here, add the public key to `/home/pulse-dispatch/.ssh/authorized_keys` (directory 0700, file 0600, owned by
+`pulse-dispatch`) as a single line that starts with the forced command:
+
+```text
+command="/opt/blogspro-pulse/dispatch-pulse.sh",restrict ssh-ed25519 AAAA... blogspro-api-dispatch
+```
+
+Then set `PULSE_SSH_HOST=pulse-dispatch@<this-vps-private-ip>`, `PULSE_SSH_KEY=/etc/blogspro-api/pulse_dispatch` and
+`PULSE_SSH_KNOWN_HOSTS=/etc/blogspro-api/pulse_known_hosts` in `/etc/blogspro-api.env` and restart `blogspro-api`.
+The API server must be able to reach this VPS on port 22 (a security-list rule is needed if it cannot). Test from the
+API server before using the portal:
 
 ```bash
-ssh -i ~/.ssh/id_ed25519 ubuntu@130.210.53.134 'printf "LLM_BASE_URL=https://api.groq.com/openai/v1\nLLM_MODEL_NAME=openai/gpt-oss-120b\n" >> /var/www/blogspro/.env && sudo systemctl restart mirofish'
+sudo -u blogspro-api ssh -F /dev/null -i /etc/blogspro-api/pulse_dispatch -o IdentitiesOnly=yes -o BatchMode=yes \
+  -o UserKnownHostsFile=/etc/blogspro-api/pulse_known_hosts pulse-dispatch@<this-vps-private-ip> pages
+# expected: "refused: expected hourly, daily or weekly" (the script is reachable and the pulse did not start)
 ```
 
-## Security choices
+### Keeping the calendar current
 
-- The unit sets `FLASK_HOST=127.0.0.1 PORT=5001 FLASK_DEBUG=false` through
-  `env` in `ExecStart`, because values from `EnvironmentFile=` override
-  `Environment=`. A `PORT` or `FLASK_HOST` in `.env` can't move the bind.
-  `app/config.py` defaults `FLASK_DEBUG` to **True**, and the Werkzeug debugger
-  allows remote code execution, so it has to be forced off.
-- It runs as the unprivileged `mirofish` user with `ProtectSystem=strict`
-  (writes only under `/opt/mirofish`), `ProtectHome`, `PrivateTmp`,
-  `NoNewPrivileges` and `MemoryMax=8G`. That user can't read `.env`, because
-  systemd injects the variables as root. It does still receive every variable
-  in that file, not only the four above.
-- It serves with Werkzeug's built-in server (`run.py`, `threaded=True`).
-  Moving to gunicorn would also mean moving off the in-process simulation
-  registry (`SimulationRunner._processes`). That's acceptable for a
-  loopback-only internal tool but isn't built for public traffic.
+The hand-copied lists are extended from the publishers' own schedules (`scripts/lib/market-edition/calendar-store.js`
+merges both files in; dates are only ever added, and a missing or invalid file leaves the hand-copied lists as they are):
 
-## AI calls per simulation run
+| List | How it is refreshed | File |
+|------|---------------------|------|
+| FOMC, BLS jobs report, BLS CPI | `blogspro-data@calendar.timer`, Mondays 02:10 UTC: the Fed's FOMC calendar page and the BLS release-schedule feed | `data/market-calendar.json` |
+| NSE trading holidays | `blogspro-data@nse-holidays.timer`, every 30 min while a year is missing (the current one, and next year from October): reads NSE's circulars RSS feed and loads the "Trading holidays for the calendar year" circular the day it appears; no request once loaded. Fallback for a circular that left the feed unseen: GitHub Actions > **NSE holiday circular** with its PDF link, or `/opt/blogspro-pulse/run-data.sh nse-holidays <link>` | `data/nse-holidays.json` |
+| RBI MPC | by hand in `market-events.js` (RBI publishes no machine-readable schedule) | n/a |
 
-Traced in the code (`app/services/*`, `scripts/run_*_simulation.py`, installed
-`oasis`/`camel`). OASIS creates each agent with `max_iteration=1`, so **one
-agent action = one chat completion** (a tool call), plus SDK retries on errors.
+The feed (`nsearchives.nseindia.com/content/RSS/Circulars.xml`) lists only the latest ~20 circulars, which is why
+the watch polls rather than checking once a day. The NSE job downloads the circular PDF from NSE's archive (www.nseindia.com's live APIs refuse this VPS), reads it with
+`pdftotext` (`sudo apt-get install -y poppler-utils`), checks each row's weekday against its date and writes nothing
+unless the whole table reads cleanly. A year loaded this way replaces a hand-copied one (NSE re-issues the circular
+when it amends a holiday). If the archive refuses the VPS, download the PDF by hand and run
+`node scripts/publish-home-nse-holidays.js --file <pdf> --circular <link>` from `/var/www/blogspro`.
 
-| Stage | LLM calls | Source |
-|-------|-----------|--------|
-| Ontology | 1 | `ontology_generator.py` |
-| Knowledge graph | 0 on our key (Zep extracts on its side, using Zep credits) | `graph_builder.py` |
-| Agent personas | N (up to 3N with retries), 5 at a time | `oasis_profile_generator.py` |
-| Simulation config | 2 + ⌈N/15⌉ | `simulation_config_generator.py` |
-| **Simulation** | **P × R × A** | `run_parallel_simulation.py` |
-| Report | about 10–40 (2–5 sections, ReACT loop of up to 5 iterations, some tools call the LLM) | `report_agent.py`, `zep_tools.py` |
+Page builds read Firestore, whose free quota resets at midnight Pacific (07:00/08:00 UTC); every build
+between 00Z and 07Z fails, so `pages` rebuilds the night's pages once the quota is back.
 
-- **N** = entities (agents) extracted into the graph, typically 15–60.
-- **P** = platforms: the API default `platform: "parallel"` runs Twitter **and**
-  Reddit, so P = 2. Use `"twitter"` or `"reddit"` for P = 1.
-- **R** = rounds = `total_simulation_hours × 60 / minutes_per_round`. The LLM
-  picks these (24–168 h, 30–120 min; default 72 h at 60 min, so 72 rounds).
-  **Nothing caps R unless `/api/simulation/start` gets `max_rounds`.**
-  `OASIS_DEFAULT_MAX_ROUNDS` in `config.py` is read by nothing.
-- **A** = active agents per round = min(random target, agents whose
-  `activity_level` roll passes in their active hours). The target is between
-  `agents_per_hour_min` and `agents_per_hour_max` (fallback N/15 to N/5), times
-  1.5 at peak and 0.3 off-peak. That averages about 0.1N–0.3N.
-- Interviews (`/api/simulation/interview*`) add 1 call per agent asked.
-- Each agent call sends its profile, the action tool schemas and its feed:
-  about 2–3k input tokens and 100–200 output tokens, **plus reasoning tokens**
-  with a reasoning model such as `gpt-oss-120b`. Those count against the same
-  limits, and MiroFish does not lower `reasoning_effort`, so treat the token
-  column below as a floor.
-- Simulated time starts at 00:00 and the generated config makes the small
-  hours nearly inactive (multiplier 0.05). With defaults, **rounds 1–9 act
-  almost nobody**, so a run shorter than about 12 rounds produces no agent
-  actions at all.
+Runs share `/var/www/blogspro` and take a lock on it, so they never overlap. Secrets stay in
+`/var/www/blogspro/.env`; the rsync to the web VPS excludes it and other key files.
 
-| Run | N | P | R | Calls (total) | Tokens (approx.) |
-|-----|---|---|---|---------------|------------------|
-| Small, capped: `platform=twitter`, `max_rounds=14` | 15 | 1 | 14 | about 50–110 | about 0.2M |
-| Default settings | 30 | 2 | 72 | about 480–1,400 | about 1.2–3.5M |
-| Large | 60 | 2 | 168 | about 2,100–6,150 | about 5–15M |
+## Install or update
 
-Calls = setup (1 + N + 2 + ⌈N/15⌉) + P × R × A (A = 0.1N–0.3N) + report (10–40).
+```bash
+sudo install -d -m 0755 /opt/blogspro-pulse
+sudo install -o root -g root -m 0755 deploy/vps/run-pulse.sh /opt/blogspro-pulse/run-pulse.sh
+sudo install -m 0644 deploy/vps/blogspro-pulse@.service deploy/vps/blogspro-pulse@*.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now blogspro-pulse@hourly.timer blogspro-pulse@daily.timer blogspro-pulse@weekly.timer blogspro-pulse@pages.timer
+```
 
-### What that means on free tiers
+## Operate
 
-Groq's free limits for `openai/gpt-oss-120b`, as last published (check the
-current numbers at https://console.groq.com/settings/limits): about 30 req/min,
-1,000 req/day, **8,000 tokens/min and 200,000 tokens/day**. The token caps bind
-first:
+```bash
+systemctl list-timers 'blogspro-*'
+sudo systemctl start blogspro-pulse@hourly        # run one now
+journalctl -u blogspro-pulse@hourly -n 50 --no-pager
+```
 
-- About 3 agent calls per minute. The simulation fires up to 30 concurrent
-  requests (`semaphore=30`), so it will hit HTTP 429s right away. Each 429
-  costs extra retries and can fail a round.
-- About 80 calls per day at about 2.5k tokens each. **A default-settings run
-  needs about 6–17 days of that model's daily quota.** Even the small capped
-  run uses roughly a full day.
+## Market editions
 
-So on a free key, use **at most one small, capped run per day** (`platform:
-"twitter"`, `max_rounds` 14 or more, about 15 agents) on a key **not** shared
-with the briefing pipeline. A default-sized run needs a paid key or a provider with
-a much larger daily token allowance. The three daily editions should keep
-using the JS persona board (a handful of calls), not this service.
+The `hourly` unit now publishes three market editions a day (`scripts/lib/market-edition/`):
 
-### Measured test run (2026-11-24, Groq `gpt-oss-120b`)
+| IST | Edition | Focus |
+|-----|---------|-------|
+| 08:00 | Morning brief | Overnight US/Europe, Asia now, setup for the Indian open |
+| 16:00 | Market close | How Indian indices closed and why |
+| 22:00 | Evening wrap | Europe close, US session, setup for tomorrow |
 
-One tiny end-to-end run on the VPS: a 5-sentence market note, Twitter only,
-6 agents, `max_rounds=14`, no report.
+Prices come from Yahoo Finance and headlines from market RSS feeds; the model never supplies the figures.
+"Our view" comes from a three-persona analyst board (momentum, risk, macro) whose conviction-weighted stance
+the writer must keep. That is about 4 AI calls per edition. If the AI fleet is exhausted the edition still
+publishes prices and headlines, marked as missing commentary. Run a specific edition by hand with:
 
-| Stage | Result |
-|-------|--------|
-| Ontology | 10 entity types, 7 edge types, 1 call |
-| Zep graph build | 20 s, 1 chunk, 6 edges |
-| Personas and config | 6 personas, 2.5 min, two HTTP 429s from Groq |
-| Simulation | 54 s; agents active only from simulated 09:00; 6 agent turns, giving 1 `create_post` and 5 `quote_post`; 0 errors |
+```bash
+node scripts/generate-institutional-tome.js --freq=hourly --type=briefing --force --edition=morning
+```
 
-## Known issues
+## Daily strategy and weekly review
 
-| Issue | Status |
-|-------|--------|
-| Groq rejects camel's schema for no-argument OASIS tools (`do_nothing`: "'required' present but 'properties' is missing"), so **every agent action failed** | Fixed: `scripts/tool_schema_compat.py`, installed in the three simulation runners |
-| Rounds 1–9 are nearly idle because simulated time starts at 00:00 | Open: use `max_rounds` ≥ 14, or change the start hour |
-| `/api/simulation/stop` leaves the simulation `paused`, which `/start` won't accept, so a stopped run can't be restarted through the API | Open |
-| `/start` requires `reddit_profiles.json` even for Twitter-only simulations once the state is no longer `ready` | Open |
-| `run-status` stays `running` at round 0 when rounds produce no actions, and never reports completion | Open: watch `simulation.log` for the loop-complete line instead |
-| Reasoning tokens from `gpt-oss-120b` add to every call; `reasoning_effort="low"` cut a test tool call to 155 tokens | Open: not passed by MiroFish today |
+`daily` and `weekly` run the same pipeline as the editions (`REPORTS` in `scripts/lib/market-edition/editions.js`):
+3 analyst-board calls plus overview, news and view, about 6 AI calls per run. They used to run the 17-vertical
+swarm, roughly 100-170 large calls per run, which ran the shared free-tier quotas dry (one Groq org behind three
+pool nodes, the Workers AI daily allowance). The weekly review quotes every move over the last 5 sessions and
+gets a digest of the week's edition titles and summaries from the edition snapshots, so it needs no extra research
+calls. `REPORT_ENGINE=swarm` in the environment brings back the old swarm for a run; monthly still uses it.
+
+```bash
+node scripts/generate-institutional-tome.js --freq=daily --type=article --force
+node scripts/generate-institutional-tome.js --freq=weekly --type=tome --force
+```
+
+### Token budget
+
+Every edition-pipeline call goes through `scripts/lib/token-budget.js`. Before sending a call it estimates
+prompt tokens (4 characters each) plus a 2,500-token reply reserve, and refuses the call when that would pass:
+
+| Cap | Default | Override |
+|-----|---------|----------|
+| Per run, hourly / daily / weekly | 40k / 40k / 50k | `TOKEN_BUDGET_HOURLY_RUN`, `TOKEN_BUDGET_DAILY_RUN`, `TOKEN_BUDGET_WEEKLY_RUN` |
+| All runs in any rolling 24 hours | 200k | `TOKEN_BUDGET_DAY` |
+
+A refused section is not retried; the piece publishes with what it has (prices, headlines, and any sections
+already written), marked as missing commentary if the overview was refused. The 24-hour window rolls, like Groq's limits, so the 08:30 IST daily run still counts the previous evening's
+editions; hourly editions go through the same wrapper and record their spend. Each call is recorded in
+`/var/lib/blogspro-pulse/token-ledger.json` (the unit's state directory; `TOKEN_LEDGER_FILE` overrides) and logged
+at the end of each run as `🪙 [Budget]`. The figures are estimates for pacing, not provider billing: tune the caps
+from the ledger after a few days of runs.
+
+Calls are also paced to `AI_PACE_TPM` tokens per minute (default 8,000, Groq's free-tier limit; `0` turns it off).
+Back-to-back calls otherwise hit Groq's 429 and fall over to providers that cap or garble long JSON replies; a run
+now takes a few minutes longer (journal: `⏳ [Pace]`). A reply that is still cut off keeps its complete fields
+(`json-reply.js` repairs truncated JSON) instead of losing the whole section.
+
+An edition measures about 18k estimated tokens (about 12k in, 6k out over 6 calls); the run caps are about 2x
+that, room for one retry per section but not a retry storm. Each ledger entry records the call role and the
+in/out split, so the report shows where the spend goes:
+
+```bash
+cd /var/www/blogspro && STATE_DIRECTORY=/var/lib/blogspro-pulse npm run -s token-report
+journalctl -u 'blogspro-pulse@*' --since today | grep Budget
+```
+
+## PDF copies
+
+Every edition, daily strategy and weekly review also gets a PDF next to its page (same name, `.pdf`). The page then
+shows a "Download PDF" link, and the JSON manifest gets a `pdf` field. `scripts/lib/market-edition/edition-pdf.js`
+renders the page's own print layout in headless Chrome with JavaScript off and all network requests blocked; it
+takes about 15 s and the file is about 0.5 MB. If no browser is found or the render fails, the page publishes
+without a PDF and the journal shows `⚠️ [PDF] Skipped`. `EDITION_PDF=0` turns PDFs off.
+
+The VPS installs node modules with `PUPPETEER_SKIP_DOWNLOAD=true`, and puppeteer has no linux-arm64 Chrome for the
+A1 anyway. Ubuntu's `chromium-browser` is a snap, whose private `/tmp` breaks puppeteer. Use Playwright's arm64
+Chromium (found automatically in `~/.cache/ms-playwright`), or point `PDF_CHROME_PATH` at another browser:
+
+```bash
+cd /var/www/blogspro && npx playwright install chromium     # as ubuntu: ~/.cache/ms-playwright/chromium-*
+sudo npx playwright install-deps chromium                     # system libraries via apt (one time)
+```
+
+## How code reaches the VPS
+
+The `BlogsPro CI` deploy (`.github/workflows/deploy.yml`, on every push to `main` once the tests pass) copies the built
+site, the legacy pages and `scripts/` into `/var/www/blogspro`. Everything the pulse and the data timers run comes from
+`scripts/`, so a merged fix goes live on the next timer run with no manual copy. The scripts sync never deletes, and
+leaves out `__tests__/`, `test_*` files, `.governor/` and `._*`. Changes outside those paths (`deploy/vps/*.service`,
+`*.timer`, `run-data.sh` in `/opt/blogspro-pulse`, new npm dependencies, `.env`) are still installed by hand.
+
+## Homepage data files
+
+Eleven timers publish files the homepage loads in the browser. Each runs `run-data.sh <name>`, which writes under
+`/var/www/blogspro/data/` atomically and copies the result to the web VPS. Only the forecasts job uses a model
+(Google TimesFM through BigQuery `AI.FORECAST`, billed to project `blogspro-ai`); the rest only fetch data.
+
+| Timer | Every | Output | Sources |
+|-------|-------|--------|---------|
+| `blogspro-markets.timer` | 5 min | `data/markets.json` | Yahoo chart API (17 instruments, quote plus today's 5-minute bars) |
+| `blogspro-data@markets-extended.timer` | 15 min | `data/markets/indices.json`, `fx.json`, `commodities.json`, `crypto.json` | Yahoo chart API, 42 more instruments (indices of the ten largest economies, 11 currency pairs, 9 commodities, 8 crypto). Requests go out six at a time with a pause between batches, only for markets that trade (plus one catch-up request per instrument every 20 hours); a group with nothing due is re-stamped so its file stays fresh |
+| `blogspro-policy.timer` | 30 min | `data/policy.json` | rbi.org.in; Forex Factory weekly calendar; MoSPI API (latest macro prints plus up to 36 periods of history) |
+| `blogspro-data@bonds.timer` | hourly | `data/bonds.json` | CCIL ZCYC parameters and tenor-wise indicative yields; keeps 400 days of 10-year history. Each CCIL page is read with a plain fetch, then headless Chrome (same browser as the PDFs); if CCIL still fails, tenor yields come from worldgovernmentbonds.com (Chrome only) and `tenorsSource` says so. The curve and history have no second source and keep their last good copy |
+| `blogspro-data@movers.timer` | 15 min | `data/movers.json` | niftyindices.com, Wikipedia and GitHub constituent lists (cached weekly in `/var/lib/blogspro-pulse/constituents.json`); Yahoo per stock for India (Nifty lists on NSE, Sensex members on BSE, about 80 quotes a run) and Japan; Nasdaq screener for the US |
+| `blogspro-data@macros.timer` | daily 02:15 UTC | `data/macros.json` | Top-10 economies (US, China, Germany, Japan, India, UK, France, Italy, Canada, Brazil), six indicators each. Real GDP growth, CPI inflation and unemployment: OECD SDMX API (quarterly GDP, monthly CPI and unemployment) with IMF DataMapper and World Bank WDI yearly figures as fallbacks; per country the figure with the latest period wins and names its source. National offices fill the OECD's gaps: unemployment from NBS (China, `data.stats.gov.cn`), MoSPI PLFS (India, `api.mospi.gov.in`) and IBGE SIDRA (Brazil, `apisidra.ibge.gov.br`, rolling three months), CPI from Japan's Statistics Bureau (e-Stat Statistics Dashboard, `dashboard.e-stat.go.jp`). Current account: IMF, then World Bank. Government gross debt: IMF (years before the current one only, so no projections). Policy rate: BIS `WS_CBPOL` with its date (Germany, France and Italy carry the ECB rate). No keys. `sections.<indicator>.sources` records each source's error, if any; an indicator keeps its last good copy when all its sources fail; a country no source has is `null` with a `reason` |
+| `blogspro-data@forecasts.timer` | daily 01:30 UTC | `data/forecasts.json` | Yahoo daily closes, `bonds.json`, `policy.json` -> TimesFM 2.0, 80% interval |
+| (same job) | daily 01:30 UTC | `data/forecast-ledger.jsonl`, `data/forecast-grades.jsonl`, `data/forecast-scorecard.json` | every forecast and briefing stance recorded once, graded once, summarised. The two `.jsonl` files are append-only history: back them up, never edit them |
+| `blogspro-data@wickline.timer` | 15 min | `data/wickline.json` | Wickline `/api/heatmap?market=IN` (about 500 NSE stocks grouped into sector tiles) and `/api/calendar` (India plus key US, euro area, UK, Japan and China releases, with actual prints) |
+| `blogspro-data@stocks.timer` | 15 min | `data/stocks.json` | Wickline `/api/heatmap?market=IN` (the 100 largest NSE stocks: quote and 1W/1M/3M/1Y returns, every run) and `/api/yahoo/chart` per stock (130 daily closes, refetched once a day because the endpoint always returns the full history, about 1 MB a stock) |
+| `blogspro-data@intraday.timer` | 15 min, NSE hours | `data/intraday.json` | Wickline `/api/yahoo/chart?tf=1m` per stock (one request for the last hour, today in 5-minute steps and five sessions in 15-minute steps); idles while NSE is shut |
+| `blogspro-data@charts.timer` | hourly | `data/charts/*.svg`, `data/charts/index.json` | `bonds.json`, `policy.json`, `forecasts.json` |
+
+Each source keeps its last good data when it fails. Forex Factory answers HTTP 429 to frequent requests,
+so do not shorten the policy timer or run it by hand repeatedly. The movers job asks Yahoo for one quote per
+stock (about 300 for India and Japan), three at a time, and stops at the first HTTP 429 so the markets feed on
+the same endpoint is not rate-limited; it only refreshes a market while it trades. If a file is missing, the
+homepage keeps its built-in market snapshot and shows the other sections as unavailable.
+
+```bash
+sudo install -o root -g root -m 0755 deploy/vps/run-data.sh /opt/blogspro-pulse/run-data.sh
+sudo install -m 0644 deploy/vps/blogspro-markets.* deploy/vps/blogspro-policy.* deploy/vps/blogspro-data@* /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now blogspro-markets.timer blogspro-policy.timer \
+  blogspro-data@bonds.timer blogspro-data@movers.timer blogspro-data@forecasts.timer blogspro-data@charts.timer \
+  blogspro-data@macros.timer \
+  blogspro-data@wickline.timer blogspro-data@stocks.timer blogspro-data@intraday.timer \
+  blogspro-data@markets-extended.timer \
+  blogspro-data@calendar.timer blogspro-data@nse-holidays.timer
+journalctl -u blogspro-data@forecasts -n 20 --no-pager
+```
+
+### Wickline access
+
+Wickline sits behind the Authentik proxy at auth.blogspro.in, so every path answers a sign-in redirect without
+a session. The wickline job needs one of these in `/etc/blogspro/data-wickline.env` (the unit loads
+`/etc/blogspro/data-<job>.env` when it exists):
+
+- `WICKLINE_URL=http://<private address>:<port>`: the app's own port on the private network, which skips the
+  proxy. Plain http is accepted only for a private address.
+- `WICKLINE_URL=https://wickline.blogspro.in` with `WICKLINE_TOKEN=<token>`: an Authentik service-account token,
+  sent as `Authorization: Bearer`. The proxy provider must allow HTTP Basic/Bearer authentication.
+
+```bash
+sudo install -d -m 0750 -o root -g root /etc/blogspro
+sudo install -m 0600 -o root -g root /dev/null /etc/blogspro/data-wickline.env
+sudoedit /etc/blogspro/data-wickline.env      # WICKLINE_URL=... and WICKLINE_TOKEN=...
+sudo systemctl start blogspro-data@wickline && journalctl -u blogspro-data@wickline -n 20 --no-pager
+```
+
+The stocks job reads the same settings from `/etc/blogspro/data-stocks.env`; a link keeps the two in step:
+
+```bash
+sudo ln -s data-wickline.env /etc/blogspro/data-stocks.env
+sudo ln -s data-wickline.env /etc/blogspro/data-intraday.env
+sudo systemctl start blogspro-data@stocks && journalctl -u blogspro-data@stocks -n 20 --no-pager
+```
+
+A redirect is reported as `redirected to the sign-in page` and leaves the previous file in place. The stocks
+job's first run of the day fetches about 100 charts, three at a time (roughly a minute); later runs fetch only
+stocks new to the top 100.
+
+### Local TimesFM (forecast fallback)
+
+When BigQuery `AI.FORECAST` fails for a section (sign-in, quota, query error), the forecasts job sends the same
+series to TimesFM running on this server: `scripts/lib/home-forecasts/timesfm_local.py` in its own virtualenv,
+CPU only. The file records `engine: "bigquery" | "local"` and the model per section. The checkpoint is fetched
+once at install and read offline afterwards (`HF_HUB_OFFLINE=1` in the unit).
+
+```bash
+sudo mkdir -p /opt/blogspro-timesfm && sudo chown ubuntu:ubuntu /opt/blogspro-timesfm
+python3 -m venv /opt/blogspro-timesfm/venv
+# CPU-only torch first, so timesfm does not pull the CUDA build (3.3 GB of nvidia libraries this box cannot use):
+/opt/blogspro-timesfm/venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch
+/opt/blogspro-timesfm/venv/bin/pip install "timesfm[torch]==3.0.2"
+# Download the checkpoint (1.3 GB, online this once) and check the script end to end (prints JSON forecasts):
+echo '{"horizon":3,"series":[{"id":"t","values":[1,2,3,4,5,6,7,8,9,10]}]}' \
+  | HF_HOME=/opt/blogspro-timesfm/hf /opt/blogspro-timesfm/venv/bin/python /var/www/blogspro/scripts/lib/home-forecasts/timesfm_local.py
+```
+
+Tuning for this server (4-core aarch64, 23 GB; measured 2026-11-23 on the live series):
+
+- **Footprint:** venv 948 MB, checkpoint 1.3 GB, 2.9 GB peak RSS per run. Load is 2.5 s from page cache,
+  about 30 s cold; predicting all 17 daily series takes about 1 s. A full fallback run (both sections) took 10.5 s.
+- **One run at a time:** the script holds an `flock` on `/opt/blogspro-timesfm/run.lock` (`TIMESFM_LOCK`), so
+  the daily and macro sections never load the checkpoint side by side.
+- **Threads:** `TIMESFM_THREADS` (default: cores, at most 4), one inter-op thread, `inference_mode`.
+- **Context:** the whole history is sent (`TIMESFM_MAX_CONTEXT`, default 512, never binds at 120 sessions).
+  A 170-window rolling backtest gave error relative to "no change" of 1.06 with full history vs 1.07-1.08 at
+  32-64 points, and 80% bands covering 74% vs 67-70%; symmetric averaging made no difference.
+
+## MiroFish backend
+
+The MiroFish Python service (`mirofish.service`, loopback port 5001) has its own guide: [MIROFISH.md](MIROFISH.md).

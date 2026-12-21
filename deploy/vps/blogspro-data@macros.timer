@@ -1,0 +1,11 @@
+[Unit]
+Description=Refresh the top-10 economies macro indicators daily at 02:15 UTC (World Bank, IMF and BIS publish a few times a year to daily)
+
+[Timer]
+OnCalendar=*-*-* 02:15:00
+RandomizedDelaySec=300
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

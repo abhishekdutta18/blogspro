@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-50475956762",
+  "verticalId": "macro",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like your message was empty! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nSystemic liquidity contraction across global collateral networks has entered a terminal squeeze phase in Q4 2026. SOFR-Effective Fed Funds Rate (EFFR) spreads have widened by +18bps above historical corridor bands, signaling acute repo market friction as Fed ON RRP buffers hit structural zero. The collateral scarcity engine is transmitting directly to emerging market risk corridors. In India, foreign portfolio investors (FPI) have liquidated a net $14.2B in cash equities LTM against LFY 2025 baselines, driving the Nifty 50 derivative surface into a severe negative Gamma Exposure (GEX) regime below the 23,800 structural strike.\n\nPrimary dealers in Mumbai are structurally short gamma, compounding systemic downside deltas as intraday volatility surges. The Reserve Bank of India’s aggressive unsterilized FX interventions—defending USD/INR past the 87.20 threshold—have drained over ₹1.85 trillion from domestic banking pipelines, elevating Marginal Standing Facility (MSF) rate usage to multi-quarter highs. The 10-year Indian G-Sec yield has repriced +34bps upward to 7.38%, flattening the 2s10s yield curve to near-inversion as institutional credit transmission stalls.\n\nUnder this BEARISH_PROTECTIVE branch, cross-asset correlations between S&P 500 short-dated put skew and INR rate-volatility have converged to 0.88. Retail equity inflows via domestic SIP channels represent transient noise, mathematically insufficient to absorb institutional delta-hedging sell pressure. The anticipated 2026-2027 monetary pivot will not manifest as a dovish easing cycle, but as a forced liquidity injection to stabilize broken repo corridors. Counterparties must immediately execute zero-cost put collars on domestic index books, roll long USD/INR call spreads maturing Q1 2027, and liquidate illiquid mid-cap credit tranches into transient bear-market rallies prior to complete dealer balance-sheet lockup.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-19T10:41:59.232Z"
+}

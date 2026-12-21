@@ -10,14 +10,6 @@
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700&family=DM+Sans:wght@300;400;500;600&family=Noto+Sans:wght@400;500&display=swap" rel="stylesheet" />
   <!-- DOMPurify — XSS protection for all AI-generated HTML -->
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.5/dist/purify.min.js"></script>
-  <!-- Chart.js for analytics -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
-  <!-- Google Charts — used by chart-builder.js for interactive article charts -->
-  <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
-  <script type="text/javascript">
-    window.bpChartsReady = google.charts.load('current', { packages: ['corechart'] });
-  </script>
   <!-- Sentry Error Tracking -->
   <!-- Consolidated Sentry Configuration -->
   <script src="js/sentry-init-v2.js"></script>
@@ -28,10 +20,13 @@
   <!-- Production Proxy Services -->
   <script type="module">
     import { api } from './js/services/api.js?v=vps1';
+    import { redirectToAdminSignIn } from './js/admin-signin.js';
     // IMMEDIATE AUTH GUARD
     api.auth.me().then(res => {
-      if (!res.authenticated || res.user.role !== 'admin') {
-        window.location.href = 'login.html?error=unauthorized&reason=' + (res.authenticated ? res.user.role : 'logged_out');
+      if (!res.authenticated) {
+        redirectToAdminSignIn();
+      } else if (res.user.role !== 'admin') {
+        window.location.href = 'login.html?error=unauthorized&reason=' + res.user.role;
       }
     }).catch(() => {
       window.location.href = 'login.html?error=network_failure';
@@ -177,6 +172,7 @@ window.addEventListener('load', () => {
 
     <span class="nav-label" style="margin-top:1.5rem">Site</span>
     <div class="nav-item" onclick="window.open('index.html','_blank','noopener,noreferrer')"><span>↗</span> View Blog</div>
+    <div class="nav-item" onclick="location.href='/stock.html'"><span>📈</span> Charts</div>
   </nav>
   <div class="sidebar-footer">
     <div class="user-chip">
@@ -187,7 +183,6 @@ window.addEventListener('load', () => {
       <div class="nav-item" data-view="profile" style="padding:0.6rem 0;border:none;background:transparent;justify-content:center;font-size:0.75rem;font-weight:600;letter-spacing:0.05em;color:var(--gold);border-radius:3px;border:1px solid rgba(201,168,76,0.15)" onmouseover="this.style.background='rgba(201,168,76,0.05)'" onmouseout="this.style.background='transparent'">
         <span>👤</span> Profile
       </div>
-      <button id="themeBtn" onclick="toggleTheme()" style="background:transparent; border:1px solid rgba(201,168,76,0.15); border-radius:3px; color:var(--muted); cursor:pointer; font-size:1.1rem; display:flex; align-items:center; justify-content:center; transition:all 0.2s">☀️</button>
     </div>
     <button class="btn-logout" onclick="doLogout()">Sign Out</button>
   </div>
@@ -252,16 +247,6 @@ window.addEventListener('load', () => {
               <div class="toggle-dot"></div>
             </div>
           </div>
-          <div class="toggle-row">
-            <div>
-              <div style="font-size:0.92rem;font-weight:600;color:var(--cream)">AI Audio Briefings</div>
-              <div id="siteAudioStatus" style="font-size:0.76rem;color:var(--muted);margin-top:0.25rem">Loading setting...</div>
-            </div>
-            <div class="toggle-switch" id="siteAudioSwitch" onclick="toggleSiteAudio()">
-              <div class="toggle-track"></div>
-              <div class="toggle-dot"></div>
-            </div>
-          </div>
         </div>
         <div>
           <div style="margin-top:0; padding:0.8rem; background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:4px">
@@ -317,7 +302,6 @@ window.addEventListener('load', () => {
            </div>
            <div style="display:flex; justify-content:space-between; margin-top:0.6rem">
              <span style="font-size:0.65rem; color:var(--muted)">EST Comp: ~15m</span>
-             <a id="dispatchRunLink" href="#" target="_blank" style="display:none; font-size:0.65rem; color:var(--blue2); font-weight:700">VIEW LOGS ↗</a>
            </div>
         </div>
       </div>
@@ -433,9 +417,6 @@ window.addEventListener('load', () => {
             <button onclick="dispatchSwarm('weekly')" id="btnDispatchWeekly" class="btn-publish" style="background:rgba(59,130,246,0.1); border:1px solid var(--blue2); color:var(--blue2); display:flex; align-items:center; justify-content:center; gap:0.5rem">
                 <span>📚</span> Dispatch Weekly (Tome)
             </button>
-            <button onclick="dispatchSwarm('manual')" id="btnDispatchManual" class="btn-publish" style="background:rgba(168,85,247,0.1); border:1px solid var(--purple2); color:var(--purple2); display:flex; align-items:center; justify-content:center; gap:0.5rem">
-                <span>🏗</span> Manual Heavy Research
-            </button>
         </div>
         
         <!-- Newsfeed -->
@@ -472,17 +453,13 @@ window.addEventListener('load', () => {
             <div class="inst-pane-header">
               <div class="inst-pane-title">Reliability Matrix</div>
             </div>
-            <div style="height:200px">
-                <canvas id="swarmSuccessChart"></canvas>
-            </div>
+            <div id="swarmSuccessChart"></div>
         </div>
         <div class="inst-pane" style="margin-bottom:0">
             <div class="inst-pane-header">
               <div class="inst-pane-title">Agent Latency</div>
             </div>
-            <div style="height:200px">
-                <canvas id="swarmLatencyChart"></canvas>
-            </div>
+            <div id="swarmLatencyChart"></div>
         </div>
     </div>
     
@@ -670,7 +647,6 @@ window.addEventListener('load', () => {
             <button class="v2-btn-top" id="btnRunAudit" onclick="triggerPostAudit()" title="Run Post Quality Audit — checks structure, content, refs, images and auto-fixes issues" style="border-color:rgba(201,168,76,0.4);color:var(--gold)">🛡 Audit</button>
             <button class="v2-btn-top" onclick="savePost(false)">Save Draft</button>
             <button class="v2-btn-pub" onclick="savePost(true)">Publish</button>
-            <button class="v2-btn-pub" onclick="savePostAndNotify()" style="background:#2563eb;color:#fff;border-color:#1e40af;margin-left:5px">🚀 Publish & Notify</button>
           </div>
         </div>
         <div class="v2-editor-scroll" id="v2EditorScrollArea">
@@ -1705,7 +1681,7 @@ window.addEventListener('load', () => {
   window.__POST_AUDIT_AUTO_SAVE__ = true;
   window.__POST_AUDIT_GITHUB_PUSH__ = false;
 </script>
-<script type="module" src="js/main.js?v=vps1"></script>
+<script type="module" src="js/main.js?v=vps2"></script>
   <!-- Floating scroll buttons -->
   <div id="scrollFloats" style="position:fixed;bottom:80px;right:18px;display:flex;flex-direction:column;gap:6px;z-index:400;opacity:0;transition:opacity 0.3s;pointer-events:none">
     <button onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Scroll to top"
@@ -1731,6 +1707,6 @@ window.addEventListener('load', () => {
       }
     });
   </script>
-  <script type="module" src="js/terminal-dispatch.js"></script>
+  <script type="module" src="js/terminal-dispatch.js?v=vps2"></script>
 </body>
 </html>

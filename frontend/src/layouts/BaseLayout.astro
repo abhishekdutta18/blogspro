@@ -1,12 +1,13 @@
 ---
 /**
  * BaseLayout — page shell: <head> metadata, fonts, analytics, masthead and footer.
- * Props: title, description, image (OG), article (sets og:type=article).
+ * Props: title, description, image (OG), article (sets og:type=article), jsonLd (schema.org data).
  */
 import '../styles/global.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import { siteConfig } from '../data/siteConfig';
+import { serializeJsonLd } from '../lib/structuredData.js';
 
 interface Props {
   title?: string;
@@ -15,6 +16,8 @@ interface Props {
   article?: boolean;
   /** Overrides the computed canonical URL (used by the pipeline template). */
   canonicalUrl?: string;
+  /** schema.org data for search engines (see lib/structuredData.js); rendered as JSON-LD in <head>. */
+  jsonLd?: object;
 }
 
 const {
@@ -22,7 +25,8 @@ const {
   description = siteConfig.description,
   image = '/og-default.jpg',
   article = false,
-  canonicalUrl
+  canonicalUrl,
+  jsonLd
 } = Astro.props;
 
 // With build.format 'file', Astro 7 reports the home page as /index.html; the canonical
@@ -61,6 +65,7 @@ const canonicalURL = canonicalUrl ?? new URL(canonicalPath, Astro.site || 'https
       rel="stylesheet"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {jsonLd && <script type="application/ld+json" set:html={serializeJsonLd(jsonLd)} />}
     <slot name="head" />
 
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-DED9GTRR3E"></script>
@@ -70,6 +75,24 @@ const canonicalURL = canonicalUrl ?? new URL(canonicalPath, Astro.site || 'https
       gtag('js', new Date());
       gtag('config', 'G-DED9GTRR3E');
     </script>
+    <!-- Google Tag Manager. Keep the IDs here in step with scripts/lib/analytics-tags.js. -->
+    <script is:inline>
+      (function (w, d, s, l, i) {
+        w[l] = w[l] || []; w[l].push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
+        var f = d.getElementsByTagName(s)[0], j = d.createElement(s), dl = l != 'dataLayer' ? '&l=' + l : '';
+        j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i + dl; f.parentNode.insertBefore(j, f);
+      })(window, document, 'script', 'dataLayer', 'GTM-PD4ZWFM7');
+    </script>
+    <!-- Microsoft Clarity (project "Blogspro"). -->
+    <script is:inline>
+      (function (c, l, a, r, i, t, y) {
+        c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+        t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+        y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+      })(window, document, 'clarity', 'script', 'w1simalsnj');
+    </script>
+    <!-- Page context and event tracking (sign-ups, reading depth, shares); served from the site's js/ folder. -->
+    <script is:inline src="/js/site-analytics.js?v=2" defer></script>
   </head>
   <body class="min-h-screen flex flex-col bg-paper text-ink font-sans">
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>

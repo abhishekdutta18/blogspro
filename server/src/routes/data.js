@@ -6,6 +6,14 @@ import { HttpError, readJson, sendJson, clientIp } from '../http.js';
 import { canRead, canWrite, isValidCollection, PUBLIC_COLLECTIONS } from '../permissions.js';
 import { toPublicUser, ROLES, REQUESTABLE_ROLES, isValidEmail } from '../users.js';
 import { profileFields } from './auth.js';
+import { handleSwarm } from './swarm.js';
+
+/** The longest id is a subscriber's, which is their email address. */
+const MAX_ID = 254;
+/** Never needed in a real signup address; apostrophes are, so they stay. */
+const UNSAFE_IN_EMAIL = /["`\\]/;
+const UNSAFE_IN_SOURCE = /[<>"'`\\]/g;
+const MAX_SOURCE = 100;
 
 const isPublished = doc => doc.published === true;
 const listOptions = url => ({ orderBy: url.searchParams.get('orderBy'), limit: url.searchParams.get('limit') });
@@ -13,7 +21,7 @@ const listOptions = url => ({ orderBy: url.searchParams.get('orderBy'), limit: u
 function parsePath(pathname, prefix) {
   const [collection, id, extra] = pathname.slice(prefix.length).split('/').filter(Boolean).map(decodeURIComponent);
   if (!isValidCollection(collection) || extra !== undefined) throw new HttpError(404, 'Not found');
-  if (id !== undefined && (id.length > 200 || id.includes('\0'))) throw new HttpError(400, 'Invalid id.');
+  if (id !== undefined && (id.length > MAX_ID || id.includes('\0'))) throw new HttpError(400, 'Invalid id.');
   return { collection, id };
 }
 
@@ -78,7 +86,11 @@ async function privateData(ctx) {
   const { collection, id } = parsePath(ctx.url.pathname, '/api/data/');
   const isWrite = method !== 'GET';
 
-  // POST /api/data/<col>/<action> is a pipeline action (swarm, newsletter); not on the VPS yet.
+  if (collection === 'swarm' && method === 'POST' && id) {
+    if (!canWrite(ctx.user, collection, id)) throw new HttpError(403, 'Forbidden');
+    return handleSwarm(ctx, id);
+  }
+  // Any other POST /api/data/<col>/<action> is a pipeline action (newsletter); not on the VPS yet.
   if (method === 'POST' && id) throw new HttpError(501, `"${id}" on ${collection} has not moved to the VPS yet.`);
   const allowed = isWrite ? canWrite(ctx.user, collection, id) : canRead(ctx.user, collection, id);
   if (!allowed) throw new HttpError(ctx.user ? 403 : 401, 'Forbidden');
@@ -106,10 +118,11 @@ async function subscribe(ctx) {
   if (!ctx.limits.subscribe.allow(clientIp(ctx.req))) throw new HttpError(429, 'Too many requests. Try again later.');
   const body = await readJson(ctx.req);
   const email = String(body.email ?? '').trim().toLowerCase();
-  if (!isValidEmail(email)) throw new HttpError(400, 'Enter a valid email address.');
+  if (!isValidEmail(email) || UNSAFE_IN_EMAIL.test(email)) throw new HttpError(400, 'Enter a valid email address.');
   const alreadySubscribed = Boolean(ctx.documents.get('subscribers', email));
   if (!alreadySubscribed) {
-    ctx.documents.create('subscribers', { email, source: String(body.source || 'website').slice(0, 100), status: 'active' }, email);
+    const source = String(body.source || '').replace(UNSAFE_IN_SOURCE, '').slice(0, MAX_SOURCE) || 'website';
+    ctx.documents.create('subscribers', { email, source, status: 'active' }, email);
   }
   sendJson(ctx.res, 200, { ok: true, alreadySubscribed });
 }
