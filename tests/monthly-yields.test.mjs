@@ -29,7 +29,7 @@ test('a change is null when the series does not reach back that far, and a one-r
 test('fetchMonthlyYields keeps the countries that answered and reports the rest', async () => {
   const errors = [];
   const fetchImpl = async (url) => (url.includes('IRLTLT01FRM') ? { ok: true, text: async () => csv(YEAR) } : { ok: false, status: 503 });
-  const rows = await fetchMonthlyYields({ fetchImpl, onError: (e) => errors.push(e.message) });
+  const rows = await fetchMonthlyYields({ fetchImpl, sleep: async () => {}, onError: (e) => errors.push(e.message) });
   assert.deepEqual(rows.map((r) => r.id), ['fr']);
-  assert.equal(errors.length, 5);
+  assert.equal(errors.length, 6); // the OECD request, then the five countries FRED did not answer
 });

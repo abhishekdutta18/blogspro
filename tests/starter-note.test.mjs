@@ -26,3 +26,14 @@ test('the note renders headings, escaped text and the sources a paragraph cites'
   assert.match(html, /Brent &lt;rose&gt;\. <span class="cite">\(Mint, Reuters\)<\/span>/);
   assert.match(html, /<p>No source here\.<\/p>/);
 });
+
+test('currency pairs keep four decimals, as the table shows them, and a move that rounds to zero has no sign', () => {
+  const fx = [{ id: 'currencies', title: 'Currencies', rows: [
+    { id: 'eurusd', name: 'EUR/USD', kind: 'pct', level: 1.0677, day: -0.45, month: 0.2, year: 1.1 },
+    { id: 'usdinr', name: 'USD/INR', kind: 'pct', level: 92.295, day: -0.001, month: 0, year: 2 },
+  ] }];
+  const text = roundupToText(fx);
+  assert.match(text, /EUR\/USD: 1\.0677; 1 day -0\.45%/);
+  assert.match(text, /USD\/INR: 92\.30; 1 day 0\.00%/);
+  assert.doesNotMatch(text, /-0\.00%/);
+});

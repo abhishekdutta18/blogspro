@@ -5,9 +5,15 @@
  */
 
 import { escapeHtml } from './edition-template.js';
+import { levelDecimals } from './starter-visuals.js';
 
 const num = (value, digits) => (Number.isFinite(value) ? value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits }) : 'n/a');
-const signed = (value, digits, unit) => (Number.isFinite(value) ? `${value > 0 ? '+' : value < 0 ? '-' : ''}${num(Math.abs(value), digits)}${unit}` : 'n/a');
+const signed = (value, digits, unit) => {
+  if (!Number.isFinite(value)) return 'n/a';
+  const shown = num(Math.abs(value), digits);
+  const isZero = Number(shown.replace(/,/g, '')) === 0; // -0.001 prints as 0.00, not -0.00
+  return `${value > 0 && !isZero ? '+' : value < 0 && !isZero ? '-' : ''}${shown}${unit}`;
+};
 
 /** One line per instrument: level and the 1-day, 1-month and 1-year change, as the table shows them. */
 export function roundupToText(groups) {
@@ -16,7 +22,7 @@ export function roundupToText(groups) {
       const isYield = r.kind === 'yield';
       const unit = isYield ? ' bp' : '%';
       const digits = isYield ? 0 : 2;
-      return `${r.name}: ${num(r.level, isYield ? 3 : 2)}; 1 day ${signed(r.day, digits, unit)}; 1 month ${signed(r.month, digits, unit)}; 1 year ${signed(r.year, digits, unit)}`;
+      return `${r.name}: ${num(r.level, levelDecimals(r.level, r.kind))}; 1 day ${signed(r.day, digits, unit)}; 1 month ${signed(r.month, digits, unit)}; 1 year ${signed(r.year, digits, unit)}`;
     });
     return `${group.title}\n${lines.join('\n')}`;
   }).join('\n\n');

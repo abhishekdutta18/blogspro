@@ -63,18 +63,28 @@ export function rangeBar(closes) {
   return `<svg class="range" viewBox="0 0 ${RANGE_W} 16" width="${RANGE_W}" height="16" role="img" aria-label="${Math.round(pos * 100)}% of the way from the 52-week low to the high"><line x1="3" y1="8" x2="${RANGE_W - 3}" y2="8" stroke="var(--rule)" stroke-width="3" stroke-linecap="round"/><line x1="${x}" y1="3" x2="${x}" y2="13" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/></svg>`;
 }
 
+const UTC_QUOTE_TIME = { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' };
+
+/** " live Sun 16:22 UTC" for a quote newer than the last close; the time is shown because a weekend quote can be stale. */
+function liveTag(asOf, liveAfter) {
+  if (!(asOf >= liveAfter)) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', UTC_QUOTE_TIME).formatToParts(asOf).map((p) => [p.type, p.value]));
+  return ` <span class="live" title="Latest quote, newer than the last close">live ${parts.weekday} ${parts.hour}:${parts.minute} UTC</span>`;
+}
+
 /**
  * The global table: one block per group, one row per instrument.
  * @param {Array} groups output of buildRoundup
  * @param {Map<string, number[]>} closesById year of closes by instrument id, oldest first
  * @param {Map<string, string>} [notes] a short note by instrument id, shown under its row
+ * @param {number} [liveAfter] a row whose latest quote is at or after this time is labelled live, with the quote's time
  */
-export function roundupTable(groups, closesById, notes = new Map()) {
+export function roundupTable(groups, closesById, notes = new Map(), liveAfter = Infinity) {
   const body = groups.map((g) => {
     const rows = g.rows.map((r) => {
       const closes = closesById.get(r.id) || [];
       const d = levelDecimals(r.level, r.kind);
-      return `<tr><th scope="row">${escapeHtml(r.name)}</th><td class="num">${fmt(r.level, d)}</td>${changeCell(r.day, r.kind, 'day')}${changeCell(r.month, r.kind, 'month')}${changeCell(r.year, r.kind, 'year')}<td class="viz">${sparkline(closes.slice(-30))}</td><td class="viz">${rangeBar(closes)}</td></tr>${notes.get(r.id) ? `<tr class="metric-note"><td colspan="7">${escapeHtml(notes.get(r.id))}</td></tr>` : ''}`;
+      return `<tr><th scope="row">${escapeHtml(r.name)}${liveTag(r.asOf, liveAfter)}</th><td class="num">${fmt(r.level, d)}</td>${changeCell(r.day, r.kind, 'day')}${changeCell(r.month, r.kind, 'month')}${changeCell(r.year, r.kind, 'year')}<td class="viz">${sparkline(closes.slice(-30))}</td><td class="viz">${rangeBar(closes)}</td></tr>${notes.get(r.id) ? `<tr class="metric-note"><td colspan="7">${escapeHtml(notes.get(r.id))}</td></tr>` : ''}`;
     }).join('');
     return `<tbody><tr class="group"><th colspan="7" scope="colgroup">${escapeHtml(g.title)}</th></tr>${rows}</tbody>`;
   }).join('');
@@ -125,6 +135,7 @@ export function miniTile({ name, level, kind, year, closes }) {
 
 /** Styles for the starter body, scoped to .starter and built on the site's tokens (page chrome comes from site-page.js). */
 export const STARTER_STYLES = `
+.starter .live { color: var(--ink-3); font-size: .75em; font-weight: 400; white-space: nowrap; }
 .starter{font-family:var(--sans)}
 .starter h2{font:600 12px/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);margin:2.2rem 0 .8rem;padding-bottom:.55rem;border-bottom:1px solid ${RULE}}
 .starter .glance{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem;margin:0 0 .5rem}

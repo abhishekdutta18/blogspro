@@ -36,6 +36,43 @@ const lastYear = (pts) => {
   return pts.slice(first > 0 ? first - 1 : Math.max(first, 0));
 };
 
+/**
+ * The timestamp the page is dated by: the last point of the day most instruments end on. The latest point overall
+ * is wrong at weekends, when currency pairs and a market that has just opened in Sydney end on Sunday night while
+ * every equity index last closed on Friday. Ties go to the later day.
+ */
+export function commonLastClose(lastPointTimes) {
+  const byDay = new Map();
+  for (const t of lastPointTimes) {
+    const day = new Date(t).toISOString().slice(0, 10);
+    const entry = byDay.get(day) ?? { count: 0, t: 0 };
+    byDay.set(day, { count: entry.count + 1, t: Math.max(entry.t, t) });
+  }
+  return [...byDay.entries()].sort(([dayA, a], [dayB, b]) => b.count - a.count || (dayB > dayA ? 1 : -1))[0][1].t;
+}
+
+const DAY_MS = 24 * 3_600_000;
+const SYMBOLS_QUOTED_LIVE = new Set(ROUNDUP_INSTRUMENTS.filter((i) => i.group === 'currencies').map((i) => i.symbol));
+
+/** Midnight ending the day most markets last closed on, or null when no history has points. */
+export function commonCloseCutoff(histories) {
+  const lastTimes = histories.filter((h) => h.points?.length).map((h) => h.points[h.points.length - 1].t);
+  if (!lastTimes.length) return null;
+  const closeDay = new Date(commonLastClose(lastTimes)).toISOString().slice(0, 10);
+  return Date.parse(`${closeDay}T00:00:00Z`) + DAY_MS;
+}
+
+/**
+ * Histories cut at the end of the common close day, so a session still in progress (Sydney on a Monday morning)
+ * is not shown as a close. Currency pairs keep their latest quote: it is the number that matters before the
+ * Indian open, and the table labels it live. Returns new objects; the input is left as it was.
+ */
+export function trimToCommonClose(histories) {
+  const cutoff = commonCloseCutoff(histories);
+  if (cutoff === null) return histories;
+  return histories.map((h) => (h.points?.length && !SYMBOLS_QUOTED_LIVE.has(h.symbol) ? { ...h, points: h.points.filter((p) => p.t < cutoff) } : h));
+}
+
 const bp = (v) => (v === null ? 'n/a' : `${v > 0 ? '+' : v < 0 ? '-' : ''}${Math.abs(v)} bp`);
 
 function yieldsTableHtml({ heading, note, periodLabel, rows }) {
@@ -72,7 +109,9 @@ function assertNoTells(sentences, label) {
  * data-only "What moved" sentences.
  * Returns the page body, the table's rows, and the newest close's date label.
  */
-export async function buildStarterPage({ histories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
+export async function buildStarterPage({ histories: rawHistories, monthly = [], aggregator = [], headlines = [], writeNote = async () => null }) {
+  const histories = trimToCommonClose(rawHistories);
+  const liveAfter = commonCloseCutoff(rawHistories);
   const groups = buildRoundup(histories);
   const rows = groups.flatMap((g) => g.rows);
   const row = (id) => rows.find((r) => r.id === id);
@@ -86,7 +125,7 @@ export async function buildStarterPage({ histories, monthly = [], aggregator = [
   assertNoTells(readings.flatMap((r) => [r.observation, r.inference]), 'Readings');
   assertNoTells(facts, 'Fact sentences');
 
-  const latest = Math.max(...[...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
+  const latest = commonLastClose([...byId.values()].filter((p) => p.length).map((p) => p[p.length - 1].t));
   const dateLabel = new Date(latest).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
   const kpi = KPI_IDS.map(row).filter(Boolean).map((r) => {
     const cell = changeCell(r.day, r.kind, 'day').replace(/^<td class="chg"[^>]*style="[^"]*color:([^;"]+)[^"]*">/, '<small style="color:$1">').replace('</td>', '</small>');
@@ -108,7 +147,7 @@ ${facts.map((s) => `<p>${escapeHtml(s)}</p>`).join('\n')}`}
 <p class="lede-note">Each reading pairs what the numbers show with what such a pattern usually means. Neither names a cause for today's moves: that needs a headline, and none is used here.</p>
 ${readings.map((r) => `<div class="reading"><h3>${escapeHtml(r.heading)}</h3><p>${escapeHtml(r.observation)}</p><p class="why"><b>Usual reading.</b> ${escapeHtml(r.inference)}</p></div>`).join('\n')}
 <h2>Global markets</h2>
-${roundupTable(groups, closesById, notes)}
+${roundupTable(groups, closesById, notes, liveAfter)}
 ${aggregatorTableHtml(aggregator)}
 ${monthlyTableHtml(monthly)}
 <h2>Twelve months in four equity markets</h2>

@@ -87,6 +87,7 @@ function toRow(instrument, points) {
     name: instrument.name,
     kind: instrument.kind,
     level: last.close,
+    asOf: last.t,
     day: change(instrument.kind, last.close, previous.close),
     month: at(monthsBack(last.t, 1)),
     year: at(monthsBack(last.t, 12)),
