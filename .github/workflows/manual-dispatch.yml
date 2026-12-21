@@ -63,8 +63,8 @@ jobs:
     outputs:
       verticals: ${{ steps.set-matrix.outputs.verticals }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Discover Swarm Registry
@@ -85,8 +85,8 @@ jobs:
         vertical: ${{ fromJSON(needs.setup-matrix.outputs.verticals) }}
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -133,7 +133,7 @@ jobs:
           node scripts/generate-institutional-tome.js --freq=$FREQ --type=$TYPE --mode=$MODE --vertical=${{ matrix.vertical }} --model=$MODEL
       
       - name: Upload Sector Fragment Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sector-${{ matrix.vertical }}
           path: manuscripts/v7/sectors/*_${{ matrix.vertical }}.json
@@ -146,8 +146,8 @@ jobs:
     if: always()
     timeout-minutes: 60 # [V12.3] Expansive window for Sovereign Self-Healing
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
@@ -155,7 +155,7 @@ jobs:
         run: npm ci --no-audit --fund=false
       
       - name: Download all Sector Fragments
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: manuscripts/v7/sectors/
           pattern: sector-*
