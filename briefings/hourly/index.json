@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips, PSU banks drag indices as volatility ticks up",
+    "date": "2026-12-21",
+    "timestamp": 1797849321068,
+    "excerpt": "The Nifty 50 closed down 0.65% at 25,562.55 points, led by a sharp fall in PSU banks. Broad market breadth was weak, the India VIX rose, and foreign flows turned net positive in equities but negative in debt.",
+    "fileName": "swarm-hourly-1797849320181.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US gains, Asian rally set tone for Indian open",
     "date": "2026-12-21",
     "timestamp": 1797820405240,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe rallies, US slides; Indian markets set for cautious open",
-    "date": "2026-12-04",
-    "timestamp": 1796401995683,
-    "excerpt": "European equities closed higher while US indices slipped in live trading, dragging global sentiment. Indian bourses edged up on sector breadth and modest foreign flows, but volatility eased, hinting at a tentative start to the week.",
-    "fileName": "swarm-hourly-1796401994937.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
