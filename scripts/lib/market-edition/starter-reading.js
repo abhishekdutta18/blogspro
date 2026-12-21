@@ -57,6 +57,8 @@ const averageDay = (groups, ids) => {
   const days = ids.map((id) => find(groups, id)?.day).filter(Number.isFinite);
   return days.length ? mean(days) : null;
 };
+/** "rose 0.40%", "fell 1.00%", or "was unchanged" when the move rounds to 0.00%. */
+const moveClause = (value) => (Math.abs(value) < 0.005 ? 'was unchanged' : `${value > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(value), 2)}%`);
 const sentenceMove = (value) => `${value > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(value), 2)}% on average`;
 
 function breadth(groups) {
@@ -80,7 +82,7 @@ function ratesAndDollar(groups) {
   const dxy = find(groups, 'dxy');
   const us10y = find(groups, 'us10y');
   if (!dxy || !us10y || !Number.isFinite(dxy.day) || !Number.isFinite(us10y.day)) return null;
-  const observation = `The dollar index ${dxy.day > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(dxy.day), 2)}% and the US 10-year yield moved ${us10y.day > 0 ? 'up' : 'down'} ${fmt(Math.abs(us10y.day), 0)} bp.`;
+  const observation = `The dollar index ${moveClause(dxy.day)} and the US 10-year yield moved ${us10y.day > 0 ? 'up' : 'down'} ${fmt(Math.abs(us10y.day), 0)} bp.`;
   let inference = 'The dollar and US yields moved in different directions, so rates give no single signal today.';
   if (up(dxy) && up(us10y)) inference = 'A firmer dollar with higher US yields usually means tighter financial conditions, which tend to weigh on emerging-market currencies and Asian equities.';
   if (down(dxy) && down(us10y)) inference = 'A softer dollar with lower US yields usually eases conditions for emerging markets.';
@@ -91,7 +93,7 @@ function indiaChannel(groups) {
   const brent = find(groups, 'brent');
   const inr = find(groups, 'usdinr');
   if (!brent || !inr) return null;
-  const observation = `Brent ${brent.day > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(brent.day), 2)}% and USD/INR ${inr.day > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(inr.day), 2)}%.`;
+  const observation = `Brent ${moveClause(brent.day)} and USD/INR ${moveClause(inr.day)}.`;
   let inference = 'Crude and the rupee did not move together, so the import-bill effect is mixed.';
   if (up(brent) && up(inr)) inference = 'Dearer crude and a weaker rupee work against India together, because oil is mostly imported and paid for in dollars.';
   if (down(brent) && down(inr)) inference = 'Cheaper crude and a stronger rupee both ease India’s import bill.';
@@ -116,7 +118,7 @@ function safeHaven(groups) {
   const gold = find(groups, 'gold');
   const copper = find(groups, 'copper');
   if (!gold || !copper) return null;
-  const observation = `Gold ${gold.day > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(gold.day), 2)}% and copper ${copper.day > 0 ? 'rose' : 'fell'} ${fmt(Math.abs(copper.day), 2)}%.`;
+  const observation = `Gold ${moveClause(gold.day)} and copper ${moveClause(copper.day)}.`;
   let inference = 'Gold and copper pointed different ways, which is the usual split between a defensive bid and a growth bid.';
   if (up(gold) && up(copper)) inference = 'Both rose, which fits a broad commodity bid more than a flight to safety.';
   if (down(gold) && down(copper)) inference = 'Both fell, which fits weaker commodity demand more than a rotation between them.';

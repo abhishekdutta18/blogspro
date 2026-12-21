@@ -54,3 +54,14 @@ test('the India comparison keeps the country name capitalised', () => {
   const readings = buildReadings(groups([r('nifty', 0, { month: 2 }), r('sp500', 0, { month: -1 })]));
   assert.match(find(readings, 'India against the US').observation, /so India has outperformed by 3\.0 points/);
 });
+
+test('a move that rounds to zero reads "was unchanged", never "fell 0.00%"', () => {
+  const g = groups(
+    [r('dow', 0.5), r('sp500', 0.4), r('nasdaq', 0.6), r('nikkei', -0.7), r('hangseng', -0.4), r('nifty', -0.3), r('sensex', -0.2)],
+    [r('dxy', -0.001), r('us10y', 0, { kind: 'yield' }), r('brent', 1.2), r('usdinr', -0.001), r('gold', 0.002), r('copper', -1)],
+  );
+  const text = buildReadings(g).map((x) => x.observation).join(' ');
+  assert.doesNotMatch(text, /(rose|fell) 0\.00%/);
+  assert.match(find(buildReadings(g), 'Oil and the rupee').observation, /^Brent rose 1\.20% and USD\/INR was unchanged\.$/);
+  assert.match(find(buildReadings(g), 'Gold and copper').observation, /^Gold was unchanged and copper fell 1\.00%\.$/);
+});
