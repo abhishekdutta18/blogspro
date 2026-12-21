@@ -2,10 +2,10 @@
  * Daily brief figure discipline: a trade idea may cite only figures the model was given (including KEY LEVELS),
  * an idea built on an invented level is dropped, and the page shows the Nifty IT tile the brief talks about.
  */
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { unsupportedNumbers } from '../scripts/lib/market-edition/figure-check.js';
-import { keyLevels, levelsToText, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
+import { DESK_HISTORY_INSTRUMENTS, deskPrompt, keyLevels, levelsToText, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
 import { renderDeskBody } from '../scripts/lib/market-edition/daily-desk-template.js';
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
 
@@ -34,6 +34,39 @@ test('an idea citing a level that is not in the data is dropped; one citing a gi
     idea('Stay defensive', 'the index closes above its 1-month high of 63,480'),
   ]), { dataText: DATA });
   assert.deepEqual(parsed.ideas.map((i) => i.title), ['Stay defensive']);
+});
+
+test('an idea tied to a named level with no number stays; the round levels the writer invented on 21 Dec are dropped', () => {
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    const parsed = parseDesk(reply([
+      idea('Long Nifty Bank while it holds its 20-session average', 'Nifty Bank closes below its 20-session average'),
+      idea('Long Nifty Bank if it holds above 63,900', 'Nifty Bank closes below 63,900'),
+      idea('Buy IT sector ETFs on pull-back to 32,600', 'Nifty IT falls below 32,000'),
+    ]), { dataText: DATA });
+    assert.deepEqual(parsed.ideas.map((i) => i.title), ['Long Nifty Bank while it holds its 20-session average']);
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test('when every idea cites an invented level the log says so, rather than only "not valid JSON"', () => {
+  const warn = mock.method(console, 'warn', () => {});
+  try {
+    assert.equal(parseDesk(reply([idea('Long Nifty Bank above 63,900', 'closes below 63,200')]), { dataText: DATA }), null);
+    assert.ok(warn.mock.calls.some((c) => /all 1 trade idea\(s\) cited figures not in the data/.test(String(c.arguments[0]))));
+  } finally {
+    warn.mock.restore();
+  }
+});
+
+test('deskPrompt forbids price levels in ideas and points to the named KEY LEVELS instead', () => {
+  const text = deskPrompt({ edition: getEdition('daily'), dateLabel: 'x', marketText: 'x', headlines: [], board: { consensus: { stance: 'constructive', agreement: 'agrees', voters: 3 }, takes: [] } });
+  assert.match(text, /Never write a price level in a trade idea/);
+  assert.match(text, /20-session average/);
+  for (const { name } of DESK_HISTORY_INSTRUMENTS) assert.ok(text.includes(name), name);
+  assert.match(text, /direction or a move given in MARKET DATA/);
+  assert.doesNotMatch(text, /any level you cite must appear/);
 });
 
 test('with no data text nothing is checked (older callers)', () => {
