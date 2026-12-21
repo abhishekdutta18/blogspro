@@ -581,6 +581,32 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);
 });
 
+test('the editor desk edits the written edition before it is rendered, and the snapshot keeps its report', async () => {
+  const askAI = async (prompt, { role }) => (role === 'research' ? '{"stance":"constructive","conviction":3,"points":["Nifty +1.00%"]}' : fakeWriter(prompt));
+  const editors = [];
+  const review = async (prompt) => {
+    editors.push(prompt.match(/You are the (\w+ \w+)/)[1]);
+    if (!prompt.includes('Fact checker')) return '{"edits": []}';
+    return JSON.stringify({ edits: [
+      { passage: 'p1', find: 'edges up', replace: 'rises 1.00%', reason: 'matches the data' },
+      { passage: 'p1', find: 'Nifty', replace: 'Nifty 99.99%', reason: 'invented figure' },
+    ] });
+  };
+  const result = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch(), editorDesk: { review, sleep: async () => {} } });
+  assert.deepEqual(editors, ['Fact checker', 'Consistency editor', 'Copy editor']);
+  assert.equal(result.title, 'Nifty rises 1.00%');
+  assert.match(result.renderPage('https://blogspro.in/briefings/hourly/x.html'), /Nifty rises 1\.00%/);
+  assert.equal(result.snapshot.editor.applied, 1);
+  assert.match(result.snapshot.editor.rejected[0].reason, /99\.99/);
+});
+
+test('without GROQ_API_KEY_2 the editor desk is off and the writer\'s text is published as written', async () => {
+  const askAI = async (prompt, { role }) => (role === 'research' ? '{"stance":"neutral","conviction":2,"points":["flat"]}' : fakeWriter(prompt));
+  const result = await generateMarketEdition({ askAI, env: {}, now: ist(16, 1), fetchImpl: fakeFetch() });
+  assert.equal(result.title, 'Nifty edges up');
+  assert.equal(result.snapshot.editor.status, 'off');
+});
+
 test('NSE internals reach the writer as MARKET DATA and the page as a table, labelled with their session', async () => {
   const cm = [
     'SYMBOL, SERIES, DATE1, PREV_CLOSE, OPEN_PRICE, HIGH_PRICE, LOW_PRICE, LAST_PRICE, CLOSE_PRICE, AVG_PRICE, TTL_TRD_QNTY, TURNOVER_LACS, NO_OF_TRADES, DELIV_QTY, DELIV_PER',

@@ -2,7 +2,7 @@
  * Tests for the daily strategy report's dashboard brief: computed key levels, the single brief writer call
  * (call, recap, sector calls, ideas, calendar, story notes), the dashboard body and the 05:30 pipeline wiring.
  */
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { DESK_HISTORY_INSTRUMENTS, DESK_MOMENTS, deskMoment, deskPrompt, deskWords, keyLevels, parseDesk } from '../scripts/lib/market-edition/daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from '../scripts/lib/market-edition/daily-desk-template.js';
@@ -11,6 +11,10 @@ import { upcomingEvents } from '../scripts/lib/market-edition/event-calendar.js'
 import { generateMarketEdition } from '../scripts/lib/market-edition/index.js';
 import { readFileSync } from 'node:fs';
 import { parseNsdlLatest } from '../scripts/lib/market-edition/fpi-flows.js';
+
+// Pipeline progress lines go to stdout, which the test runner also uses for its own event stream; they landed
+// mid-frame and crashed the file ("Unable to deserialize cloned data"). Same fix as market-edition.test.mjs.
+mock.method(console, 'log', () => {});
 
 const DAY = 86_400_000;
 const DEC_2 = new Date('2026-12-02T08:30:00+05:30');
@@ -230,6 +234,33 @@ test('the daily report is one brief call after the board, rendered with the dash
   assert.match(page, /\.hero\{/, 'dashboard styles ride along with the page');
   assert.deepEqual(result.snapshot.text, { title: DESK.title, summary: DESK.call }, 'the weekly digest can still list the report');
   assert.ok(result.snapshot.desk);
+});
+
+
+test('the editor desk edits the daily brief, and the report call follows the edit', async () => {
+  const fetchImpl = async (url) => {
+    if (url.includes('finance.yahoo.com')) {
+      const result = { meta: { regularMarketPrice: 101, chartPreviousClose: 100, currency: 'INR' }, timestamp: [1, 2, 3], indicators: { quote: [{ close: [99, 100, 101] }] } };
+      return { ok: true, json: async () => ({ chart: { result: [result] } }) };
+    }
+    return { ok: true, text: async () => `<item><title>Markets rally as oil eases and rupee firms</title><link>https://n.example/1</link><pubDate>${new Date().toUTCString()}</pubDate></item>` };
+  };
+  const askAI = async (prompt, { role }) => {
+    if (role === 'research') return '{"stance":"constructive","conviction":3,"points":["Nifty +1.00%"]}';
+    return JSON.stringify({ ...DESK, stories: [{ id: 1, why: 'Oil relief.' }] });
+  };
+  // The brief is short, so every editor reads all of it: p2 is the call.
+  const review = async (prompt) => (prompt.includes('Consistency editor')
+    ? JSON.stringify({ edits: [{ passage: 'p2', find: 'add banks on dips', replace: 'add banks only on dips', reason: 'matches the cautious risk note' }] })
+    : '{"edits": []}');
+  const result = await generateMarketEdition({
+    askAI, env: {}, editionId: 'daily', now: new Date(Date.UTC(2026, 11, 1, 0, 0)), fetchImpl, editorDesk: { review, sleep: async () => {} },
+  });
+  assert.equal(result.excerpt, 'Stay long India into the RBI; add banks only on dips.');
+  assert.equal(result.snapshot.desk.call, result.excerpt);
+  assert.equal(result.snapshot.text.summary, result.excerpt);
+  assert.equal(result.snapshot.editor.applied, 1);
+  assert.match(result.renderPage('https://blogspro.in/briefings/daily/x.html'), /add banks only on dips/);
 });
 
 test('the daily report is not published when the brief fails twice', async () => {

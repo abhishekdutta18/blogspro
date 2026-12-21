@@ -47,6 +47,15 @@ test('Groq gets no tools for a JSON call, and keeps them for free-text research'
   assert.ok(Array.isArray(requests[1].tools), 'free-text calls still may search');
 });
 
+test('a gpt-oss JSON call keeps the 4,096-token reply cap unless the caller asks for less', async () => {
+  stubGroq();
+  await generateGroqContent('Reply with JSON only.', 'openai/gpt-oss-20b', { GROQ_API_KEY: 'gsk_test', responseFormat: 'json' });
+  await generateGroqContent('Reply with JSON only.', 'openai/gpt-oss-20b', { GROQ_API_KEY: 'gsk_test', responseFormat: 'json', maxCompletionTokens: 1500 });
+  assert.equal(requests.at(-2).max_completion_tokens, 4096);
+  assert.equal(requests.at(-1).max_completion_tokens, 1500, 'the editor desk sends a smaller cap so its prompt fits the per-minute limit');
+  assert.equal(requests.at(-1).reasoning_effort, 'low');
+});
+
 test('stripToolCallMarkup removes tool-call blocks and keeps any real answer', () => {
   assert.equal(stripToolCallMarkup(TOOL_MARKUP), '');
   assert.equal(stripToolCallMarkup(`${TOOL_MARKUP}\n${REPLY}`), REPLY);
