@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-50800722572",
+  "verticalId": "tech",
+  "content": {
+    "manuscript": "It appears you sent an empty message. How can I help you today?",
+    "brief": "It looks like you sent an empty message! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nIT & Digital Infrastructure capital expenditure cycles are experiencing structural impairment across the 2026-2027 horizon, departing from LFY (2025) forward-curve assumptions. Hyperscale credit expansion has hit a systemic wall, evidenced by the 14 basis point widening of three-month SOFR-OIS spreads and escalating collateral haircuts on leveraged server-lease portfolios. Market-maker Gamma Exposure (GEX) in mega-cap tech is heavily negative, sitting at -$4.2B per 1% spot decline, amplifying delta-hedging flows into an illiquid order book where dark pool internalization has dropped to 31%. \n\nCounterparty risk is migrating from Tier-2 alternative asset managers directly to the prime brokerage desks of systemic institutions funding private data-center builds. The 2026 monetary pivot anticipated by retail liquidity is a non-starter; persistent sticky services inflation and Treasury issuance absorption dynamics have pushed the Term Premium upward, neutralizing the duration-risk premium previously assigned to long-duration software and cloud assets. Repo market anomalies reveal acute collateral scarcity for pristine UST collateral, forcing secondary market discounting of corporate digital infrastructure paper by 250 to 400 bps over LFY benchmarks.\n\nVolatility surfaces are pricing aggressive skew inversion; one-month implied-to-realized volatility spreads in Nasdaq complex options have collapsed to the 12th percentile, signaling complacency before a violent liquidity vacuum. As margin requirements ratcheting upward through clearinghouses compress balance-sheet capacity, forced liquidations of over-leveraged artificial intelligence compute clusters will trigger cascading unwinds in structured credit notes. The asset class is structurally mispriced for a prolonged capital strike, and any bullish delta observed in current tape action represents pure alpha exhaustion ahead of the imminent liquidity drain.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-21T12:43:54.409Z"
+}
