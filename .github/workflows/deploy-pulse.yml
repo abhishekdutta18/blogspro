@@ -12,15 +12,15 @@ jobs:
     name: "Wave 0: MiroSync"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy MiroSync (Wave 0)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -36,15 +36,15 @@ jobs:
       matrix:
         environment: ["data-hub", "relevance", "auditor", "seo", "templates"]
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: "Deploy Tier [${{ matrix.environment }}]"
-        uses: "cloudflare/wrangler-action@v3"
+        uses: "cloudflare/wrangler-action@v4"
         with:
           apiToken: "${{ secrets.CLOUDFLARE_API_TOKEN }}"
           accountId: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}"
@@ -57,15 +57,15 @@ jobs:
     needs: "deploy-base"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy Base Tiers (Wave 1)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -78,15 +78,15 @@ jobs:
     needs: "deploy-mirosync"
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
       - name: "Install dependencies"
         run: "npm ci --no-audit --fund=false"
       - name: Deploy MiroFish (Wave 3)
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -99,8 +99,8 @@ jobs:
     needs: ["deploy-orchestrator", "deploy-discovery"]
     runs-on: "ubuntu-latest"
     steps:
-      - uses: "actions/checkout@v4"
-      - uses: "actions/setup-node@v4"
+      - uses: "actions/checkout@v7"
+      - uses: "actions/setup-node@v7"
         with:
           node-version: 24
           cache: "npm"
