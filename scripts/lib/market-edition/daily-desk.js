@@ -72,6 +72,20 @@ export function levelsToText(levels) {
   return `KEY LEVELS (closes):\n${lines.join('\n')}`;
 }
 
+/** Names of the instruments that get KEY LEVELS, for the prompt ("Nifty 50, Nifty Bank and S&P 500"). */
+const LEVEL_NAMES = DESK_HISTORY_INSTRUMENTS.map((i) => i.name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+
+/**
+ * Trade ideas name a level, never a number. Left to cite "any level in MARKET DATA", the writer rounds to chart-style
+ * levels ("above 25,800") or makes them up for instruments that have no KEY LEVELS (sectors, oil); the figure check
+ * then drops the idea, and the whole brief when every idea goes (21 Dec 2026: 4 of 4, then 2 of 4 on the retry).
+ */
+const IDEA_LEVEL_RULE = 'Never write a price level in a trade idea: no targets, supports, resistances or round numbers such as ' +
+  '"above 25,800". Tie each idea and its invalidation to a named level from KEY LEVELS (last close, 1-month high, 1-month low, ' +
+  `20-session average), e.g. "Nifty Bank closes below its 20-session average". Only ${LEVEL_NAMES} have KEY LEVELS; for ` +
+  'sectors, commodities, currencies and anything else, use direction or a move given in MARKET DATA, not a price. ' +
+  'An idea with a figure that is not in MARKET DATA is dropped.';
+
 /**
  * When the brief is written, which sets its framing. It runs at 08:30 and 12:00 IST: before the NSE opens it is a
  * pre-open brief; while the NSE is open on a weekday (09:15-15:30 IST) Indian quotes are live, so it is a midday brief.
@@ -117,8 +131,8 @@ export function deskPrompt({ moment = DESK_MOMENTS.preopen, events = [], now = n
       'the recap and ideas do not. Never restate the same move, level or theme in two places.',
     'The page shows every price and move in tiles and charts, so the recap explains what drove them rather than listing figures, ' +
       'and sector reasons say why, without repeating the sector name or its move.',
-    `Give 3-${IDEA_LIMIT} trade ideas an investor could act on today. Name indices, sectors or assets, not individual price ` +
-      'targets; any level you cite must appear in MARKET DATA.',
+    `Give 3-${IDEA_LIMIT} trade ideas an investor could act on today. Name indices, sectors or assets.`,
+    IDEA_LEVEL_RULE,
     `Give 4-6 sector calls. Sector names must come from the "NSE sectors" data; calls must be one of ${JSON.stringify(SECTOR_CALLS)}.`,
     'The calendar is fixed: for the CALENDAR events that matter most, give the event id and one sentence on why it matters ' +
       'for markets. Do not add events or dates; an id that is not in CALENDAR is dropped.',
@@ -128,7 +142,7 @@ export function deskPrompt({ moment = DESK_MOMENTS.preopen, events = [], now = n
     call: 'the house call for today in one or two sentences, under 40 words',
     recap: [`3 sentences of under 30 words each: ${moment.recap}`],
     sectors: [{ name: 'NSE sector name', call: 'overweight | neutral | underweight', reason: 'under 20 words, without repeating the sector name or its move' }],
-    ideas: [{ title: 'the idea in under 70 characters', thesis: '40-60 words: why', invalidation: 'the condition alone that would prove it wrong, e.g. "Nifty Bank closes below its 20-session average"' }],
+    ideas: [{ title: 'the idea in under 70 characters, with no price level', thesis: '40-60 words: why', invalidation: 'the condition alone that would prove it wrong, e.g. "Nifty Bank closes below its 20-session average"' }],
     calendar: [{ id: 'CALENDAR event id', why: 'one sentence: why it matters for markets' }],
     stories: [{ id: 'headline number', why: 'one sentence of under 30 words: why it matters for markets' }],
   });
@@ -198,7 +212,11 @@ function cleanStories(list, headlines) {
 export function parseDesk(reply, { headlines = [], sectorNames = [], events = [], now = new Date(), lenient = false, dataText = '' } = {}) {
   const json = extractJson(reply, { repair: lenient });
   const title = cleanText(json?.title, 120);
-  const ideas = (Array.isArray(json?.ideas) ? json.ideas : []).map(cleanIdea).filter(Boolean).filter((i) => figuresSupported(i, dataText)).slice(0, IDEA_LIMIT);
+  const complete = (Array.isArray(json?.ideas) ? json.ideas : []).map(cleanIdea).filter(Boolean);
+  const ideas = complete.filter((i) => figuresSupported(i, dataText)).slice(0, IDEA_LIMIT);
+  if (complete.length > 0 && ideas.length === 0) {
+    console.warn(`⚠️ [Desk] all ${complete.length} trade idea(s) cited figures not in the data; the brief is rejected`);
+  }
   if (!title || ideas.length === 0) return null;
   return {
     title,
