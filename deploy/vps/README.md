@@ -293,3 +293,7 @@ Tuning for this server (4-core aarch64, 23 GB; measured 2026-11-23 on the live s
 - **Context:** the whole history is sent (`TIMESFM_MAX_CONTEXT`, default 512, never binds at 120 sessions).
   A 170-window rolling backtest gave error relative to "no change" of 1.06 with full history vs 1.07-1.08 at
   32-64 points, and 80% bands covering 74% vs 67-70%; symmetric averaging made no difference.
+
+## MiroFish backend
+
+The MiroFish Python service (`mirofish.service`, loopback port 5001) has its own guide: [MIROFISH.md](MIROFISH.md).
