@@ -171,11 +171,13 @@ export function secondGeminiNode(node, key) {
  * spent 3,070 of them reasoning on an edition overview, returning empty content every run (diagnosed 30 Nov 2026).
  * Low reasoning leaves the room to the answer. The explicit cap stays modest: Groq counts it against the 8,000
  * tokens-per-minute limit, and a ~2,200-token section prompt plus 4,096 still fits. Qwen takes other values.
+ * A caller with a bigger prompt passes a smaller cap (context.maxCompletionTokens; the editor desk uses 1,500).
  * @param {string} model
+ * @param {number} [maxCompletionTokens]
  * @returns {object}
  */
-function groqJsonOptions(model) {
-    return /gpt-oss/i.test(model) ? { reasoning_effort: "low", max_completion_tokens: GROQ_JSON_MAX_COMPLETION_TOKENS } : {};
+function groqJsonOptions(model, maxCompletionTokens = GROQ_JSON_MAX_COMPLETION_TOKENS) {
+    return /gpt-oss/i.test(model) ? { reasoning_effort: "low", max_completion_tokens: maxCompletionTokens } : {};
 }
 const GROQ_JSON_MAX_COMPLETION_TOKENS = 4096;
 
@@ -221,7 +223,7 @@ export async function generateGroqContent(prompt, model = DEFAULT_GROQ_MODEL, co
             // text and edition sections were lost. gpt-oss gets the room it needs to answer (see groqJsonOptions).
             body: JSON.stringify({
                 model, messages: [{ role: "user", content: promptStr }], temperature: 0.2,
-                ...(context?.responseFormat === 'json' ? groqJsonOptions(model) : { tools, tool_choice: "auto" }),
+                ...(context?.responseFormat === 'json' ? groqJsonOptions(model, context?.maxCompletionTokens) : { tools, tool_choice: "auto" }),
             })
         });
         let data = await res.json();

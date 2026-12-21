@@ -21,6 +21,7 @@ import { renderSitePage } from './site-page.js';
 import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, keyLevels, levelsToText, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 import { generateStarterEdition } from './starter-edition.js';
+import { groqReviewer, runEditorDesk } from './editor-desk.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
 
@@ -50,6 +51,23 @@ async function writeText(edition, args) {
     return { ...(await writeEdition(args)), desk: null };
   } catch (error) {
     return { text: null, desk: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
+  }
+}
+
+/**
+ * The editor desk's pass over written text (editor-desk.js). The daily brief is edited as the desk object, and its
+ * title and call stand in for the text again; every other piece is edited as the three-section text. Never throws:
+ * on any failure the writer's text is published as written.
+ */
+async function editText(edition, written, { editorDesk, marketText, board }) {
+  const layout = isDesk(edition) ? 'desk' : 'edition';
+  try {
+    const { content, report } = await runEditorDesk({ ...editorDesk, layout, content: isDesk(edition) ? written.desk : written.text, marketText, board, edition });
+    if (isDesk(edition)) return { ...written, desk: content, text: { title: content.title, summary: content.call }, editor: report };
+    return { ...written, text: content, editor: report };
+  } catch (error) {
+    console.warn(`⚠️ [Editor] Desk crashed, publishing the writer's text: ${error.message}`);
+    return { ...written, editor: { status: 'failed', error: error.message } };
   }
 }
 
@@ -104,12 +122,14 @@ export function describeAttempts(attempts) {
 const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.quotes.filter((q) => q.ok).map((q) => q.name) || [];
 
 /**
- * Builds one edition. `askAI` and `fetchImpl` are injectable for tests.
+ * Builds one edition. `askAI`, `fetchImpl` and `editorDesk` ({ review, sleep } for runEditorDesk; a null review
+ * switches the desk off) are injectable for tests.
  * `readBondsFile` overrides how data/bonds.json is read (tests).
  * Returns the fields the tome generator publishes, plus `renderPage(canonicalUrl)` for the final HTML.
  */
 export async function generateMarketEdition({
   askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', readBondsFile, render,
+  editorDesk = { review: groqReviewer(env) },
 }) {
   const edition = (editionId && getEdition(editionId)) || resolveEdition(now);
   const timeLabel = formatIst(now);
@@ -162,11 +182,15 @@ export async function generateMarketEdition({
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
   const moment = deskMoment(now);
-  const written = await writeText(edition, {
+  const drafted = await writeText(edition, {
     askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment, now,
   });
+  // Only finished text is edited: a failed overview or brief still stops the edition below.
+  const written = drafted.text ? await editText(edition, drafted, { editorDesk, marketText, board }) : drafted;
   const { text, desk } = written;
-  const snapshot = { edition: edition.id, timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies };
+  const snapshot = {
+    edition: edition.id, timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
+  };
   if (!text) {
     const failed = isDesk(edition) ? 'brief' : 'overview';
     throw new EditionIncompleteError(
