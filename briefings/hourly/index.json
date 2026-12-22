@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues tighten Indian markets as US tech sell‑off and oil rally dominate",
+    "date": "2026-12-22",
+    "timestamp": 1797957215666,
+    "excerpt": "US equity indices slipped on chip export‑control concerns while Europe closed higher, leaving Indian markets under pressure. The rupee steadied, Treasury yields rose modestly and commodity moves filtered through to Indian bonds and equities, setting the tone for Wednesday's opening.",
+    "fileName": "swarm-hourly-1797957214945.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips, IT holds; FPI outflows and rupee pressure shape market outlook",
     "date": "2026-12-22",
     "timestamp": 1797935623728,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "neutral"
-  },
-  {
-    "title": "Global sell‑off pressures Indian markets ahead of Fed decision",
-    "date": "2026-12-06",
-    "timestamp": 1796524418883,
-    "excerpt": "US equity indices closed sharply lower, dragging European and Asian markets down. Indian indices opened modestly higher on sector breadth and firm foreign fund positioning, but volatility remains elevated ahead of the Fed meeting.",
-    "fileName": "swarm-hourly-1796524418047.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "neutral"
   }
 ]
