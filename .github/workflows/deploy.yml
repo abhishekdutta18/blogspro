@@ -222,15 +222,16 @@ jobs:
           # if these load, the legacy js/ tree really was synced. The per-run query string skips
           # any 404 Cloudflare cached for these files while they were missing.
           SSH="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
-          challenged="$RUNNER_TEMP/cloudflare-challenged"
-          # Prints curl's -w output for a path through Cloudflare. When Cloudflare answers with its bot challenge, it asks
-          # nginx the same thing from the pulse VPS instead and leaves a marker for the warning at the end.
+          bypassed="$RUNNER_TEMP/cloudflare-bypassed"
+          # Prints curl's -w output for a path through Cloudflare. When Cloudflare answers with its bot challenge, or sends
+          # no response at all (no headers: it has stalled runner requests until the timeout), it asks nginx the same thing
+          # from the pulse VPS instead and leaves a marker for the warning at the end.
           fetch() {
             local path=$1 format=$2 headers out
             headers=$(mktemp)
             out=$(curl -s -D "$headers" -o /dev/null -w "$format" --max-time 20 "https://blogspro.in$path" || true)
-            if grep -qi '^cf-mitigated: *challenge' "$headers"; then
-              touch "$challenged"
+            if [ ! -s "$headers" ] || grep -qi '^cf-mitigated: *challenge' "$headers"; then
+              echo "$path" >> "$bypassed"
               out=$($SSH "$VPS_USER@$VPS_HOST" "curl -s -o /dev/null -w '$format' --max-time 20 --resolve blogspro.in:443:${WEB_VPS#*@} 'https://blogspro.in$path'" || true)
             fi
             printf '%s\n' "$out"
@@ -249,4 +250,4 @@ jobs:
             302) [[ "$location" == https://blogspro.in/outpost.goauthentik.io/* ]] || { echo "::error::/admin.html redirects to an unexpected place: $location"; exit 1; } ;;
             *) echo "::error::/admin.html returned $code"; exit 1 ;;
           esac
-          [ ! -e "$challenged" ] || echo "::warning::Cloudflare challenged the runner during the smoke check, so the challenged paths were checked on nginx from the pulse VPS."
+          [ ! -e "$bypassed" ] || echo "::warning::Cloudflare challenged or did not answer the runner, so these paths were checked on nginx from the pulse VPS: $(paste -sd' ' "$bypassed")"
