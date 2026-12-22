@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips, IT holds; FPI outflows and rupee pressure shape market outlook",
+    "date": "2026-12-22",
+    "timestamp": 1797935623728,
+    "excerpt": "The Nifty 50 closed down 0.38% at 25,465.20 points while the IT index edged up. Broad weakness across most sectors, a net outflow of ₹8,097 crore in equity FPI and a weakening rupee at ₹92.79 per dollar set the tone for the next session.",
+    "fileName": "swarm-hourly-1797935622884.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US rally, Asian pause, Indian markets set for cautious open",
     "date": "2026-12-22",
     "timestamp": 1797906999436,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "neutral"
-  },
-  {
-    "title": "Europe rallies, US slides; Indian markets set for cautious open",
-    "date": "2026-12-05",
-    "timestamp": 1796488393906,
-    "excerpt": "European equities closed higher while US indices slipped, leaving Indian investors weighing mixed signals. Domestic breadth was uneven, with financials leading gains but broader market weakness and modest volatility suggesting a tentative start tomorrow.",
-    "fileName": "swarm-hourly-1796488393053.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "cautious"
   }
 ]
