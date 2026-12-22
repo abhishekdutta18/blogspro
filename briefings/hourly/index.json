@@ -1,5 +1,17 @@
 [
   {
+    "title": "US rally, Asian pause, Indian markets set for cautious open",
+    "date": "2026-12-22",
+    "timestamp": 1797906999436,
+    "excerpt": "US equities closed higher on Monday, while Asian markets were mixed and Hong Kong stayed modestly up. Indian indices have not opened yet today; last session Mon 21 Dec, reflecting weak sector breadth, a net short FII futures position and modest FPI inflows. Traders will watch the Nifty 50 around 25,500, the Bank Nifty near 62,500 and the rupee at ₹92.36 per US$ for clues on direction.",
+    "fileName": "swarm-hourly-1797906998579.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Evening wrap 21 Dec 2026",
     "date": "2026-12-21",
     "timestamp": 1797870951572,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "cautious"
-  },
-  {
-    "title": "Nifty edges up as banks rally, volatility eases",
-    "date": "2026-12-05",
-    "timestamp": 1796466792205,
-    "excerpt": "The Nifty 50 closed modestly higher on Friday, buoyed by a strong performance in banking stocks and a drop in the India VIX. Broad market breadth, improved delivery metrics and a net long stance from domestic investors set a cautiously optimistic tone for the start of the new week.",
-    "fileName": "swarm-hourly-1796466791368.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "neutral"
   }
 ]
