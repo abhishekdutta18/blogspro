@@ -1,5 +1,17 @@
 [
   {
+    "title": "US equity gains, Asian mixed, Indian markets set for muted open",
+    "date": "2026-12-23",
+    "timestamp": 1797993399403,
+    "excerpt": "US equities closed modestly higher while Asian markets showed mixed strength, leaving Indian indices poised for a cautious start. FPI outflows and weak breadth suggest limited upside for the Nifty and Bank Nifty at the open.",
+    "fileName": "swarm-hourly-1797993398570.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global cues tighten Indian markets as US tech sell‑off and oil rally dominate",
     "date": "2026-12-22",
     "timestamp": 1797957215666,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty edges up, banks lead; volatility eases as Fed hints at tighter policy",
-    "date": "2026-12-06",
-    "timestamp": 1796553274898,
-    "excerpt": "The Nifty 50 closed modestly higher on Friday, buoyed by a strong rally in banking stocks while the India VIX fell. Global equity weakness and a slightly weaker rupee set the tone for a cautious start to next week.",
-    "fileName": "swarm-hourly-1796553269971.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "neutral"
   }
 ]
