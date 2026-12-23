@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues tighten Indian markets as US yields rise and dollar firm",
+    "date": "2026-12-23",
+    "timestamp": 1798043721219,
+    "excerpt": "US equity and Treasury markets are live and higher, while the dollar firmed to ₹92.84. European equities closed higher and Asian markets are set to open lower. Indian indices are likely to open modestly lower on Thursday amid mixed sector breadth and net foreign outflows.",
+    "fileName": "swarm-hourly-1798043720471.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips, Bank Nifty holds; rupee weakens as flows turn negative",
     "date": "2026-12-23",
     "timestamp": 1798022121448,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "constructive"
-  },
-  {
-    "title": "Global cues set a cautious tone for Indian open on Dec 7",
-    "date": "2026-12-07",
-    "timestamp": 1796610792808,
-    "excerpt": "US equity sell‑offs and a flat USD/INR set a muted backdrop for India. Domestic breadth was mixed, with banks leading gains but overall market breadth weak. Investors will watch RBI policy, FII positioning and commodity trends for the opening.",
-    "fileName": "swarm-hourly-1796610792011.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "neutral"
   }
 ]
