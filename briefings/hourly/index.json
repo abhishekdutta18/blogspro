@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips, Bank Nifty holds; rupee weakens as flows turn negative",
+    "date": "2026-12-23",
+    "timestamp": 1798022121448,
+    "excerpt": "The Nifty 50 closed marginally lower while the Bank Nifty edged up, reflecting mixed sector performance and a modest rise in volatility. A net outflow of over ₹8,000 crore from foreign portfolio investors and a slight weakening of the rupee added support to equity markets.",
+    "fileName": "swarm-hourly-1798022120636.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US equity gains, Asian mixed, Indian markets set for muted open",
     "date": "2026-12-23",
     "timestamp": 1797993399403,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "neutral"
-  },
-  {
-    "title": "Global markets tumble, Indian indices inch higher on mixed cues",
-    "date": "2026-12-06",
-    "timestamp": 1796574796117,
-    "excerpt": "US equities closed sharply lower while Europe edged up, leaving Indian markets modestly higher. Investors will watch tomorrow's opening for clues on how the Fed outlook and commodity moves filter into domestic stocks.",
-    "fileName": "swarm-hourly-1796574795356.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "neutral"
   }
 ]
