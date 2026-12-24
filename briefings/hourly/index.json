@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips below 25,300 as IT drags and volatility eases",
+    "date": "2026-12-24",
+    "timestamp": 1798108466313,
+    "excerpt": "The Nifty 50 closed down 0.96% at 25,280.40, led by a sharp fall in IT stocks and a modest dip in banks. Lower volatility, a net outflow of foreign equity, and a slightly weaker rupee set the tone for the holiday‑short week ahead.",
+    "fileName": "swarm-hourly-1798108465441.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US gains, Asian rally set tone for Indian open",
     "date": "2026-12-24",
     "timestamp": 1798079607231,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "neutral"
-  },
-  {
-    "title": "Global equities slip, rupee steadies as Indian markets set for cautious open",
-    "date": "2026-12-07",
-    "timestamp": 1796661276773,
-    "excerpt": "US indices fell sharply on AI concerns while Europe edged higher; the rupee strengthened to 92.72 per dollar. Indian equities closed higher on sector breadth, but investors remain wary ahead of tomorrow's open.",
-    "fileName": "swarm-hourly-1796661275887.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "neutral"
   }
 ]
