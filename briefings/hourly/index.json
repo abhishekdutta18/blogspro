@@ -1,5 +1,17 @@
 [
   {
+    "title": "US gains, Asian rally set tone for Indian open",
+    "date": "2026-12-24",
+    "timestamp": 1798079607231,
+    "excerpt": "Wall Street closed higher on AI stock rebounds while Asian markets traded modestly higher. The Nifty 50 and Nifty Bank are poised to open modestly up, with sector breadth and FPI flows suggesting cautious optimism.",
+    "fileName": "swarm-hourly-1798079606407.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "constructive"
+  },
+  {
     "title": "Global cues tighten Indian markets as US yields rise and dollar firm",
     "date": "2026-12-23",
     "timestamp": 1798043721219,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "neutral"
-  },
-  {
-    "title": "Nifty rallies on IT surge, rupee steadies as global risk wanes",
-    "date": "2026-12-07",
-    "timestamp": 1796639596111,
-    "excerpt": "The Nifty 50 jumped 0.87% to 25,921.20 points, led by a 4.62% surge in Nifty IT, while the rupee firmed to 92.72 per dollar. Broad market breadth and modest volatility set a cautiously optimistic tone for tomorrow.",
-    "fileName": "swarm-hourly-1796639595228.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
   }
 ]
