@@ -1,5 +1,17 @@
 [
   {
+    "title": "US gains, Euro dip, Indian markets set for cautious open",
+    "date": "2026-12-24",
+    "timestamp": 1798130129337,
+    "excerpt": "US equities rose in a shortened pre‑Christmas session while Europe closed lower, leaving Indian benchmarks modestly down. Strong foreign inflows in equity and debt offset a weak delivery ratio, suggesting mixed sentiment ahead of the Monday open.",
+    "fileName": "swarm-hourly-1798130128394.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips below 25,300 as IT drags and volatility eases",
     "date": "2026-12-24",
     "timestamp": 1798108466313,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "neutral"
-  },
-  {
-    "title": "Global cues set a cautious tone for India's open",
-    "date": "2026-12-08",
-    "timestamp": 1796697194257,
-    "excerpt": "US equity declines and a flat US 10‑year yield temper optimism, while Asian markets trade mixed. Indian indices closed higher on Monday, but breadth and futures positioning suggest investors will watch volatility ahead of the open.",
-    "fileName": "swarm-hourly-1796697193458.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "neutral"
   }
 ]
