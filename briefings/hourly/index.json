@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global markets close on holidays, Indian indices await Monday opening",
+    "date": "2026-12-25",
+    "timestamp": 1798216649076,
+    "excerpt": "European equities rose modestly while US indices posted gains on the last trading day before Christmas. Treasury yields slipped slightly and the rupee edged higher. Indian markets were closed, but FPI inflows and sector breadth set the tone for the opening on Monday.",
+    "fileName": "swarm-hourly-1798216648222.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty closes lower as IT drag weighs, FPI flows turn net positive",
     "date": "2026-12-25",
     "timestamp": 1798194968493,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "constructive"
-  },
-  {
-    "title": "US gains, Europe slips, Asia teeters – Indian markets brace for Fed decision",
-    "date": "2026-12-09",
-    "timestamp": 1796783606149,
-    "excerpt": "US equity indices closed higher while Europe fell, and Asian markets are mixed as the Fed decision looms. Indian indices opened flat, with modest breadth and a slight tilt toward defensive sectors, while FPI flows remain net positive in equities but negative in debt.",
-    "fileName": "swarm-hourly-1796783602478.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "neutral"
   }
 ]
