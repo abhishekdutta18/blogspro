@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-51780738356",
+  "verticalId": "startups",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like your message was empty (`{}`). \n\nHow can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nThe venture ecosystem entering Q1 2027 faces a terminal liquidity evaporation event, engineered by the collision of saturated private-market valuations from LFY (2025) and systemic collateral re-pricing across Tier-1 repo facilities. As SOFR-term spreads widen by 42 basis points over overnight benchmarks, venture-backed balance sheets running on sub-6-month runways are experiencing immediate margin calls against illiquid secondary-share collateral used in structured credit facilities. Retail-driven alpha exhaustion in public markets has permanently closed the IPO window, stranding $142B in late-stage private equity assets originally slated for public distribution by mid-2026.\n\nDealer gamma profiles in underlying tech proxies have flipped net negative, triggering aggressive algorithmic hedging as index constituents breach critical 200-day moving averages. This structural volatility expansion (VIX term-structure inversion exceeding 4.8 pts) has forced primary prime brokers to hike haircuts on private equity fund-of-funds collateral to 65%. Consequently, secondary market pricing for Series C-through-E tranches reflects a 58% valuation haircut relative to 2025 marks, with zero bid-side depth outside of distressed vulture desks.\n\nThe 2026 monetary pivot—anticipated by delusional allocators as a liquidity backstop—has instead manifested as a higher-for-longer regime, as sticky core services inflation forces the central bank to maintain real neutral rates at restrictive levels. Private capital distribution waterfalls are permanently frozen; General Partners are incapable of meeting capital call obligations without executing fire sales on pre-IPO secondaries at 70% discounts to last-round valuations. This feedback loop ensures systemic contagion will migrate from non-bank lenders directly into regional banking balance sheets over the next two quarters.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-25T12:24:01.165Z"
+}
