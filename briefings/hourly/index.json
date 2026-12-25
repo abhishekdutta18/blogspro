@@ -1,5 +1,17 @@
 [
   {
+    "title": "Christmas Day pause: US gains, Asian lull, Indian markets closed",
+    "date": "2026-12-25",
+    "timestamp": 1798166087155,
+    "excerpt": "US equity indices closed higher on Thursday, while European markets ended modestly up and Asian trading paused. Indian exchanges were closed for Christmas, with the last session showing weak breadth and modest foreign inflows, setting the tone for the next open on Monday.",
+    "fileName": "swarm-hourly-1798166086315.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "US gains, Euro dip, Indian markets set for cautious open",
     "date": "2026-12-24",
     "timestamp": 1798130129337,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "constructive"
-  },
-  {
-    "title": "Nifty steadies, IT leads; volatility eases as rupee strengthens",
-    "date": "2026-12-08",
-    "timestamp": 1796725952526,
-    "excerpt": "The Nifty 50 edged up 0.05% to 25,935.35 while the Sensex slipped 0.08% to 84,406.94. Bank Nifty fell 0.17% and IT rallied 0.62%, with the India VIX down 3.53%. A modest rise in the rupee and lower oil prices set a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1796725951627.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "neutral"
   }
 ]
