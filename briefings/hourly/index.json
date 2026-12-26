@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues set the tone for India's opening on Monday",
+    "date": "2026-12-26",
+    "timestamp": 1798302884102,
+    "excerpt": "US equities closed higher while Europe edged up, and the rupee weakened against the dollar. Strong FPI inflows and a modest decline in the Nifty suggest a cautiously optimistic start for Indian markets on Monday.",
+    "fileName": "swarm-hourly-1798302879917.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty ends week lower, VIX falls, FPI inflows lift debt markets",
     "date": "2026-12-26",
     "timestamp": 1798281383104,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "Fed hike, Asian rally set tone for Indian markets on Dec 10",
-    "date": "2026-12-10",
-    "timestamp": 1796870007481,
-    "excerpt": "US rates rose, Asian equities climbed and the rupee steadied, leaving Indian indices poised for a modest opening. FPI outflows and mixed sector breadth suggest caution ahead.",
-    "fileName": "swarm-hourly-1796870002867.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
