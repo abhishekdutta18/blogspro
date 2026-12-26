@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty ends week lower, VIX falls, FPI inflows lift debt markets",
+    "date": "2026-12-26",
+    "timestamp": 1798281383104,
+    "excerpt": "The Nifty 50 closed at 25,280.40, down 0.96%, as breadth remained weak and the India VIX slipped to 12.66. FPI net inflows of ₹1,180.22 crore, led by debt, supported Indian government bonds while the rupee weakened to ₹92.93 per US$. Global equity gains were modest, and commodity prices were flat.",
+    "fileName": "swarm-hourly-1798281377793.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "Global cues set a cautious tone for Indian markets ahead of the Monday open",
     "date": "2026-12-26",
     "timestamp": 1798252538501,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "cautious"
-  },
-  {
-    "title": "Global cues tighten Indian markets as US yields dip and rupee steadies",
-    "date": "2026-12-09",
-    "timestamp": 1796833997341,
-    "excerpt": "European equities closed higher while US indices traded mixed, nudging the Nifty up modestly. A net outflow of foreign equity funds and a slight dip in US 10‑year yields set the tone for a cautious opening tomorrow.",
-    "fileName": "swarm-hourly-1796833996546.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "neutral"
   }
 ]
