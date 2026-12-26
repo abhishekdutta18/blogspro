@@ -209,6 +209,36 @@ export function sessionChange(quote, bars, sessions = 1) {
   return { ...quote, prevClose, change, changePct: (change / prevClose) * 100, open: holdsQuote ? last.open : null };
 }
 
+// A day move smaller than this (per cent) is a zero to be verified.
+const ZERO_MOVE_PCT = 0.0001;
+
+/**
+ * A one-day quote whose move is zero, checked against the daily bars. Around an exchange's pre-open Yahoo gives the
+ * last close as its own previous close (^HSI, 22 Dec 2026: "unchanged" after a 0.95% rise). The move is taken from
+ * the last close dated before the quote's session; without one, or without an exchange (FX and futures daily bars
+ * cannot settle it), the change is unknown rather than zero.
+ */
+async function verifiedFlat(quote, instrument, fetchImpl) {
+  const unknown = { ...quote, prevClose: null, change: null, changePct: null };
+  if (!instrument.exchange || !Number.isFinite(quote.asOf)) return unknown;
+  try {
+    const res = await fetchImpl(`${CHART_URL}${encodeURIComponent(instrument.symbol)}?${PERIODS.session.barsQuery}`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const day = exchangeDate(quote.asOf, quote.exchangeTz);
+    const prior = parseBars(await res.json()).filter((bar) => exchangeDate(bar.t, quote.exchangeTz) < day);
+    if (prior.length === 0) return unknown;
+    const prevClose = prior[prior.length - 1].close;
+    const change = quote.price - prevClose;
+    return { ...quote, prevClose, change, changePct: (change / prevClose) * 100 };
+  } catch (error) {
+    console.warn(`⚠️ [Edition] Previous close unverified for ${instrument.symbol}: ${error.message}`);
+    return unknown;
+  }
+}
+
 // `points` are the response's bars ([{ t, close }]): one for DAILY, the session so far for INTRADAY.
 // `withBars` also attaches the full OHLC bars (parseBars) for callers that work out a session's figures.
 // `sessions` (a PERIODS entry's) measures the change from the daily bars instead of Yahoo's previous close.
@@ -223,7 +253,10 @@ async function fetchQuote(instrument, fetchImpl, query = DAILY, withBars = false
     const json = await res.json();
     const parsed = parseChart(json);
     if (!parsed) throw new Error('no price in response');
-    const quote = sessions > 0 ? sessionChange(parsed, parseBars(json), sessions) : parsed;
+    // Callers that ask for bars or a longer span work out their own previous close.
+    const isZeroDay = !withBars && query === DAILY && parsed.changePct !== null && Math.abs(parsed.changePct) < ZERO_MOVE_PCT;
+    const quote = sessions > 0 ? sessionChange(parsed, parseBars(json), sessions)
+      : isZeroDay ? await verifiedFlat(parsed, instrument, fetchImpl) : parsed;
     const bars = withBars ? { bars: parseBars(json) } : {};
     return { ...instrument, ...quote, points: parseHistory(json), ...bars, ok: true };
   } catch (error) {
@@ -355,16 +388,29 @@ const CLOSED_REASON = Object.freeze({
 });
 
 /**
+ * Whether a quote predates its exchange's last session (today's, once it has opened). Yahoo can return to an
+ * earlier session's close: on 24 Dec 2026 the NSE sectors went back to Wednesday's after serving Thursday's.
+ */
+export function isBehindSession(quote, now = Date.now()) {
+  if (!EXCHANGES[quote.exchange] || !Number.isFinite(quote.asOf)) return false;
+  const status = exchangeStatus(quote.exchange, now);
+  const current = status.state === 'open' || status.state === 'lunch' ? status.date : status.lastSession;
+  return exchangeDate(quote.asOf, EXCHANGES[quote.exchange].timeZone) < current;
+}
+
+/**
  * Status of a quote for the prompt and the homepage. With an exchange (see exchange-calendar.js) the calendar
  * decides: "live" only while the exchange is in session and the quote is fresh, otherwise why it is closed and its
- * last completed session. Without one (FX, crypto, futures trade round the clock) freshness decides, as before.
+ * last completed session (or the quote's own day when it is behind that session). Without one (FX, crypto, futures trade round the clock) freshness decides, as before.
  */
 export function marketStatus(quote, now = Date.now()) {
   if (!Number.isFinite(quote.asOf)) return 'status unknown';
   const fresh = now - quote.asOf <= LIVE_WINDOW_MS;
   if (!EXCHANGES[quote.exchange]) return fresh ? 'live' : `closed, ${sessionDay(quote.asOf, quote.exchangeTz)} session`;
   const status = exchangeStatus(quote.exchange, now);
-  if (status.state === 'open') return fresh ? 'live' : 'in session, quote delayed';
+  const behind = isBehindSession(quote, now) ? `quote from ${sessionDay(quote.asOf, quote.exchangeTz)}` : '';
+  if (status.state === 'open') return fresh ? 'live' : `in session, ${behind || 'quote delayed'}`;
+  if (behind) return `${CLOSED_REASON[status.state](status)}, ${behind}`;
   return `${CLOSED_REASON[status.state](status)}, last session ${dayLabel(status.lastSession)}`;
 }
 

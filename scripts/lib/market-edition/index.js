@@ -21,6 +21,7 @@ import { renderSitePage } from './site-page.js';
 import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, keyLevels, levelsToText, writeDesk } from './daily-desk.js';
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 import { generateStarterEdition } from './starter-edition.js';
+import { buildPreopen } from './preopen-edition.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
 
@@ -159,6 +160,11 @@ export async function generateMarketEdition({
   const levelsText = isDesk(edition) ? levelsToText(keyLevels(histories, quotesBySymbol(markets))) : '';
   const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), levelsText, extraContext]
     .filter(Boolean).join('\n\n');
+  if (edition.layout === 'preopen') {
+    const preopen = await buildPreopen({ askAI, env, now, edition, timeLabel, markets, histories, internals, fpi, marketText, headlines });
+    if (preopen) return preopen;
+    console.warn(`⚠️ [Edition] Pre-open note unavailable; building the standard ${edition.label}`);
+  }
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
   const moment = deskMoment(now);

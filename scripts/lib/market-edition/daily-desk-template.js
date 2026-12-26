@@ -148,10 +148,13 @@ function levelsSection(histories, markets) {
 // ── Sector map: every NSE sector's move, with the house call on top ──────────────────────
 
 function sectorTile(q, call) {
-  const pct = Number.isFinite(q.changePct) ? q.changePct : 0;
+  // A sector without a change is untinted and shows a dash: it is not an unchanged sector.
+  const known = Number.isFinite(q.changePct);
+  const pct = known ? q.changePct : 0;
   const badge = call ? `<span class="call-pill ${escapeHtml(call)}" title="${escapeHtml(call)}">${CALL_SHORT[call]}</span>` : '';
+  const move = known ? `<span aria-hidden="true">${arrow(pct)}</span> ${signedPct(pct)}` : '—';
   return `<div class="tile tinted ${dir(pct)}" style="--tint:${tint(pct)}%"><span class="tile-name">${escapeHtml(q.name)} ${badge}</span>` +
-    `<span class="tile-move ${dir(pct)}"><span aria-hidden="true">${arrow(pct)}</span> ${signedPct(pct)}</span></div>`;
+    `<span class="tile-move ${dir(pct)}">${move}</span></div>`;
 }
 
 function sectorSection(markets, desk) {

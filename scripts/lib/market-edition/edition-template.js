@@ -152,7 +152,7 @@ function boardDetails(board) {
   return `<details><summary>How the analyst board voted</summary><ul class="board">${items}</ul></details>`;
 }
 
-function viewSection(view, board) {
+export function viewSection(view, board) {
   const consensus = board?.consensus;
   const badge = consensus
     ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst board ${escapeHtml(consensus.agreement)} (${consensus.voters} of 3 views)</p>`
@@ -208,7 +208,7 @@ h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
 a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
 /** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '', footer = 'Prices from Yahoo Finance and may be delayed. Headlines link to their publishers. Times are IST. This briefing is for information only and is not investment advice.' }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -234,7 +234,7 @@ ${pdfHref ? `<p class="pdf-link"><a href="${escapeHtml(pdfHref)}" download>Downl
 <article>
 ${body}
 </article>
-<footer>Prices from Yahoo Finance and may be delayed. Headlines link to their publishers. Times are IST. This briefing is for information only and is not investment advice.</footer>
+<footer>${escapeHtml(footer)}</footer>
 </main>
 </body>
 </html>`;
