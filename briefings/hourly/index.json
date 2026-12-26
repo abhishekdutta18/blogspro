@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues set a cautious tone for Indian markets ahead of the Monday open",
+    "date": "2026-12-26",
+    "timestamp": 1798252538501,
+    "excerpt": "US equities closed higher on the Christmas holiday while European markets were flat, and Asian indices slipped modestly over the weekend. Indian indices ended the week lower, with breadth narrowing and FPI flows turning net positive, suggesting a tentative start to the week.",
+    "fileName": "swarm-hourly-1798252537663.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global markets close on holidays, Indian indices await Monday opening",
     "date": "2026-12-25",
     "timestamp": 1798216649076,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "neutral"
-  },
-  {
-    "title": "Nifty nudges up, IT leads; banks and PSU banks rally as volatility steadies",
-    "date": "2026-12-09",
-    "timestamp": 1796812405577,
-    "excerpt": "The Nifty 50 edged higher to 25,963.35 points, driven by strong gains in IT and banking stocks. Broad market breadth, modest FII inflows and a stable rupee set a cautiously optimistic tone for tomorrow.",
-    "fileName": "swarm-hourly-1796812404781.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "constructive"
   }
 ]
