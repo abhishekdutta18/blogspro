@@ -38,7 +38,7 @@ npx wrangler secret put SWARM_INTERNAL_TOKEN --env miro-sync
 ```
 
 > [!IMPORTANT]
-> **Consolidated Token**: Use a long, cryptographically secure string (e.g., `BPRO_SWARM_SECRET_2026_HARDENED`). All workers must share the exact same token to maintain the institutional handshake.
+> **Consolidated Token**: Use a long, cryptographically secure string (for example, the output of `openssl rand -hex 32`). All workers must share the exact same token to maintain the institutional handshake.
 
 ## 2. GitHub Secrets (CI/CD)
 

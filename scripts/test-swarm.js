@@ -68,7 +68,7 @@ async function runTest() {
         }
     };
 
-    const SWARM_TOKEN = "BPRO_SWARM_SECRET_2026";
+    const SWARM_TOKEN = process.env.SWARM_INTERNAL_TOKEN;
 
     // --- MOCK SERVICE BINDINGS ---
     const env = {
