@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slides as IT drags, FPI inflows insufficient to offset weak breadth",
+    "date": "2026-12-27",
+    "timestamp": 1798367661376,
+    "excerpt": "The Nifty 50 closed down 0.96% at 25,280.40 points, led by a 2.38% fall in the IT index. Broad market weakness showed in a low advance‑decline ratio and modest delivery, while FPIs posted a net equity inflow of ₹1,180.22 crore and a larger debt inflow of ₹4,796.50 crore on Thursday.",
+    "fileName": "swarm-hourly-1798367660575.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US gains, Euro steady, Asia closed – Indian markets set for cautious open",
     "date": "2026-12-27",
     "timestamp": 1798338865022,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Global equities tumble, rupee steadies as Indian markets brace for volatile open",
-    "date": "2026-12-10",
-    "timestamp": 1796920416850,
-    "excerpt": "US indices slipped sharply while Europe closed lower, and the dollar rose modestly against the rupee. Fresh FPI inflows and a thin market breadth kept Indian indices in the red, setting the stage for a cautious start tomorrow.",
-    "fileName": "swarm-hourly-1796920412697.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
