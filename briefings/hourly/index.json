@@ -1,5 +1,17 @@
 [
   {
+    "title": "US gains, Euro steady, Asia closed – Indian markets set for cautious open",
+    "date": "2026-12-27",
+    "timestamp": 1798338865022,
+    "excerpt": "US equity indices closed higher on Thursday while European markets were modestly up and Asian markets remained closed for the holiday. Indian indices ended the week lower, with breadth indicating limited participation and FPI flows showing net equity inflows but net debt outflows. Watch the Nifty 50, Bank Nifty and rupee ahead of the Monday open as global cues filter through.",
+    "fileName": "swarm-hourly-1798338864121.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global cues set the tone for India's opening on Monday",
     "date": "2026-12-26",
     "timestamp": 1798302884102,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides under 1% as IT sell‑off deepens, FII outflows linger",
-    "date": "2026-12-10",
-    "timestamp": 1796898799020,
-    "excerpt": "The Nifty 50 closed at 25,719.45, down 0.94%, while the Sensex fell 0.80%. Weakness in IT stocks and a broader market sell‑off were amplified by a higher India VIX and continued foreign outflows, setting a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1796898797874.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
