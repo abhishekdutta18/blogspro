@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe and US close higher, rupee steadies as Indian markets await opening",
+    "date": "2026-12-27",
+    "timestamp": 1798389323608,
+    "excerpt": "European indices ended modestly higher on Thursday and US benchmarks posted gains, while the dollar slipped to ₹92.93. Indian equities closed lower on Thursday but the breadth and FPI flows suggest a cautious start on Monday.",
+    "fileName": "swarm-hourly-1798389322743.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slides as IT drags, FPI inflows insufficient to offset weak breadth",
     "date": "2026-12-27",
     "timestamp": 1798367661376,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "neutral"
-  },
-  {
-    "title": "Global sell‑off drags Indian markets lower ahead of volatile open",
-    "date": "2026-12-11",
-    "timestamp": 1796956342721,
-    "excerpt": "US equity indices slumped nearly 3% on Thursday, pulling European markets down and leaving Asian futures in the red. Indian indices closed lower on the back of weak breadth, a modest rise in VIX and bearish FII positioning, setting the stage for a subdued open on Friday.",
-    "fileName": "swarm-hourly-1796956339026.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
