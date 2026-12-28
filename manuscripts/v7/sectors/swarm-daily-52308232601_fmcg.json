@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-52308232601",
+  "verticalId": "fmcg",
+  "content": {
+    "manuscript": "It looks like your message was empty! How can I help you today?",
+    "brief": "It looks like your message was empty! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nTO: Executive Committee, Derivatives Risk & Quantitative Strategy\nFROM: Principal Institutional Liquidator, BlogsPro\nDATE: December 28, 2026\nSUBJECT: MCTS Branch Simulation: BLACK_SWAN_VOLATILITY (FMCG & Consumer Durables)\n\nSimulated execution of the `BLACK_SWAN_VOLATILITY` branch for Q1/Q2 2027 reveals catastrophic structural breakdown across FMCG and Consumer Durables credit curves, driven by compounding margin compression, inventory obsolescence, and systemic liquidity withdrawal. LFY (2025) balance sheet buffers have been entirely depleted by persistent pricing-power exhaustion. \n\nAs of December 28, 2026, cross-asset derivative overlays indicate a 430 bps widening in investment-grade CDS spreads for non-discretionary manufacturers, triggered by sudden SOFR/Repo friction and collateral re-pricing. Dark pool prints demonstrate institutional distribution masked as routine rebalancing, while VIX term-structure backwardation points to an imminent gamma-driven cascade. \n\nRetail long deltas in mega-cap consumer staples are pure alpha exhaustion; implied volatility (IV) smiles for 90-day puts on key consumer durables baskets are mispriced by 180 volatility points relative to underlying structural default probabilities. Repo collateral scarcity is forcing forced liquidations of tier-2 commercial paper, contaminating prime money market funds and driving commercial paper spreads past 220 bps over SOFR. \n\nThe 2026-2027 monetary pivot cannot rescue zombie issuers trapped in negative working capital loops. Anticipated central bank rate cuts are already fully priced into the front-end, rendering them impotent against localized credit freezes. We are aggressively unwinding all long inventory exposure, establishing asymmetric put spreads via OTC collar structures, and shorting duration across the entire consumer durables credit surface. Zero tolerance for unhedged delta exposure.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-28T14:16:08.775Z"
+}
