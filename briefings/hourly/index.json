@@ -1,5 +1,17 @@
 [
   {
+    "title": "US gains, Asian slip, Indian markets brace for muted open",
+    "date": "2026-12-28",
+    "timestamp": 1798425379752,
+    "excerpt": "US equity indices closed higher on Thursday while European markets were flat and Asian equities slipped in early trade. Indian indices are set to open lower, with breadth indicating more declines than advances and FPI flows showing net buying in equity and debt but net selling in index futures.",
+    "fileName": "swarm-hourly-1798425377905.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Europe and US close higher, rupee steadies as Indian markets await opening",
     "date": "2026-12-27",
     "timestamp": 1798389323608,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility ticks up",
-    "date": "2026-12-11",
-    "timestamp": 1796985197142,
-    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while IT lagged. Higher India VIX and mixed global cues set a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1796985194741.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "neutral"
   }
 ]
