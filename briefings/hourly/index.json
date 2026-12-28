@@ -1,5 +1,17 @@
 [
   {
+    "title": "Evening wrap 28 Dec 2026 Global cues and Indian flows",
+    "date": "2026-12-28",
+    "timestamp": 1798475736918,
+    "excerpt": "US equities and Treasuries traded lower Monday as chip export fears and Cuba strikes weighed on risk appetite. Indian markets closed slightly higher on the Nifty 50 but saw heavy selling breadth and net foreign outflows. Indian G-Secs and the rupee held steady while oil and gold eased, setting the stage for Tuesday's opening.",
+    "fileName": "swarm-hourly-1798475733841.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty 50 climbs as banks rally, FPI outflows widen",
     "date": "2026-12-28",
     "timestamp": 1798454072780,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "neutral"
-  },
-  {
-    "title": "US, Europe close higher, Asia slips; Indian markets set for cautious open",
-    "date": "2026-12-12",
-    "timestamp": 1797042807718,
-    "excerpt": "Global equities ended mixed on Friday with US indices up and European markets down, while Asian benchmarks fell sharply. Indian indices closed modestly higher on Friday, but breadth was thin and volatility rose, setting the tone for a tentative start to the Indian trading day.",
-    "fileName": "swarm-hourly-1797042805039.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "neutral"
   }
 ]
