@@ -1,5 +1,17 @@
 [
   {
+    "title": "US dip, Asian gains set tone for muted Indian open",
+    "date": "2026-12-29",
+    "timestamp": 1798511668452,
+    "excerpt": "US equity indices slipped modestly while Asian markets traded higher, leaving Indian indices poised for a cautious start. FPI flows showed net equity outflows and a net short position in index futures, adding pressure to the Nifty.",
+    "fileName": "swarm-hourly-1798511663732.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Evening wrap 28 Dec 2026 Global cues and Indian flows",
     "date": "2026-12-28",
     "timestamp": 1798475736918,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "neutral"
-  },
-  {
-    "title": "Nifty climbs, Bank Nifty leads; IT drags as volatility spikes",
-    "date": "2026-12-12",
-    "timestamp": 1797071606002,
-    "excerpt": "The Nifty 50 closed up 0.79% while the Nifty IT slipped 0.88%, reflecting sectoral divergence. Strong buying in banks and autos lifted the broader market, but a higher India VIX signalled rising nervousness ahead of global cues.",
-    "fileName": "swarm-hourly-1797071605246.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "neutral"
   }
 ]
