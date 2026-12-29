@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips below 25,300 as banks weigh, FPI equity flows net positive",
+    "date": "2026-12-29",
+    "timestamp": 1798540523064,
+    "excerpt": "The Nifty 50 closed at 25,274.85, down 0.46%, as banking and IT stocks led the decline. Despite a net equity inflow of ₹2,271.17 crore, FPI futures sold more than bought, keeping pressure on the market.",
+    "fileName": "swarm-hourly-1798540522158.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US dip, Asian gains set tone for muted Indian open",
     "date": "2026-12-29",
     "timestamp": 1798511668452,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "cautious"
-  },
-  {
-    "title": "Europe slides, US steadies, rupee firm as markets close",
-    "date": "2026-12-12",
-    "timestamp": 1797093214456,
-    "excerpt": "European equities fell while US indices posted modest gains, and the rupee strengthened to ₹92.42 per dollar. Indian markets closed higher on strong financials and autos, setting the stage for a bullish open tomorrow.",
-    "fileName": "swarm-hourly-1797093213701.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "neutral"
   }
 ]
