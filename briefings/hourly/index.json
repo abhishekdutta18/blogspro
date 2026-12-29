@@ -1,5 +1,17 @@
 [
   {
+    "title": "Europe closes modestly, US slides, Indian markets set for cautious open",
+    "date": "2026-12-29",
+    "timestamp": 1798562117034,
+    "excerpt": "European equities edged higher while US indices slipped modestly as Treasury yields rose. Indian indices closed lower on thin breadth and a net outflow in debt, with FII futures positioning remaining net short. The rupee steadied near ₹93.57 per dollar as oil and gold fell, setting the tone for Wednesday's Indian session.",
+    "fileName": "swarm-hourly-1798562114548.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips below 25,300 as banks weigh, FPI equity flows net positive",
     "date": "2026-12-29",
     "timestamp": 1798540523064,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "neutral"
-  },
-  {
-    "title": "US gains, Europe slips, Asia drags; Indian markets set for cautious open",
-    "date": "2026-12-13",
-    "timestamp": 1797129210201,
-    "excerpt": "Global equities closed mixed on Friday, with US indices up and European gauges down, while Asian markets fell sharply. The data points to a tentative start for Indian equities, with modest breadth, elevated volatility and a modest rupee strengthening.",
-    "fileName": "swarm-hourly-1797129209448.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
