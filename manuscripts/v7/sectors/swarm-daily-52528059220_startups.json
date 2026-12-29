@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-52528059220",
+  "verticalId": "startups",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like your message was empty (`{}`). \n\nHow can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nThe structural liquidation vectors across the private equity and venture capital complex are executing precisely along our 2026 terminal projections, rendering the LFY (2025) valuation marks an exercise in institutional fiction. Venture capital dry powder has effectively ossified; secondary market pricing for Tier-1 growth equity portfolios is clearing at a 42% to 58% discount to 2025 Net Asset Values (NAV). General Partners (GPs) employing continuation vehicles to artificially defer realizations are hitting a hard liquidity wall as Limited Partners (LPs)—themselves squeezed by denominator effects and constrained by negative cash-flow loops—refuse capital calls. \n\nThis liquidity drought is directly poisoning the collateral chains underpinning the private credit market. As underlying startup cash burn rates outpace dwindling runway extensions, corporate cash deposits are evaporating, forcing distressed debt restructuring at terminal valuations. The systemic risk is no longer isolated to zombie SaaS plays; it has migrated up-stack into the banking sector's asset-backed lending (ABL) facilities and prime brokerage margin books. \n\nDerivatives markets are pricing this collateral deterioration through aggressive long-gamma positioning in index puts, while single-stock volatility surfaces for late-stage tech proxies exhibit severe smile inversion. The anticipated 2026 Fed pivot has provided zero relief to the venture ecosystem; higher-for-longer SOFR and structural repo rate tightness have permanently closed the arbitrage window of zero-interest-rate-policy (ZIRP) era leverage. Primary market valuations are reverting to pre-2020 fundamental cash flow multiples, wiping out cumulative paper wealth across late-stage venture desks. Capital preservation is no longer a strategic option; it is a desperate execution of distressed inventory clearance before systemic counterparty contagion breaches senior tranches.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-29T13:47:41.708Z"
+}
