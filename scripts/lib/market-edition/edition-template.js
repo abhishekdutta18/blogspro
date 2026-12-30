@@ -101,7 +101,7 @@ const bullets = (list = []) => (list.length ? `<ul>${list.map((p) => `<li>${esca
 const subsection = (title, list) => (list?.length ? `<h3 class="sub">${escapeHtml(title)}</h3>${paragraphs(list)}` : '');
 
 // Volatility index: a % move in VIX is not an equity move, so it stays out of the index bars.
-const NON_EQUITY = new Set(['^INDIAVIX']);
+const NON_EQUITY = new Set(['^INDIAVIX', '^VIX', '^VIX3M']);
 
 function dayMoves(markets, ids) {
   return markets
@@ -113,16 +113,17 @@ function dayMoves(markets, ids) {
 
 /** Charts above the tables. Currencies, yields and commodities stay table-only: "up" means different things there. */
 function marketCharts(markets, histories, period) {
-  const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
+  const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global', 'europe']) });
   // Apart from the indices above: at 08:00 IST these are today's moves, India's and the US's are the last session's.
   const asia = divergingBarChart({ title: 'Asia-Pacific indices', caption: 'latest session vs previous close', items: dayMoves(markets, ['asia']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
+  const usSectors = divergingBarChart({ title: 'S&P 500 sectors', caption: period.caption, items: dayMoves(markets, ['us-sectors']) });
   // Each line ends on the quote in the table below it: the one-month series can stop a session early.
   const quotes = quotesBySymbol(markets);
   const lines = histories
     .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
     .filter(Boolean).join('');
-  const bars = [asia, indices, sectors].filter(Boolean).join('');
+  const bars = [asia, indices, usSectors, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
 

@@ -38,7 +38,13 @@ const HEIGHT = 220;
     wireDownloads(root);
     const chart = createLineChart(root.querySelector('figure'), { height: HEIGHT });
     const download = root.querySelector('[data-svg-download]');
-    const state = { symbol: 'NSE:NIFTY', name: 'Nifty 50', forecasts: undefined, formats: new Map() };
+    const state = { symbol: 'NSE:NIFTY', name: 'Nifty 50', hasForecast: true, forecasts: undefined, formats: new Map() };
+
+    function missingText() {
+      if (!state.forecasts) return 'Forecasts are unavailable right now.';
+      if (!state.hasForecast) return `${state.name} is not forecast. Forecasts cover the main indices, currencies, commodities and crypto.`;
+      return `No forecast for ${state.name} yet. Forecasts are made once a day, around 07:00 IST.`;
+    }
 
     function render() {
       root.querySelector('[data-forecast-name]').textContent = state.name;
@@ -46,7 +52,7 @@ const HEIGHT = 220;
       if (state.forecasts === undefined) return;
       const entry = state.forecasts?.daily.get(state.symbol);
       if (!entry) {
-        chart.unavailable(state.forecasts ? `No forecast for ${state.name} yet. Forecasts are made once a day, around 07:00 IST.` : 'Forecasts are unavailable right now.');
+        chart.unavailable(missingText());
         return;
       }
       const fmt = state.formats.get(state.symbol);
@@ -54,7 +60,7 @@ const HEIGHT = 220;
     }
 
     document.addEventListener('market:pick', (event) => {
-      Object.assign(state, { symbol: event.detail.symbol, name: event.detail.name });
+      Object.assign(state, { symbol: event.detail.symbol, name: event.detail.name, hasForecast: event.detail.hasForecast !== false });
       // Wider Markets rows bring their own display format; core rows get theirs from onMarkets below.
       if (event.detail.fmt && !state.formats.has(state.symbol)) state.formats.set(state.symbol, event.detail.fmt);
       render();

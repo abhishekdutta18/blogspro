@@ -5,12 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ASIA_GROUP, MORNING_GROUPS, morningFeeds, sessionNotes, withSessionNotes,
+  ASIA_GROUP, MORNING_GROUPS, MORNING_HISTORY, morningFeeds, moversNote, sessionNotes, withSessionNotes,
 } from '../scripts/lib/market-edition/morning-markets.js';
 import { EXCHANGES, exchangeStatus } from '../scripts/lib/market-edition/exchange-calendar.js';
 import {
   fetchMarketSnapshot, INSTRUMENT_GROUPS, marketStatus, quoteUnit, snapshotToText,
 } from '../scripts/lib/market-edition/market-data.js';
+import { fetchBondMarket } from '../scripts/lib/market-edition/bond-market.js';
+import { fetchTaiwanFlows } from '../scripts/lib/market-edition/taiwan-flows.js';
 import { fetchHeadlines, mixHeadlines } from '../scripts/lib/market-edition/news-feed.js';
 import { renderEditionBody } from '../scripts/lib/market-edition/edition-template.js';
 import { getEdition } from '../scripts/lib/market-edition/editions.js';
@@ -98,14 +100,15 @@ test('only the morning brief follows the open markets', () => {
 
 test('the Asia news search covers only markets in session, and is dropped when none is', () => {
   const query = (feed) => new URL(feed.url).searchParams.get('q');
-  const [india, ...asia] = morningFeeds(EIGHT).map(query);
+  const [india, west, ...asia] = morningFeeds(EIGHT).map(query);
+  assert.match(west, /"Wall Street".*"European stocks"\) when:12h$/);
   assert.match(india, /"GIFT Nifty".*when:12h$/);
   assert.match(asia[0], /"Asian markets".*"Nikkei 225".*"Kospi"\) when:12h$/);
   assert.match(asia[1], /"Hang Seng".*"Shanghai Composite".*"Taiex".*"ASX 200"\) when:12h$/);
-  const yearEnd = morningFeeds(ist(2026, 12, 31, 8)).slice(1).map(query).join(' '); // Tokyo and Seoul are shut on 31 Dec
+  const yearEnd = morningFeeds(ist(2026, 12, 31, 8)).slice(2).map(query).join(' '); // Tokyo and Seoul are shut on 31 Dec
   assert.doesNotMatch(yearEnd, /Kospi|Nikkei/);
   assert.match(yearEnd, /"Hang Seng"/);
-  assert.equal(morningFeeds(NEW_YEAR).length, 1);
+  assert.equal(morningFeeds(NEW_YEAR).length, 2);
 });
 
 test('no search combines more titles than Google News answers', () => {
@@ -138,4 +141,64 @@ test('fetchHeadlines keeps the other feeds when a search fails', async () => {
   const fetchImpl = async (url) => (url.includes('bad') ? { ok: false, status: 503 } : { ok: true, text: async () => xml });
   const headlines = await fetchHeadlines({ fetchImpl, now: EIGHT, feeds });
   assert.deepEqual(headlines.map((h) => h.source), ['General']);
+});
+
+const moved = (symbol, name, changePct, price = 100) => ({ symbol, name, changePct, change: changePct, price, ok: true });
+
+test('a group of sectors or companies is summed up by how many rose, the best and the worst', () => {
+  const quotes = [moved('a', 'US Energy', 1.26), moved('b', 'US Technology', -0.67), moved('c', 'US Communication Services', -1.16), { symbol: 'd', name: 'US Utilities', ok: false }];
+  assert.equal(moversNote({ quotes }), '1 of 3 rose. Strongest: US Energy +1.26%. Weakest: US Communication Services -1.16%.');
+  assert.equal(moversNote({ quotes: quotes.slice(0, 1) }), null);
+});
+
+test('US breadth and volatility and Taiwan foreign flows are stated as notes', () => {
+  const groups = [
+    { id: 'global', quotes: [moved('^GSPC', 'S&P 500', -0.4)] },
+    { id: 'us-risk', quotes: [moved('^SPXEW', 'Equal weight', 0.2), moved('^VIX', 'VIX', 3, 15.9), moved('^VIX3M', '3-month VIX', 1, 18.2)] },
+    { id: 'asia-depth', quotes: [moved('^KQ11', 'Kosdaq', 1)] },
+  ];
+  const [, risk, depth] = withSessionNotes(groups, EIGHT, { taiwanFlows: { date: '2026-12-29', net: 22_444_260_643 } });
+  assert.deepEqual(risk.notes, ['Equal-weight S&P 500 +0.20% against -0.40% for the index.', 'VIX 15.90 against 18.20 for the 3-month VIX.']);
+  assert.deepEqual(depth.notes, ['Taiwan: foreign investors net bought TWD 22.44 billion of shares in the Tue 29 Dec session (TWSE).']);
+  assert.equal(withSessionNotes(groups, EIGHT)[2].notes, undefined, 'no figures, no note');
+});
+
+test('each region has a one-month chart', () => {
+  assert.deepEqual(MORNING_HISTORY.map((i) => i.symbol), ['^NSEI', '^GSPC', '^N225', '^HSI', '^KS11', '^STOXX50E']);
+});
+
+test('the snapshot keeps every group in order while limiting how many requests are in flight', async () => {
+  let inFlight = 0;
+  let most = 0;
+  const fetchImpl = async () => {
+    inFlight += 1;
+    most = Math.max(most, inFlight);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    inFlight -= 1;
+    return { ok: false, status: 503 };
+  };
+  const snapshot = await fetchMarketSnapshot({ fetchImpl, groups: MORNING_GROUPS, concurrency: 8 });
+  assert.equal(most, 8);
+  assert.deepEqual(snapshot.map((g) => g.quotes.map((q) => q.symbol)), MORNING_GROUPS.map((g) => g.instruments.map((i) => i.symbol)));
+});
+
+const TWSE = { stat: 'OK', date: '20261229', fields: ['Item', 'Total Buy', 'Total Sell', 'Difference'], data: [['Dealers', '5', '6', '-1'], ['Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)', '30', '20', '-1,234,000,000']] };
+
+test('Taiwan flows are read from the foreign investors row, and any other answer gives null', async () => {
+  const respond = (json) => async () => ({ ok: true, json: async () => json });
+  assert.deepEqual(await fetchTaiwanFlows({ fetchImpl: respond(TWSE), now: EIGHT }), { date: '2026-12-29', net: -1_234_000_000 });
+  for (const bad of [{ stat: 'no data' }, { ...TWSE, fields: ['Item'] }, { ...TWSE, date: '20261101' }, { ...TWSE, data: [['Foreign Investors', '1', '1', '--']] }]) {
+    assert.equal(await fetchTaiwanFlows({ fetchImpl: respond(bad), now: EIGHT }), null);
+  }
+  assert.equal(await fetchTaiwanFlows({ fetchImpl: async () => { throw new Error('refused'); }, now: EIGHT }), null);
+});
+
+test('overseas 10-year yields join the bond group only when asked for, dated to the publisher\'s day', async () => {
+  const boe = 'DATE,IUDMNPY\n24 Dec 2026,4.6000\n29 Dec 2026,4.6500\n';
+  const fetchImpl = async (url) => (/bankofengland/.test(url) ? { ok: true, text: async () => boe, json: async () => ({}) } : { ok: false, status: 503, text: async () => '' });
+  const options = { fetchImpl, env: {}, now: EIGHT, readFile: () => { throw new Error('none'); } };
+  const uk = (group) => group?.quotes.find((q) => q.symbol === 'GOV:UK');
+  assert.equal(uk(await fetchBondMarket(options)), undefined);
+  const row = uk(await fetchBondMarket({ ...options, overseas: true }));
+  assert.deepEqual([row.name, row.price, row.changeBp, row.status], ['UK 10Y', 4.65, 5, 'Bank of England yield of Tue 29 Dec']);
 });

@@ -22,7 +22,9 @@ export const EDITIONS = Object.freeze([
       'Pre-market setup for India at the time of writing. Lead with the Asia-Pacific markets trading now (marked live, or on a ' +
       'lunch break after this morning\'s session) and US index futures, then how the US and Europe last closed, ' +
       'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). If no Asia-Pacific market is open, say so and lead ' +
-      'with the last US and European closes. End with the events and data due today.',
+      'with the last US and European closes. Explain each market\'s move with the detail under it (sectors, large companies, ' +
+      'chips, breadth, volatility, yields, currencies, foreign flows) and link it to the Indian sectors it touches, using the ' +
+      'New York listings of Indian companies as a direct cue. Name only what moved notably; never list the tables. End with the events and data due today.',
   }),
   session({
     id: 'close',

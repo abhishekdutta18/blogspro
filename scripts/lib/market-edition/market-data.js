@@ -170,7 +170,7 @@ export const PERIODS = Object.freeze({
  * the close Yahoo's previous close slipped a session back: 9 of 15 editions from 2 to 5 Dec 2026 printed the
  * wrong day move (2 Dec: Nifty -480.60 for a -223.25 day). US, Asian and commodity quotes matched every time,
  * and Yahoo's FX daily bars are unreliable (USD/INR 4 Dec: open 93.54, close 92.25), so the rest keep Yahoo's.
- * A group outside this list asks for the same with `changeFromBars` (morning-markets.js).
+ * A group outside this list asks for the same with `changeFromBars` (global-depth.js), as can a single instrument.
  */
 const BAR_CHANGE_GROUPS = new Set(['india', 'sectors']);
 
@@ -313,17 +313,34 @@ export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_
   }));
 }
 
-/** Every group in `groups` with its quotes, fetched in parallel. Failed instruments carry ok:false. */
-export async function fetchMarketSnapshot({ fetchImpl = fetch, period = PERIODS.session, groups = INSTRUMENT_GROUPS } = {}) {
-  return Promise.all(
-    groups.map(async (group) => ({
-      id: group.id,
-      title: group.title,
-      quotes: await Promise.all(group.instruments.map((i) => (group.changeFromBars || BAR_CHANGE_GROUPS.has(group.id)
-        ? fetchQuote(i, fetchImpl, period.barsQuery, false, period.sessions)
-        : fetchQuote(i, fetchImpl, period.query)))),
-    })),
-  );
+/** `run` over `items` with at most `limit` in flight; results in the items' order. */
+async function mapPool(items, limit, run) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await run(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
+/**
+ * Every group in `groups` with its quotes, at most `concurrency` requests at a time (all at once by default; the
+ * morning brief asks for over 80). Failed instruments carry ok:false.
+ */
+export async function fetchMarketSnapshot({
+  fetchImpl = fetch, period = PERIODS.session, groups = INSTRUMENT_GROUPS, concurrency = Infinity,
+} = {}) {
+  const fromBars = (group, i) => i.changeFromBars ?? (group.changeFromBars || BAR_CHANGE_GROUPS.has(group.id));
+  const jobs = groups.flatMap((group) => group.instruments.map((instrument) => ({ group, instrument })));
+  const quotes = await mapPool(jobs, concurrency, ({ group, instrument }) => (fromBars(group, instrument)
+    ? fetchQuote(instrument, fetchImpl, period.barsQuery, false, period.sessions)
+    : fetchQuote(instrument, fetchImpl, period.query)));
+  return groups.map((group) => ({ id: group.id, title: group.title, quotes: quotes.filter((_, k) => jobs[k].group === group) }));
 }
 
 const LAST_TRADE = new Intl.DateTimeFormat('en-GB', {

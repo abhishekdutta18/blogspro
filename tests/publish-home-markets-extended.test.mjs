@@ -9,16 +9,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { publishExtendedMarkets } from '../scripts/publish-home-markets-extended.js';
-import { EXTENDED_INSTRUMENTS } from '../scripts/lib/market-edition/home-universe.js';
+import { WIDER_INSTRUMENTS as EXTENDED_INSTRUMENTS } from '../scripts/lib/market-edition/home-universe.js';
 import { buildExtendedFile } from '../scripts/lib/market-edition/home-markets-extended.js';
 
 const at = (iso) => Date.parse(`${iso}Z`);
 const TUE_NOON = at('2026-12-15T12:00:00'); // Europe, FX, futures and crypto trade; Asia and the Americas are shut
+const TUE_NEW_YORK = at('2026-12-15T15:00:00'); // every group has a market open, so none is merely re-stamped
 const SAT = at('2026-12-19T12:00:00');
 const MINUTE = 60_000;
 
-function chartResponse(now) {
+function chartResponse(now, daily = false) {
   const t = Math.floor(now / 1000);
+  if (daily) return { chart: { result: [{ meta: { regularMarketPrice: 100, chartPreviousClose: 99, regularMarketTime: t, exchangeTimezoneName: 'UTC' }, timestamp: [t - 86_400, t], indicators: { quote: [{ open: [78, 81], high: [82, 101], low: [77, 80], close: [80, 100] }] } }] } };
   return { chart: { result: [{ meta: { regularMarketPrice: 100, chartPreviousClose: 99, regularMarketTime: t, exchangeTimezoneName: 'UTC' }, timestamp: [t - 300, t], indicators: { quote: [{ open: [99.5, 99.8], high: [100, 100], low: [99, 99.5], close: [99.8, 100] }] } }] } };
 }
 
@@ -33,7 +35,7 @@ function fakeYahoo(now, { failing = () => false } = {}) {
     stats.maxInFlight = Math.max(stats.maxInFlight, inFlight);
     await new Promise((r) => setTimeout(r, 1));
     inFlight -= 1;
-    return failing(decodeURIComponent(url)) ? { ok: false, status: 503 } : { ok: true, json: async () => chartResponse(now) };
+    return failing(decodeURIComponent(url)) ? { ok: false, status: 503 } : { ok: true, json: async () => chartResponse(now, url.includes('interval=1d')) };
   };
   return { fetchImpl, urls, stats };
 }
@@ -47,12 +49,14 @@ test('the first run fetches everything and writes one file per group with fetche
   const yahoo = fakeYahoo(TUE_NOON);
   const result = await publishExtendedMarkets(options(dir, yahoo, TUE_NOON));
   assert.equal(result.ok, true);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['commodities.json', 'crypto.json', 'fx.json', 'indices.json']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['commodities.json', 'crypto.json', 'fx.json', 'indices.json', 'sectors.json', 'stocks.json']);
   const indices = read(dir, 'indices.json');
   assert.equal(indices.generatedAt, TUE_NOON);
   assert.equal(indices.items.length, EXTENDED_INSTRUMENTS.filter((i) => i.group === 'indices').length);
   assert.ok(indices.items.every((i) => i.fetchedAt === TUE_NOON && Array.isArray(i.points) && i.fmt));
-  assert.ok(yahoo.urls.every((u) => u.includes('interval=5m&range=1d')), 'one intraday request per instrument');
+  assert.equal(yahoo.urls.filter((u) => u.includes('interval=5m&range=1d')).length, EXTENDED_INSTRUMENTS.length, 'one intraday request per instrument');
+  const daily = yahoo.urls.filter((u) => u.includes('interval=1d')).map((u) => u.match(/chart\/([^?]+)/)[1]);
+  assert.deepEqual(daily.sort(), EXTENDED_INSTRUMENTS.filter((i) => i.changeFromBars).map((i) => i.yahoo).sort(), 'daily bars only where the change needs them');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
@@ -116,9 +120,9 @@ test('a group whose every quote failed keeps its good file; the other groups are
 
 test('when every request fails nothing is written and the run reports failure', async () => {
   const dir = tmp();
-  await publishExtendedMarkets(options(dir, fakeYahoo(TUE_NOON), TUE_NOON));
+  await publishExtendedMarkets(options(dir, fakeYahoo(TUE_NEW_YORK), TUE_NEW_YORK));
   const snapshot = fs.readdirSync(dir).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]);
-  const later = TUE_NOON + 15 * MINUTE;
+  const later = TUE_NEW_YORK + 15 * MINUTE;
   const result = await publishExtendedMarkets(options(dir, fakeYahoo(later, { failing: () => true }), later));
   assert.equal(result.ok, false);
   assert.deepEqual(fs.readdirSync(dir).map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')]), snapshot);
@@ -132,4 +136,35 @@ test('buildExtendedFile marks only freshly fetched rows with the new fetchedAt',
   const file = buildExtendedFile([a, b], quotes, { previous, now: 100 });
   assert.deepEqual(file.items.map((i) => [i.symbol, i.fetchedAt]), [[a.symbol, 100], [b.symbol, 5]]);
   assert.equal(file.fresh, 1);
+});
+
+test('a changeFromBars row takes its move from the daily bars, and keeps its old row when they fail', async () => {
+  const dir = tmp();
+  await publishExtendedMarkets(options(dir, fakeYahoo(TUE_NOON), TUE_NOON));
+  const asx = () => read(dir, 'indices.json').items.find((i) => i.symbol === 'ASX200');
+  assert.equal(asx().change, '+25.00%', '100 against the previous daily close of 80, not the reported 99');
+  assert.equal(read(dir, 'indices.json').items.find((i) => i.symbol === 'DAX').change, '+1.01%');
+  const before = asx();
+  const nextDay = TUE_NOON + 21 * 60 * MINUTE; // Wednesday 09:00 UTC: past the catch-up age
+  await publishExtendedMarkets(options(dir, fakeYahoo(nextDay, { failing: (u) => u.includes('interval=1d') }), nextDay));
+  assert.deepEqual({ ...asx(), live: null }, { ...before, live: null });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a changeFromBars row with no earlier daily bar shows its price and an unknown change', async () => {
+  const dir = tmp();
+  const { fetchImpl } = fakeYahoo(TUE_NOON);
+  const oneBar = async (url) => {
+    const res = await fetchImpl(url);
+    if (!url.includes('interval=1d')) return res;
+    const json = await res.json();
+    const [result] = json.chart.result;
+    result.timestamp = result.timestamp.slice(-1);
+    for (const key of Object.keys(result.indicators.quote[0])) result.indicators.quote[0][key] = result.indicators.quote[0][key].slice(-1);
+    return { ok: true, json: async () => json };
+  };
+  await publishExtendedMarkets({ outDir: dir, fetchImpl: oneBar, now: TUE_NOON, pauseMs: 0 });
+  const row = read(dir, 'sectors.json').items.find((i) => i.symbol === 'CNXFIN');
+  assert.deepEqual([row.price, row.change, row.direction], ['100.00', '—', 'flat']);
+  fs.rmSync(dir, { recursive: true, force: true });
 });

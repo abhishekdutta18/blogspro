@@ -133,7 +133,7 @@ async function fetchFeed(feed, fetchImpl) {
 }
 
 /** The latest headlines from every feed (`quota`: see mixHeadlines). An empty list means every feed failed. */
-export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now(), feeds = NEWS_FEEDS } = {}) {
+export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now(), feeds = NEWS_FEEDS, limit = MAX_ITEMS } = {}) {
   const results = await Promise.all(feeds.map(async (feed) => ({ feed, items: await fetchFeed(feed, fetchImpl) })));
-  return mixHeadlines(results, { now });
+  return mixHeadlines(results, { now, limit });
 }

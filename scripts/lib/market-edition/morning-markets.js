@@ -3,29 +3,20 @@
  * Hong Kong, Taipei and Sydney are in session and Tokyo has just started its lunch break, while India, Europe and the
  * US cash market are shut. The exchange calendar decides which are open, so on a holiday a market is reported as
  * closed and its news is not searched for.
+ * The detail behind each overseas index (sectors, breadth, volatility, companies, currencies) is in global-depth.js,
+ * which the homepage Markets table shares.
  * GIFT Nifty has no quote here: Yahoo does not carry it and NSE's live API refuses the VPS (see nse-internals.js). It
  * reaches the writer only through headlines.
  */
 import { exchangeStatus } from './exchange-calendar.js';
-import { INSTRUMENT_GROUPS, marketStatus } from './market-data.js';
+import {
+  ASIA_DEPTH_GROUP, ASIA_GROUP, ASIA_STOCKS_GROUP, EUROPE_GROUP, EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP,
+  US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
+} from './global-depth.js';
+import { HISTORY_INSTRUMENTS, INSTRUMENT_GROUPS, fixed, marketStatus, moveText } from './market-data.js';
+import { taiwanFlowsNote } from './taiwan-flows.js';
 
-/**
- * Asia-Pacific indices. `changeFromBars`: Yahoo's own previous close was wrong for
- * the ASX 200 on 30 Dec 2026 (9,096.5 against a 9,078.0 close, so -0.34% for a -0.14% day); the daily bars were right.
- */
-export const ASIA_GROUP = Object.freeze({
-  id: 'asia',
-  title: 'Asia-Pacific',
-  changeFromBars: true,
-  instruments: Object.freeze([
-    { symbol: '^N225', name: 'Nikkei 225', exchange: 'JPX' },
-    { symbol: '^KS11', name: 'Kospi', exchange: 'KRX' },
-    { symbol: '000001.SS', name: 'Shanghai Composite', exchange: 'SSE', unit: 'points' },
-    { symbol: '^HSI', name: 'Hang Seng', exchange: 'HKEX' },
-    { symbol: '^TWII', name: 'Taiwan Taiex', exchange: 'TWSE' },
-    { symbol: '^AXJO', name: 'S&P/ASX 200', exchange: 'ASX' },
-  ].map(Object.freeze)),
-});
+export { ASIA_GROUP };
 
 /** Near round-the-clock contracts, so they show how US equities have moved since the cash close. */
 export const US_FUTURES_GROUP = Object.freeze({
@@ -37,13 +28,32 @@ export const US_FUTURES_GROUP = Object.freeze({
   ].map(Object.freeze)),
 });
 
-const ASIA_SYMBOLS = new Set(ASIA_GROUP.instruments.map((i) => i.symbol));
+const MOVED_SYMBOLS = new Set([ASIA_GROUP, EUROPE_GROUP].flatMap((g) => g.instruments).map((i) => i.symbol));
+const EXTRA_COMMODITIES = Object.freeze([
+  { symbol: 'CL=F', name: 'WTI crude', unit: 'USD per barrel' },
+  { symbol: 'HG=F', name: 'Copper', unit: 'USD per pound' },
+].map(Object.freeze));
 
-/** The shared groups with Asia moved out of "Global equities" into its own group, plus US futures. */
+/** A shared group as the brief shows it: Asia and Europe have their own groups, leaving "global" with the US indices. */
+function sharedGroup(id) {
+  const group = INSTRUMENT_GROUPS.find((g) => g.id === id);
+  if (id === 'global') return { ...group, title: 'US indices', instruments: group.instruments.filter((i) => !MOVED_SYMBOLS.has(i.symbol)) };
+  return id === 'macro' ? { ...group, instruments: [...group.instruments, ...EXTRA_COMMODITIES] } : group;
+}
+
+/** Asia (open now), the US and Europe (last close), then India, currencies and commodities. */
 export const MORNING_GROUPS = Object.freeze([
-  ASIA_GROUP,
-  US_FUTURES_GROUP,
-  ...INSTRUMENT_GROUPS.map((group) => ({ ...group, instruments: group.instruments.filter((i) => !ASIA_SYMBOLS.has(i.symbol)) })),
+  ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_STOCKS_GROUP,
+  US_FUTURES_GROUP, sharedGroup('global'), US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP,
+  EUROPE_GROUP, EUROPE_STOCKS_GROUP,
+  sharedGroup('india'), sharedGroup('sectors'), FX_GROUP, sharedGroup('macro'),
+]);
+
+/** One-month charts: a benchmark for each region the brief covers. */
+export const MORNING_HISTORY = Object.freeze([
+  ...HISTORY_INSTRUMENTS,
+  ...['^N225', '^HSI', '^KS11'].map((symbol) => ASIA_GROUP.instruments.find((i) => i.symbol === symbol)),
+  EUROPE_GROUP.instruments[0],
 ]);
 
 const CLOCK_IST = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -65,9 +75,39 @@ export function sessionNotes(group, now) {
   ].filter(Boolean);
 }
 
-/** The groups with the Asia-Pacific one carrying its session notes; the rest are returned as they are. */
-export function withSessionNotes(groups, now) {
-  return groups.map((group) => (group.id === ASIA_GROUP.id ? { ...group, notes: sessionNotes(group, now) } : group));
+const RANKED_GROUPS = new Set([ASIA_STOCKS_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP, EUROPE_STOCKS_GROUP].map((g) => g.id));
+
+/** "4 of 11 rose. Strongest: US Energy +1.26%. Weakest: US Communication Services -1.16%." or null. */
+export function moversNote(group) {
+  const moved = group.quotes.filter((q) => q.ok && Number.isFinite(q.changePct));
+  if (moved.length < 2) return null;
+  const ranked = [...moved].sort((a, b) => b.changePct - a.changePct);
+  const named = (q) => `${q.name} ${moveText(q)}`;
+  return `${moved.filter((q) => q.changePct > 0).length} of ${moved.length} rose. Strongest: ${named(ranked[0])}. Weakest: ${named(ranked.at(-1))}.`;
+}
+
+/** Whether the average US stock kept up with the index, and near-term against three-month implied volatility. */
+export function usRiskNotes(groups) {
+  const quotes = new Map(groups.flatMap((g) => g.quotes).filter((q) => q.ok).map((q) => [q.symbol, q]));
+  const [equal, index, vix, vix3m] = ['^SPXEW', '^GSPC', '^VIX', '^VIX3M'].map((symbol) => quotes.get(symbol));
+  return [
+    equal && index && moveText(equal) && moveText(index) && `Equal-weight S&P 500 ${moveText(equal)} against ${moveText(index)} for the index.`,
+    vix && vix3m && `VIX ${fixed(vix.price)} against ${fixed(vix3m.price)} for the 3-month VIX.`,
+  ].filter(Boolean);
+}
+
+/** The groups with their notes (shown on the page and in the prompt); a group without any is returned as it is. */
+export function withSessionNotes(groups, now, { taiwanFlows = null } = {}) {
+  const notesFor = (group) => {
+    if (group.id === ASIA_GROUP.id) return sessionNotes(group, now);
+    if (group.id === ASIA_DEPTH_GROUP.id) return [taiwanFlowsNote(taiwanFlows)];
+    if (group.id === US_RISK_GROUP.id) return usRiskNotes(groups);
+    return RANKED_GROUPS.has(group.id) ? [moversNote(group)] : [];
+  };
+  return groups.map((group) => {
+    const notes = notesFor(group).filter(Boolean);
+    return notes.length > 0 ? { ...group, notes } : group;
+  });
 }
 
 // Title matches only: a body match returns single-stock stories that mention the index in passing. "Nikkei" alone would
@@ -81,13 +121,17 @@ const NEWS_TITLES = Object.freeze({
   ASX: ['ASX 200'],
 });
 const ASIA_WIDE_TITLES = Object.freeze(['Asian markets', 'Asian stocks']);
+const WEST_TITLES = Object.freeze(['Wall Street', 'US stocks', 'S&P 500', 'European stocks']);
 const INDIA_TITLES = Object.freeze(['GIFT Nifty', 'Sensex', 'Nifty 50']);
 const SEARCH_WINDOW = 'when:12h';
 // Google News returns fewer stories the more quoted titles a search combines: 11 gave none and 6 gave 8, while 3 gave
 // 61 (30 Dec 2026).
 const MAX_TITLES_PER_SEARCH = 4;
 const MAIN_QUOTA = 5;
+const WEST_QUOTA = 4;
 const EXTRA_QUOTA = 2;
+/** Headlines the brief keeps: more than the other editions, so the searches' places do not crowd out the general feeds. */
+export const MORNING_HEADLINES = 22;
 
 const newsSearch = (source, titles, quota) => Object.freeze({
   source,
@@ -96,7 +140,7 @@ const newsSearch = (source, titles, quota) => Object.freeze({
   quota,
 });
 
-/** News searches for the morning brief: India's pre-open, and the Asia-Pacific markets in session at `now` (if any). */
+/** News searches for the morning brief: India's pre-open, how the US and Europe closed, and the Asia-Pacific markets in session at `now` (if any). */
 export function morningFeeds(now) {
   const inSession = Object.keys(NEWS_TITLES).filter((id) => ['open', 'lunch'].includes(exchangeStatus(id, now).state));
   const titles = inSession.length > 0 ? [...ASIA_WIDE_TITLES, ...inSession.flatMap((id) => NEWS_TITLES[id])] : [];
@@ -104,6 +148,7 @@ export function morningFeeds(now) {
     titles.slice(i * MAX_TITLES_PER_SEARCH, (i + 1) * MAX_TITLES_PER_SEARCH)));
   return [
     newsSearch('India pre-open', INDIA_TITLES, MAIN_QUOTA),
+    newsSearch('US and Europe close', WEST_TITLES, WEST_QUOTA),
     ...searches.map((group, i) => newsSearch('Asia markets', group, i === 0 ? MAIN_QUOTA : EXTRA_QUOTA)),
   ];
 }
