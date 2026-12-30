@@ -81,12 +81,24 @@ export function averagesText({ above50, above200 }) {
   return above50 ? 'above 50-day only' : 'above 200-day only';
 }
 
+// Closer than this to an average, a market is at it: a half-point gap in 7,400 is not a break.
+const AT_AVERAGE_PCT = 0.5;
+
+/** Each average with the last close's place against it: "50-day average 7394.10 (last is at it)". */
+function averageText(days, level, price) {
+  if (!(price > 0)) return `${days}-day average ${level.toFixed(2)}`;
+  const gap = pct(price, level);
+  const place = Math.abs(gap) < AT_AVERAGE_PCT ? 'last is at it, neither above nor below' : `last is ${Math.abs(gap).toFixed(1)}% ${gap > 0 ? 'above' : 'below'}`;
+  return `${days}-day average ${level.toFixed(2)} (${place})`;
+}
+
 /** One line for the prompt: "1 week +1.2%, 1 month -3.0%, year to date +7.2%, 5.8% below 52-week high, ...". */
-export function trendText(trend) {
+export function trendText(trend, price) {
   const high = Number(Math.abs(trend.fromHigh).toFixed(1));
   return [
     ['1 week', trend.week], ['1 month', trend.month], ['year to date', trend.ytd],
   ].filter(([, value]) => Number.isFinite(value)).map(([label, value]) => `${label} ${signedPct(value, 1)}`)
-    .concat(high === 0 ? 'at its 52-week closing high' : `${high.toFixed(1)}% below its 52-week closing high`, `50- and 200-day averages: ${averagesText(trend)} (${trend.average50.toFixed(2)} and ${trend.average200.toFixed(2)})`)
+    .concat(high === 0 ? 'at its 52-week closing high' : `${high.toFixed(1)}% below its 52-week closing high`, averageText(50, trend.average50, price), averageText(200, trend.average200, price),
+      trend.average50 < trend.average200 ? '50-day average is below the 200-day' : '50-day average is above the 200-day')
     .join(', ');
 }

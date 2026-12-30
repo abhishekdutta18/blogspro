@@ -25,8 +25,8 @@ test('the tape shows only the drivers that loaded, with their session, and does 
 
 test('the verdict gives the stance and every vote, escaped, and repeats no sentence from the commentary', () => {
   const html = renderBriefTop({ markets, text, board, now: EIGHT });
-  assert.match(html, /cautious/);
-  assert.match(html, /Macro &lt;b&gt;.*cautious 4\/5/);
+  assert.match(html, /Cautious/);
+  assert.match(html, /Macro &lt;b&gt;.*Cautious 4\/5/);
   for (const [first] of [text.india, text.global, text.macro]) assert.ok(!html.includes(firstSentence(first)));
 });
 

@@ -6,10 +6,11 @@
  * GIFT Nifty belongs on the tape but has no source here (see morning-markets.js), so it is left out, not estimated.
  */
 
+import { cashFlowsNote } from './cash-flows.js';
 import { eventWhen } from './event-calendar.js';
 import { exchangeStatus } from './exchange-calendar.js';
 import { marketStatus } from './market-data.js';
-import { direction, escapeHtml, isNeutralMove, moveLabel, priceLabel } from './market-tables.js';
+import { capital, direction, escapeHtml, isNeutralMove, moveLabel, priceLabel } from './market-tables.js';
 
 const TAPE_SYMBOLS = Object.freeze(['ES=F', '^N225', '^HSI', 'USDINR=X', 'BZ=F', '^TNX']);
 const MIN_SENTENCE_CHARS = 25; // shorter "sentences" are a split abbreviation, as in "U.S. Treasury"
@@ -37,7 +38,7 @@ export function firstSentence(paragraph) {
 function tapeItem(q, now) {
   const tone = isNeutralMove(q) ? 'flat' : direction(q.changePct ?? null);
   const tag = sessionTag(q, now);
-  return `<li><span>${escapeHtml(q.name)}</span><b>${escapeHtml(priceLabel(q))}</b> <span class="${tone}">${escapeHtml(moveLabel(q))}</span>` +
+  return `<li><span>${escapeHtml(q.name)}${q.contract ? ` (${escapeHtml(q.contract.slice(0, 3))})` : ''}</span><b>${escapeHtml(priceLabel(q))}</b> <span class="${tone}">${escapeHtml(moveLabel(q))}</span>` +
     `${tag ? `<small>${tag}</small>` : ''}</li>`;
 }
 
@@ -58,12 +59,13 @@ function niftyLevels(markets) {
   return `last ${LEVEL.format(nifty.price)}, 50-day average ${LEVEL.format(average50)}, 200-day average ${LEVEL.format(average200)}`;
 }
 
-function verdict({ markets, text, board, now, changes, events }) {
+function verdict({ markets, text, board, now, changes, events, cash }) {
   const consensus = board?.consensus;
-  const stance = consensus ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> ${(board.takes || [])
-    .map((t) => `<span class="vote">${escapeHtml(t.persona)}: ${escapeHtml(t.stance)} ${escapeHtml(t.conviction)}/5</span>`).join(' ')}</p>` : '';
+  const stance = consensus ? `<p class="stance"><span class="badge">${escapeHtml(capital(consensus.stance))}</span> ${(board.takes || [])
+    .map((t) => `<span class="vote">${escapeHtml(t.persona)}: ${escapeHtml(capital(t.stance))} ${escapeHtml(t.conviction)}/5</span>`).join(' ')}</p>` : '';
   const facts = [
     ['Nifty 50', niftyLevels(markets)],
+    ['Cash flows', cashFlowsNote(cash)],
     changes && [`Since ${changes.since}`, changes.lines.join('; ')],
     events.length > 0 && ['Next', events.slice(0, EVENTS_SHOWN).map((e) => `${eventWhen(e, new Date(now))}: ${e.event}`).join('; ')],
   ].filter((fact) => fact && fact[1]);
@@ -81,8 +83,8 @@ function jumpBar(sections) {
 }
 
 /** `changes`: brief-state.js, or null. `events`: upcomingEvents, in time order. */
-export function renderBriefTop({ markets, text, board, now, sections = [], changes = null, events = [] }) {
-  return `${tape(markets, now)}${verdict({ markets, text, board, now, changes, events })}${jumpBar(sections)}`;
+export function renderBriefTop({ markets, text, board, now, sections = [], changes = null, events = [], cash = null }) {
+  return `${tape(markets, now)}${verdict({ markets, text, board, now, changes, events, cash })}${jumpBar(sections)}`;
 }
 
 export const BRIEF_TOP_STYLES = `

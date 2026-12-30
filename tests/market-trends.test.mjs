@@ -19,7 +19,7 @@ test('week, month, year to date and 52-week high are measured from the right clo
   const trend = computeTrend(series((ago) => closes[ago] ?? 105));
   assert.deepEqual([trend.week, trend.month, trend.ytd, trend.fromHigh].map((v) => Number(v.toFixed(2))), [10, 25, 37.5, -12]);
   assert.deepEqual([trend.above50, trend.above200, trend.asOf], [true, true, NOW]);
-  assert.equal(trendText(trend), '1 week +10.0%, 1 month +25.0%, year to date +37.5%, 12.0% below its 52-week closing high, 50- and 200-day averages: above both (104.66 and 104.92)');
+  assert.equal(trendText(trend, 110), '1 week +10.0%, 1 month +25.0%, year to date +37.5%, 12.0% below its 52-week closing high, 50-day average 104.66 (last is 5.1% above), 200-day average 104.92 (last is 4.8% above), 50-day average is below the 200-day');
 });
 
 test('a short series or one with a half-applied split gives no trend, and a gap leaves only that figure out', () => {

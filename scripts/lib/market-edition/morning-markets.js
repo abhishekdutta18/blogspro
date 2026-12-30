@@ -14,6 +14,8 @@ import {
   EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP, INDIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP, US_CREDIT_GROUP, US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
 } from './global-depth.js';
 import { HISTORY_INSTRUMENTS, INSTRUMENT_GROUPS, fixed, marketStatus, moveText } from './market-data.js';
+import { cashFlowsNote } from './cash-flows.js';
+import { contributionNote, sessionPathNote } from './index-drivers.js';
 import { taiwanFlowsNote } from './taiwan-flows.js';
 
 export { ASIA_GROUP };
@@ -41,6 +43,9 @@ function sharedGroup(id) {
   if (id === 'global') return { ...group, title: 'US indices', instruments: group.instruments.filter((i) => !MOVED_SYMBOLS.has(i.symbol)) };
   return id === 'macro' ? { ...group, instruments: [...group.instruments, ...EXTRA_COMMODITIES] } : group;
 }
+
+// The indices the brief may make a sector call on.
+export const CALL_SYMBOLS = Object.freeze(['^NSEBANK', '^CNXIT', ...sharedGroup('sectors').instruments.map((i) => i.symbol)]);
 
 /** Asia (open now), the US and Europe (last close), then India, currencies and commodities. */
 export const MORNING_GROUPS = Object.freeze([
@@ -105,7 +110,16 @@ export function usRiskNotes(groups) {
   ].filter(Boolean);
 }
 
-const FUTURES_NOTE = 'Front-month futures trade above the index by the cost of carry: read their move from their own previous close, not the gap to the index.';
+const FUTURES_NOTE = 'Futures trade above the index by the cost of carry: read their move from their own previous close, not the gap to the index.';
+
+/** The contract the S&P futures quote is for and its gap to the index, which is mostly interest until expiry. */
+export function futuresNote(groups) {
+  const quotes = groups.flatMap((g) => g.quotes).filter((q) => q.ok);
+  const [future, index] = ['ES=F', '^GSPC'].map((symbol) => quotes.find((q) => q.symbol === symbol));
+  if (!future?.contract || !(future.prevClose > 0) || !(index?.price > 0)) return FUTURES_NOTE;
+  const gap = future.prevClose - index.price;
+  return `${FUTURES_NOTE} The S&P 500 contract is ${future.contract}; it settled ${fixed(gap, 0)} points (${fixed((gap / index.price) * 100)}%) above the index's last close.`;
+}
 
 const RANGED_SYMBOLS = Object.freeze(['^NSEI', '^NSEBANK']);
 
@@ -139,13 +153,20 @@ export function morningEdition(edition, now) {
 }
 
 /** The groups with their notes (shown on the page and in the prompt); a group without any is returned as it is. */
-export function withSessionNotes(groups, now, { taiwanFlows = null } = {}) {
+export function withSessionNotes(groups, now, { taiwanFlows = null, drivers = null, cash = null } = {}) {
+  const quotes = groups.flatMap((g) => g.quotes);
   const notesFor = (group) => {
     if (group.id === ASIA_GROUP.id) return sessionNotes(group, now);
     if (group.id === ASIA_DEPTH_GROUP.id) return [taiwanFlowsNote(taiwanFlows)];
     if (group.id === US_RISK_GROUP.id) return usRiskNotes(groups);
-    if (group.id === US_FUTURES_GROUP.id) return [FUTURES_NOTE];
-    if (group.id === 'india') return indiaRangeNotes(group);
+    if (group.id === US_FUTURES_GROUP.id) return [futuresNote(groups)];
+    if (group.id === 'india') {
+      return [
+        drivers && contributionNote(drivers.weights, quotes),
+        drivers && sessionPathNote(drivers.bars, quotes.find((q) => q.symbol === '^NSEI')),
+        ...indiaRangeNotes(group), cashFlowsNote(cash),
+      ];
+    }
     if (group.id === 'macro') return [rupeeCrudeNote(group)];
     return RANKED_GROUPS.has(group.id) ? [moversNote(group)] : [];
   };
@@ -167,6 +188,8 @@ const NEWS_TITLES = Object.freeze({
 });
 const ASIA_WIDE_TITLES = Object.freeze(['Asian markets', 'Asian stocks']);
 const WEST_TITLES = Object.freeze(['Wall Street', 'US stocks', 'S&P 500', 'European stocks']);
+// What moved crude, and what could move it back: India's largest import.
+const OIL_TITLES = Object.freeze(['oil prices', 'crude oil', 'Brent']);
 const INDIA_TITLES = Object.freeze(['GIFT Nifty', 'Sensex', 'Nifty 50']);
 const SEARCH_WINDOW = 'when:12h';
 // Google News returns fewer stories the more quoted titles a search combines: 11 gave none and 6 gave 8, while 3 gave
@@ -176,16 +199,22 @@ const MAIN_QUOTA = 5;
 const WEST_QUOTA = 4;
 const EXTRA_QUOTA = 2;
 /** Headlines the brief keeps: more than the other editions, so the searches' places do not crowd out the general feeds. */
-export const MORNING_HEADLINES = 22;
+export const MORNING_HEADLINES = 28;
 
-const newsSearch = (source, titles, quota) => Object.freeze({
+const newsSearch = (source, titles, quota, exclude = '') => Object.freeze({
   source,
-  url: `https://news.google.com/rss/search?q=${encodeURIComponent(`(${titles.map((t) => `intitle:"${t}"`).join(' OR ')}) ${SEARCH_WINDOW}`)}&hl=en-IN&gl=IN&ceid=IN:en`,
+  url: `https://news.google.com/rss/search?q=${encodeURIComponent(`(${titles.map((t) => `intitle:"${t}"`).join(' OR ')}) ${exclude}${SEARCH_WINDOW}`)}&hl=en-IN&gl=IN&ceid=IN:en`,
   aggregated: true,
   quota,
 });
 
-/** News searches for the morning brief: India's pre-open, how the US and Europe closed, and the Asia-Pacific markets in session at `now` (if any). */
+// Publishers whose own feeds carry a summary, which Google News leaves out: only those stories can be explained.
+const DETAILED_FEEDS = Object.freeze([
+  { source: 'BusinessLine', url: 'https://www.thehindubusinessline.com/markets/feeder/default.rss', quota: 3 },
+  { source: 'OilPrice.com', url: 'https://oilprice.com/rss/main', quota: 2, match: /\bcrude\b|\bbrent\b|oil prices?/i },
+].map(Object.freeze));
+
+/** News feeds for the morning brief: India's pre-open, how the US and Europe closed, oil, publishers with summaries, and the Asia-Pacific markets in session at `now` (if any). */
 export function morningFeeds(now) {
   const inSession = Object.keys(NEWS_TITLES).filter((id) => ['open', 'lunch'].includes(exchangeStatus(id, now).state));
   const titles = inSession.length > 0 ? [...ASIA_WIDE_TITLES, ...inSession.flatMap((id) => NEWS_TITLES[id])] : [];
@@ -194,6 +223,8 @@ export function morningFeeds(now) {
   return [
     newsSearch('India pre-open', INDIA_TITLES, MAIN_QUOTA),
     newsSearch('US and Europe close', WEST_TITLES, WEST_QUOTA),
+    newsSearch('Oil', OIL_TITLES, EXTRA_QUOTA, '-intitle:palm -intitle:outlook '),
+    ...DETAILED_FEEDS,
     ...searches.map((group, i) => newsSearch('Asia markets', group, i === 0 ? MAIN_QUOTA : EXTRA_QUOTA)),
   ];
 }

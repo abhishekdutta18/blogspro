@@ -113,6 +113,14 @@ export function moveText(quote, digits = 2) {
   return `${sign(quote.changePct)}${fixed(Math.abs(quote.changePct), digits)}%`;
 }
 
+// A futures quote names its contract at the end: "E-Mini S&P 500 Mar 27".
+const CONTRACT = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{2})$/;
+
+function contractMonth(meta) {
+  const [, month, year] = (meta.isCMEFuture && String(meta.shortName || '').match(CONTRACT)) || [];
+  return month ? { contract: `${month} 20${year}` } : {};
+}
+
 /** A positive finite number, else null (Yahoo reports an unknown day high/low as 0). */
 const positiveOrNull = (value) => {
   const n = Number(value);
@@ -137,6 +145,7 @@ export function parseChart(json) {
     prevClose: hasPrev ? prevClose : null,
     change,
     changePct: hasPrev ? (change / prevClose) * 100 : null,
+    ...contractMonth(meta),
     currency: typeof meta.currency === 'string' ? meta.currency : '',
     asOf: Number.isFinite(meta.regularMarketTime) ? meta.regularMarketTime * 1000 : null,
     exchangeTz: typeof meta.exchangeTimezoneName === 'string' ? meta.exchangeTimezoneName : 'UTC',
@@ -417,7 +426,7 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
         if (!q.ok) return `- ${q.name}: unavailable`;
         if (q.kind === 'yield') return yieldLine(q, now, period);
         const move = q.changePct === null ? 'change n/a' : `${moveText(q)} ${period.text}`;
-        return `- ${q.name}: ${fixed(q.price)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})${q.trend ? `. ${trendText(q.trend)}` : ''}`;
+        return `- ${q.name}: ${fixed(q.price)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})${q.trend ? `. ${trendText(q.trend, q.price)}` : ''}`;
       });
       return [`${group.title}:`, ...lines, ...(group.notes || []).map((n) => `- ${n}`)].join('\n');
     })

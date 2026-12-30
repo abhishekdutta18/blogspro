@@ -24,11 +24,11 @@ const reply = (over = {}) => ({
 });
 const options = { headlines: HEADLINES, sectorNames: ['Metal'], dataText: 'Steel -2.93% Metal 11,053 average 24,895' };
 
-test('sentences about the headline are removed, and a story with nothing else left is dropped', () => {
+test('sentences about the headline are removed, and a story with nothing else left is published as a plain link', () => {
   assert.equal(withoutHeadlineTalk(`The headline does not say why. ${LONG}`), LONG);
   assert.equal(withoutHeadlineTalk('The headline gives no detail. Watch this.'), '');
   const { news } = parseBrief(JSON.stringify(reply({ stories: [{ id: 1, analysis: 'The headline is cut off there.' }] })), options);
-  assert.deepEqual(news, []);
+  assert.deepEqual(news.map((n) => [n.title, n.analysis]), [[HEADLINES[0].title, '']]);
 });
 
 test('titles the feed cut short are not offered to the writer', () => {
@@ -76,6 +76,8 @@ test('the last brief is compared on stance, FII futures and the drivers that mov
     since: 'Tue 29 Dec',
     lines: ['Stance moved from neutral to cautious', 'FII index futures net short 1,16,003 to net short 85,217 contracts', 'Nifty 50 25274.85 to 25129.10'],
   });
+  const metal = (price, over) => snapshot({ markets: [{ id: 'sectors', quotes: [{ ok: true, name: 'Metal', price }] }], text: { view: { sectors: [{ name: 'Metal', call: 'underweight' }] } }, ...over });
+  assert.deepEqual(changesSince(metal(200), metal(190)).lines, ['Stance unchanged: neutral', 'Sector calls since: Metal (underweight) -5.00%']);
   assert.equal(changesSince(null, current), null);
 });
 

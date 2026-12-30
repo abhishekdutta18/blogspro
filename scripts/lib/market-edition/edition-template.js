@@ -11,7 +11,7 @@ import { SHARE_BUTTON } from '../share-button.js';
 import { STANCES } from './view-board.js';
 import { BRIEF_TOP_STYLES, firstSentence, renderBriefTop } from './brief-top.js';
 import { EXPLORER_STYLES, renderMarketExplorer } from './market-explorer.js';
-import { escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
+import { capital, escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
 
 
 function section(title, inner, id = '') {
@@ -71,18 +71,22 @@ function storyItem(story) {
   return `<li><h3>${title}</h3><span class="source">${escapeHtml(story.source)}</span>${analysis}</li>`;
 }
 
+/** The price limit code worked out (sector-bands.js), then the event the writer named. */
+const wrongIf = ({ limit, invalidation }) => [limit && `<strong>${escapeHtml(limit)}</strong>`, invalidation && escapeHtml(invalidation)].filter(Boolean).join('<br>');
+
 function sectorCalls(sectors = []) {
   if (sectors.length === 0) return '';
-  const tested = sectors.some((s) => s.invalidation);
-  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(s.call)}</span></td><td>${escapeHtml(s.reason)}</td>${tested ? `<td>${escapeHtml(s.invalidation || '')}</td>` : ''}</tr>`).join('');
-  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th>${tested ? '<th scope="col">Wrong if</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
+  const tested = sectors.some((s) => s.invalidation || s.limit);
+  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(capital(s.call))}</span></td><td>${escapeHtml(s.reason)}</td>${tested ? `<td>${wrongIf(s)}</td>` : ''}</tr>`).join('');
+  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th>${tested ? '<th scope="col">Wrong if</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>${sectors.some((s) => s.limit) ? '<p class="asof">Price limits are each index\'s own normal two-week move, from its last 20 sessions.</p>' : ''}`;
 }
 
-function boardDetails(board) {
+function boardDetails(board, open = false) {
   if (!board?.takes?.length) return '';
   const items = board.takes.map((t) =>
-    `<li><strong>${escapeHtml(t.persona)}</strong>: ${escapeHtml(t.stance)}, conviction ${t.conviction}/5. ${escapeHtml(t.points.join(' '))}</li>`).join('');
-  return `<details><summary>How the analyst board voted</summary><ul class="board">${items}</ul></details>`;
+    `<li><strong>${escapeHtml(t.persona)}</strong>: ${escapeHtml(capital(t.stance))}, conviction ${t.conviction}/5. ${escapeHtml(t.points.join(' '))}</li>`).join('');
+  const scored = board.takes.some((t) => t.signals) ? '<p class="asof">Votes are scored from the data by fixed rules, so a small move does not change them.</p>' : '';
+  return `<details${open ? ' open' : ''}><summary>How the analyst board voted</summary><ul class="board">${items}</ul>${scored}</details>`;
 }
 
 /** "2 cautious, 1 neutral": the votes themselves, since a one-word summary of a split board misleads. */
@@ -91,14 +95,14 @@ export function voteTally(takes = []) {
     .filter(([count]) => count > 0).sort(([a], [b]) => b - a).map(([count, stance]) => `${count} ${stance}`).join(', ');
 }
 
-function viewSection(view, board, id) {
+function viewSection(view, board, id, open = false) {
   const consensus = board?.consensus;
   const badge = consensus
-    ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst votes: ${escapeHtml(voteTally(board.takes))}</p>`
+    ? `<p class="stance"><span class="badge">${escapeHtml(capital(consensus.stance))}</span> Analyst votes: ${escapeHtml(voteTally(board.takes))}</p>`
     : '';
   if (!badge && !view) return '';
   const risks = view?.risks?.length ? `<h3 class="sub">What would change our view</h3>${paragraphs(view.risks)}` : '';
-  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board)}`, id);
+  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board, open)}`, id);
 }
 
 /** Prices and charts first; the depth behind them goes to "Market detail" after the commentary. */
@@ -125,21 +129,21 @@ const missingNote = (text) => (text ? '' : '<p class="note">Commentary is unavai
  * The 08:00 brief's page: the tape and verdict first (brief-top.js), then all the market data behind region tabs
  * (market-explorer.js). It needs this page's CSS, so the stored copy of the edition uses the plain body instead.
  */
-function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events }) {
+function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events, cash }) {
   const content = [
     section('Markets', renderMarketExplorer({ markets, histories, period, internals, fpi, now }), 'markets'),
     section('What happened', whatHappened(text, skimmable), 'recap'),
     section('News that matters', newsList(storiesFor(text, headlines)), 'news'),
-    viewSection(text?.view || null, board, 'view'),
+    viewSection(text?.view || null, board, 'view', true),
     section('What to watch', bullets(text?.view?.watch), 'watch'),
   ];
   const sections = BRIEF_SECTIONS.filter((_, i) => content[i]);
-  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections, changes, events }), ...content].join('\n');
+  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections, changes, events, cash }), ...content].join('\n');
 }
 
 /** The article body (everything below the header); also stored as the edition's content unless `interactive`. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now, changes = null, events = [] }) {
-  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events });
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now, changes = null, events = [], cash = null }) {
+  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events, cash });
   const { lead, detail } = plainMarkets({ markets, histories, period, internals, fpi });
   return [
     missingNote(text),
@@ -168,11 +172,11 @@ h2{font-size:1.35rem;margin:2.5rem 0 1rem;padding-top:1rem;border-top:2px solid 
 .quotes thead th{font-size:.75rem;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .asof{font-weight:400;font-size:.8rem;color:var(--ink-3)}.up{color:var(--pos)}.down{color:var(--neg)}.na{color:var(--ink-3)}
 .stories{padding-left:1.25rem}.stories li{margin-bottom:1.25rem}.source{font-size:.8rem;color:var(--ink-3)}.stories p{margin:.25rem 0 0}
-.badge{display:inline-block;padding:.1rem .6rem;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;text-transform:capitalize;margin-right:.5rem}
+.badge{display:inline-block;padding:.1rem .6rem;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;margin-right:.5rem}
 .stance{color:var(--ink-2)}details{margin-top:1rem;color:var(--ink-2)}summary{cursor:pointer}.board li{margin:.5rem 0}
 h3.sub{font-size:1.1rem;margin:1.75rem 0 .5rem}
 .calls{width:100%;border-collapse:collapse;font-size:.92rem;margin:.5rem 0 1rem}.calls th,.calls td{padding:.5rem;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
-.calls thead th{font-size:.75rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}.call{font-weight:700;text-transform:capitalize;white-space:nowrap}
+.calls thead th{font-size:.75rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}.call{font-weight:700;white-space:nowrap}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.8rem;color:var(--ink-3)}
 @media (max-width:30rem){h1{font-size:1.6rem}.quotes{font-size:.85rem}.quotes th,.quotes td{padding:.35rem .3rem}}
 .pdf-link{font-size:.9rem;margin:.5rem 0 0}

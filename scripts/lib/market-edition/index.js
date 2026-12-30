@@ -12,13 +12,19 @@
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, quotesBySymbol, snapshotToText } from './market-data.js';
 import { fetchHeadlines, NEWS_FEEDS } from './news-feed.js';
-import { MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, MORNING_TRENDS, morningEdition, morningFeeds, withSessionNotes } from './morning-markets.js';
+import { CALL_SYMBOLS, MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, MORNING_TRENDS, morningEdition, morningFeeds, withSessionNotes } from './morning-markets.js';
 import { withTrends } from './market-trends.js';
 import { changesSince, changesToText } from './brief-state.js';
 import { writeBrief } from './brief-writer.js';
 import { upcomingEvents } from './event-calendar.js';
 import { readPreviousSnapshot } from './snapshot.js';
 import { fetchTaiwanFlows } from './taiwan-flows.js';
+import { fetchCashFlows } from './cash-flows.js';
+import { fetchIndexDrivers } from './index-drivers.js';
+import { explainMinutes, fetchFedDecision } from './fed-decision.js';
+import { sectorBands } from './sector-bands.js';
+import { boardData } from './board-score.js';
+import { istDate } from './market-holidays.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
 import { runViewBoard } from './view-board.js';
@@ -143,6 +149,26 @@ const BRIEF_SECTORS = Object.freeze(['Nifty Bank', 'Nifty IT']);
 const MORNING_CONCURRENCY = 8;
 const TREND_CONCURRENCY = 4; // runs beside the quotes
 
+/**
+ * The 08:00 brief's second round of fetches, which need the first round's session dates and quotes: FII/DII cash figures, what moved
+ * the Nifty, what the Fed last decided, and each sector's normal two-week move. Each part is optional.
+ */
+async function briefExtras({ fetchImpl, now, equities, internals }) {
+  const quotes = equities.flatMap((g) => g.quotes);
+  const nifty = quotes.find((q) => q.ok && q.symbol === '^NSEI');
+  // A member's points use its weight at the close before the quoted session.
+  const sameSession = nifty && internals?.session === istDate(new Date(nifty.asOf));
+  const weightDays = (sameSession ? [internals.previousSession, internals.session] : [internals?.session]).filter(Boolean);
+  const sectors = quotes.filter((q) => CALL_SYMBOLS.includes(q.symbol));
+  const [cash, drivers, fed, histories] = await Promise.all([
+    fetchCashFlows({ fetchImpl, session: internals?.session }),
+    fetchIndexDrivers({ fetchImpl, weightDays }),
+    fetchFedDecision({ fetchImpl, now }),
+    fetchHistories({ fetchImpl, instruments: sectors.map(({ symbol, name }) => ({ symbol, name })), range: '3mo', concurrency: TREND_CONCURRENCY }),
+  ]);
+  return { cash, drivers, events: explainMinutes(upcomingEvents(now), fed), bands: sectorBands(sectors, histories) };
+}
+
 /** The instruments whose one-month charts (or the desk's levels) an edition shows; the default pair for the rest. */
 function historyChoice(edition) {
   if (isDesk(edition)) return { instruments: DESK_HISTORY_INSTRUMENTS };
@@ -199,7 +225,8 @@ export async function generateMarketEdition({
     openMarkets ? fetchTaiwanFlows({ fetchImpl, now: now.getTime() }) : null, // never rejects either
     openMarkets ? fetchHistories({ fetchImpl, instruments: MORNING_TRENDS, range: '1y', concurrency: TREND_CONCURRENCY }) : [],
   ]);
-  const markets = [...withSessionNotes(withTrends(equities, yearly), now.getTime(), { taiwanFlows }), bondGroup];
+  const { cash = null, drivers = null, events = [], bands } = openMarkets ? await briefExtras({ fetchImpl, now, equities, internals }) : {};
+  const markets = [...withSessionNotes(withTrends(equities, yearly), now.getTime(), { taiwanFlows, drivers, cash }), bondGroup];
   if (openMarkets) timeLabel = formatIst(pricedAt(markets, now));
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
@@ -212,7 +239,7 @@ export async function generateMarketEdition({
   const levelsText = isDesk(edition) ? levelsToText(keyLevels(histories, quotesBySymbol(markets))) : '';
   const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), levelsText, extraContext]
     .filter(Boolean).join('\n\n');
-  const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
+  const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines), data: openMarkets ? boardData({ markets, internals, cash, events, now }) : null });
   const previous = openMarkets ? readPrevious(edition.id, now.getTime()) : null;
   const changes = changesSince(previous, { board, markets, internals });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
@@ -220,12 +247,13 @@ export async function generateMarketEdition({
   const drafted = await writeText(edition, {
     askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, moment, now,
     sectorNames: openMarkets ? [...BRIEF_SECTORS, ...sectorNamesFrom(markets)] : sectorNamesFrom(markets), previousText: changesToText(changes),
+    ...(openMarkets ? { events, bands } : {}),
   });
   // Only finished text is edited: a failed overview or brief still stops the edition below.
   const written = drafted.text ? await editText(edition, drafted, { editorDesk, marketText, board }) : drafted;
   const { text, desk } = written;
   const snapshot = {
-    edition: edition.id, at: now.toISOString(), timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
+    edition: edition.id, at: now.toISOString(), timeLabel, text, board, markets, internals, cash, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
   };
   if (!text) {
     const failed = isDesk(edition) ? 'brief' : 'overview';
@@ -240,7 +268,7 @@ export async function generateMarketEdition({
   const parts = { markets, headlines, text, board, histories, period: edition.period, internals, fpi };
   const body = isDesk(edition) ? renderDeskBody({ ...parts, desk, moment }) : renderEditionBody(parts);
   // The morning brief carries far more data than the others, so its page puts it behind tabs; `final` stays plain.
-  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true, now: now.getTime(), changes, events: upcomingEvents(now) }) : body;
+  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true, now: now.getTime(), changes, events, cash }) : body;
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
     console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);

@@ -8,7 +8,7 @@ const REQUEST_TIMEOUT_MS = 8000;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_ITEMS = 15;
 const MAX_TITLE = 220;
-const MAX_SUMMARY = 400;
+const MAX_SUMMARY = 700;
 
 export const NEWS_FEEDS = Object.freeze([
   { source: 'Economic Times', url: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms' },
@@ -64,7 +64,7 @@ export function parseRss(xml, feedSource, { aggregated = false } = {}) {
       const suffix = aggregated ? title.match(/^(.*\S)\s+-\s+([^-]{2,40})$/) : null;
       if (suffix) {
         title = suffix[1];
-        source = suffix[2];
+        source = suffix[2].replace(/\.com$/i, '');
       }
       const published = Date.parse(decode(tag(item, 'pubDate')));
       // Feed summaries are writer input only (never published); Google News descriptions just repeat the title.
@@ -83,8 +83,12 @@ export function parseRss(xml, feedSource, { aggregated = false } = {}) {
 /** What makes two headlines the same story: the start of the title, ignoring case and punctuation. */
 const headlineKey = (item) => item.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
 
-/** Recent items across feeds, newest first, without near-duplicate titles. */
+/**
+ * Recent items across feeds, newest first, without near-duplicate titles. When only an older copy of a story came with a
+ * summary, that copy is kept: the writer cannot explain a story from its title.
+ */
 export function selectHeadlines(items, { now = Date.now(), limit = MAX_ITEMS } = {}) {
+  const detailed = new Map(items.filter((i) => i.summary).map((i) => [headlineKey(i), i]));
   const seen = new Set();
   return items
     .filter((i) => i.publishedAt === null || now - i.publishedAt <= MAX_AGE_MS)
@@ -95,6 +99,7 @@ export function selectHeadlines(items, { now = Date.now(), limit = MAX_ITEMS } =
       seen.add(key);
       return true;
     })
+    .map((i) => (i.summary ? i : detailed.get(headlineKey(i)) || i))
     .slice(0, limit);
 }
 
@@ -123,7 +128,8 @@ async function fetchFeed(feed, fetchImpl) {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const items = parseRss(await res.text(), feed.source, { aggregated: Boolean(feed.aggregated) });
+    const all = parseRss(await res.text(), feed.source, { aggregated: Boolean(feed.aggregated) });
+    const items = feed.match ? all.filter((i) => feed.match.test(i.title)) : all;
     if (items.length === 0) console.warn(`⚠️ [Edition] News feed returned no stories (${feed.source}).`);
     return items;
   } catch (error) {
@@ -132,7 +138,7 @@ async function fetchFeed(feed, fetchImpl) {
   }
 }
 
-/** The latest headlines from every feed (`quota`: see mixHeadlines). An empty list means every feed failed. */
+/** The latest headlines from every feed (`quota`: see mixHeadlines; `match` keeps only titles it matches). An empty list means every feed failed. */
 export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now(), feeds = NEWS_FEEDS, limit = MAX_ITEMS } = {}) {
   const results = await Promise.all(feeds.map(async (feed) => ({ feed, items: await fetchFeed(feed, fetchImpl) })));
   return mixHeadlines(results, { now, limit });

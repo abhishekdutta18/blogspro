@@ -100,19 +100,20 @@ test('only the morning brief follows the open markets', () => {
 
 test('the Asia news search covers only markets in session, and is dropped when none is', () => {
   const query = (feed) => new URL(feed.url).searchParams.get('q');
-  const [india, west, ...asia] = morningFeeds(EIGHT).map(query);
+  const [india, west, oil, ...asia] = morningFeeds(EIGHT).filter((f) => f.aggregated).map(query);
+  assert.match(oil, /"Brent"\) -intitle:palm/);
   assert.match(west, /"Wall Street".*"European stocks"\) when:12h$/);
   assert.match(india, /"GIFT Nifty".*when:12h$/);
   assert.match(asia[0], /"Asian markets".*"Nikkei 225".*"Kospi"\) when:12h$/);
   assert.match(asia[1], /"Hang Seng".*"Shanghai Composite".*"Taiex".*"ASX 200"\) when:12h$/);
-  const yearEnd = morningFeeds(ist(2026, 12, 31, 8)).slice(2).map(query).join(' '); // Tokyo and Seoul are shut on 31 Dec
+  const yearEnd = morningFeeds(ist(2026, 12, 31, 8)).filter((f) => f.aggregated).slice(3).map(query).join(' '); // Tokyo and Seoul are shut on 31 Dec
   assert.doesNotMatch(yearEnd, /Kospi|Nikkei/);
   assert.match(yearEnd, /"Hang Seng"/);
-  assert.equal(morningFeeds(NEW_YEAR).length, 2);
+  assert.equal(morningFeeds(NEW_YEAR).filter((f) => f.aggregated).length, 3);
 });
 
 test('no search combines more titles than Google News answers', () => {
-  for (const { url } of morningFeeds(EIGHT)) assert.ok(url.match(/intitle/g).length <= 4, url);
+  for (const { url } of morningFeeds(EIGHT).filter((f) => f.aggregated)) assert.ok(url.match(/(?<!-)intitle/g).length <= 4, url);
 });
 
 const story = (title, minutesAgo) => ({ title, publishedAt: EIGHT - minutesAgo * MIN });

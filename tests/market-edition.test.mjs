@@ -575,7 +575,7 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
   assert.match(page, /Market close · 23 Nov 2026, 16:01 IST/);
   assert.match(page, /Oil relief\. detail/);
-  assert.match(page, /<td><span class="call overweight">overweight<\/span><\/td><td>Demand\.<\/td>/);
+  assert.match(page, /<td><span class="call overweight">Overweight<\/span><\/td><td>Demand\.<\/td>/);
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);

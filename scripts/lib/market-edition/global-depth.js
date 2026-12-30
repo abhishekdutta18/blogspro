@@ -257,9 +257,10 @@ const nse = (symbol, name) => ({ symbol: `${symbol}.NS`, name, exchange: 'NSE', 
 /** The shares that move the Nifty and its bank, metal, energy and IT indices, so a sector's move can be explained by its members. Brief only: the homepage table is kept short. */
 export const INDIA_STOCKS_GROUP = Object.freeze({
   id: 'india-stocks',
-  title: 'India: index heavyweights (INR)',
+  title: 'India: tracked large companies (INR)',
   instruments: freeze([
-    nse('HDFCBANK', 'HDFC Bank'), nse('ICICIBANK', 'ICICI Bank'), nse('SBIN', 'State Bank of India'),
+    nse('HDFCBANK', 'HDFC Bank'), nse('ICICIBANK', 'ICICI Bank'), nse('SBIN', 'State Bank of India'), nse('AXISBANK', 'Axis Bank'), nse('KOTAKBANK', 'Kotak Mahindra Bank'),
+    nse('BHARTIARTL', 'Bharti Airtel'), nse('LT', 'Larsen & Toubro'), nse('M&M', 'Mahindra & Mahindra'),
     nse('TCS', 'TCS'), nse('INFY', 'Infosys'),
     nse('RELIANCE', 'Reliance Industries'), nse('ONGC', 'ONGC'), nse('NTPC', 'NTPC'), nse('BPCL', 'BPCL'),
     nse('TATASTEEL', 'Tata Steel'), nse('JSWSTEEL', 'JSW Steel'), nse('HINDALCO', 'Hindalco'), nse('VEDL', 'Vedanta'),

@@ -25,6 +25,9 @@ function signed(value, suffix = '') {
   return `${value > 0 ? '+' : value < 0 ? '−' : ''}${NUMBER.format(Math.abs(value))}${suffix}`;
 }
 
+/** "overweight" as shown on the page: cased in the HTML itself, so copied text and feeds read right too. */
+export const capital = (word) => String(word ?? '').replace(/^./, (c) => c.toUpperCase());
+
 export function direction(value) {
   if (value === null || !Number.isFinite(value) || value === 0) return 'flat';
   return value > 0 ? 'up' : 'down';
@@ -81,8 +84,11 @@ export function marketTables(groups, period, { neutral = false, tagOf = () => ''
 }
 
 const LEVEL = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
-const averageTag = (above, days, level) => `<span class="ma ${above ? 'up' : 'down'}">${above ? '&gt;' : '&lt;'}${days}D${Number.isFinite(level) ? ` ${LEVEL.format(level)}` : ''}</span>`;
-const averageTags = ({ above50, above200, average50, average200 }) => `${averageTag(above50, 50, average50)}${averageTag(above200, 200, average200)}`;
+const AT_AVERAGE = 0.005; // within half a percent the market is at its average, not above or below it
+const averageTag = (above, days, level, price) => (Math.abs(price / level - 1) < AT_AVERAGE
+  ? `<span class="ma">≈${days}D ${LEVEL.format(level)}</span>`
+  : `<span class="ma ${above ? 'up' : 'down'}">${above ? '&gt;' : '&lt;'}${days}D${Number.isFinite(level) ? ` ${LEVEL.format(level)}` : ''}</span>`);
+const averageTags = ({ above50, above200, average50, average200 }, price) => `${averageTag(above50, 50, average50, price)}${averageTag(above200, 200, average200, price)}`;
 
 /** Where the last close sits between the year's lowest and highest closes, as a dot on a line. */
 function rangeTrack(range) {
@@ -99,10 +105,10 @@ export function trendTable(markets, { regime = false } = {}) {
     const text = signedPct(value, 1);
     return `<td class="${text === null || value === 0 ? '' : value > 0 ? 'up' : 'down'}">${text === null ? '—' : escapeHtml(text.replace('-', '−'))}</td>`;
   };
-  const under = (trend) => (regime ? `${averageTags(trend)}${rangeTrack(trend.range)}` : `<small>${escapeHtml(averagesText(trend))}</small>`);
-  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br>${under(trend)}</th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
+  const under = (trend, price) => (regime ? `${averageTags(trend, price)}${rangeTrack(trend.range)}` : `<small>${escapeHtml(averagesText(trend))}</small>`);
+  const row = ({ name, trend, price }) => `<tr><th scope="row">${escapeHtml(name)}<br>${under(trend, price)}</th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
   const key = regime
-    ? 'under each name: above (&gt;) or below (&lt;) its 50- and 200-day averages and their levels, then its place between the 52-week low and high'
+    ? 'under each name: above (&gt;), below (&lt;) or within 0.5% of (≈) its 50- and 200-day averages and their levels, then its place between the 52-week low and high'
     : 'distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages';
   return `
     <table class="quotes trends">
