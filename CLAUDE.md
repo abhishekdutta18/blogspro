@@ -57,6 +57,11 @@ node scripts/generate-institutional-tome.js --freq=daily --force
 node scripts/PROD_LAUNCH.mjs
 ```
 
+### Market editions and the 08:00 IST morning brief
+Code is in `scripts/lib/market-edition/`. **Read [docs/morning-brief.md](docs/morning-brief.md) before changing it**: it holds the
+writing rules, data-source limits and open gaps. The main rule: code works out every fact (votes, limits, index points, flows)
+and the model only explains them. Missing data is left out, never treated as neutral. Test with `npm run test:market-edition`.
+
 ### Institutional Persona
 - **Tone**: Truth-First, Data-Driven, Cynical
 - **Constraint**: NEVER mention "BlogsPro" in generated content body
