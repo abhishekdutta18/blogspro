@@ -70,11 +70,12 @@ const UNIT_BY_SYMBOL = Object.freeze({
 
 /**
  * The unit a quote's price is in: the instrument's declared unit, "points" for an index, else its currency.
- * Looked up by symbol so snapshots saved before units existed still read correctly.
- * @param {{ symbol?: string, currency?: string }} quote
+ * Looked up by symbol (after the quote's own unit) so snapshots saved before units existed still read correctly.
+ * @param {{ symbol?: string, currency?: string, unit?: string }} quote
  * @returns {string}
  */
 export function quoteUnit(quote) {
+  if (quote.unit) return quote.unit;
   const symbol = String(quote.symbol || '');
   if (UNIT_BY_SYMBOL[symbol]) return UNIT_BY_SYMBOL[symbol];
   if (symbol.startsWith('^')) return 'points';
@@ -169,6 +170,7 @@ export const PERIODS = Object.freeze({
  * the close Yahoo's previous close slipped a session back: 9 of 15 editions from 2 to 5 Dec 2026 printed the
  * wrong day move (2 Dec: Nifty -480.60 for a -223.25 day). US, Asian and commodity quotes matched every time,
  * and Yahoo's FX daily bars are unreliable (USD/INR 4 Dec: open 93.54, close 92.25), so the rest keep Yahoo's.
+ * A group outside this list asks for the same with `changeFromBars` (morning-markets.js).
  */
 const BAR_CHANGE_GROUPS = new Set(['india', 'sectors']);
 
@@ -311,13 +313,13 @@ export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_
   }));
 }
 
-/** Every group with its quotes, fetched in parallel. Failed instruments carry ok:false. */
-export async function fetchMarketSnapshot({ fetchImpl = fetch, period = PERIODS.session } = {}) {
+/** Every group in `groups` with its quotes, fetched in parallel. Failed instruments carry ok:false. */
+export async function fetchMarketSnapshot({ fetchImpl = fetch, period = PERIODS.session, groups = INSTRUMENT_GROUPS } = {}) {
   return Promise.all(
-    INSTRUMENT_GROUPS.map(async (group) => ({
+    groups.map(async (group) => ({
       id: group.id,
       title: group.title,
-      quotes: await Promise.all(group.instruments.map((i) => (BAR_CHANGE_GROUPS.has(group.id)
+      quotes: await Promise.all(group.instruments.map((i) => (group.changeFromBars || BAR_CHANGE_GROUPS.has(group.id)
         ? fetchQuote(i, fetchImpl, period.barsQuery, false, period.sessions)
         : fetchQuote(i, fetchImpl, period.query)))),
     })),
@@ -357,14 +359,21 @@ const CLOSED_REASON = Object.freeze({
 /**
  * Status of a quote for the prompt and the homepage. With an exchange (see exchange-calendar.js) the calendar
  * decides: "live" only while the exchange is in session and the quote is fresh, otherwise why it is closed and its
- * last completed session. Without one (FX, crypto, futures trade round the clock) freshness decides, as before.
+ * last completed session. During a lunch break a price from this morning says so (08:00 IST is 11:30 in Tokyo, the
+ * start of its break). Without one (FX, crypto, futures trade round the clock) freshness decides, as before.
  */
 export function marketStatus(quote, now = Date.now()) {
   if (!Number.isFinite(quote.asOf)) return 'status unknown';
   const fresh = now - quote.asOf <= LIVE_WINDOW_MS;
   if (!EXCHANGES[quote.exchange]) return fresh ? 'live' : `closed, ${sessionDay(quote.asOf, quote.exchangeTz)} session`;
   const status = exchangeStatus(quote.exchange, now);
-  if (status.state === 'open') return fresh ? 'live' : 'in session, quote delayed';
+  const quoteDate = exchangeDate(quote.asOf, EXCHANGES[quote.exchange].timeZone);
+  const isFromToday = quoteDate === status.date;
+  if (status.state === 'open') {
+    if (fresh) return 'live';
+    return isFromToday ? 'in session, quote delayed' : `in session, but this quote is from the ${dayLabel(quoteDate)} session`;
+  }
+  if (status.state === 'lunch' && isFromToday) return "lunch break, price from this morning's session";
   return `${CLOSED_REASON[status.state](status)}, last session ${dayLabel(status.lastSession)}`;
 }
 
@@ -395,5 +404,6 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
       return [`${group.title}:`, ...lines, ...(group.notes || []).map((n) => `- ${n}`)].join('\n');
     })
     .join('\n\n');
-  return [tradingCalendarText(now), quotes].filter(Boolean).join('\n\n');
+  const quoted = groups.flatMap((g) => g.quotes).map((q) => q.exchange).filter(Boolean);
+  return [tradingCalendarText(now, quoted), quotes].filter(Boolean).join('\n\n');
 }

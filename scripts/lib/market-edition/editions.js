@@ -16,9 +16,13 @@ export const EDITIONS = Object.freeze([
     label: 'Morning brief',
     // Rolled back to the standard morning brief. The starter (starter-edition.js) stays in the tree but is off:
     // set `layout: 'starter'` here to turn it on again.
+    // Quotes and news searches follow the markets open at the time of writing (morning-markets.js).
+    openMarkets: true,
     focus:
-      'Pre-market setup for India. Lead with how US and European markets last closed and how Asia is trading (or last closed), ' +
-      'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). End with the events and data due today.',
+      'Pre-market setup for India at the time of writing. Lead with the Asia-Pacific markets trading now (marked live, or on a ' +
+      'lunch break after this morning\'s session) and US index futures, then how the US and Europe last closed, ' +
+      'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). If no Asia-Pacific market is open, say so and lead ' +
+      'with the last US and European closes. End with the events and data due today.',
   }),
   session({
     id: 'close',

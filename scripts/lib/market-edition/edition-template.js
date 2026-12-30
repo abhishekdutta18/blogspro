@@ -46,15 +46,17 @@ function yieldRow(q) {
     `<td class="${direction(bp)}">${bp === null ? '—' : `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`}</td></tr>`;
 }
 
+/** A group's notes under its table: bond spreads, or which markets were open. */
+const groupNotes = (g) => ((g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '');
+
 /** Bond yields: percent and basis points, then the spreads. */
 function yieldTable(g) {
-  const notes = (g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '';
   return `
     <table class="quotes">
       <caption>${escapeHtml(g.title)}</caption>
       <thead><tr><th scope="col">Bond</th><th scope="col">Yield</th><th scope="col">Change</th></tr></thead>
       <tbody>${g.quotes.map(yieldRow).join('')}</tbody>
-    </table>${notes}`;
+    </table>${groupNotes(g)}`;
 }
 
 function marketTables(groups, period) {
@@ -63,7 +65,7 @@ function marketTables(groups, period) {
       <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
       <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
       <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
-    </table>`)).join('');
+    </table>${groupNotes(g)}`)).join('');
 }
 
 /** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
@@ -112,13 +114,15 @@ function dayMoves(markets, ids) {
 /** Charts above the tables. Currencies, yields and commodities stay table-only: "up" means different things there. */
 function marketCharts(markets, histories, period) {
   const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
+  // Apart from the indices above: at 08:00 IST these are today's moves, India's and the US's are the last session's.
+  const asia = divergingBarChart({ title: 'Asia-Pacific indices', caption: 'latest session vs previous close', items: dayMoves(markets, ['asia']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
   // Each line ends on the quote in the table below it: the one-month series can stop a session early.
   const quotes = quotesBySymbol(markets);
   const lines = histories
     .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
     .filter(Boolean).join('');
-  const bars = [indices, sectors].filter(Boolean).join('');
+  const bars = [asia, indices, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
 

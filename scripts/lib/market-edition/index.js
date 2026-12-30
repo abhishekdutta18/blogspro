@@ -10,7 +10,8 @@
 
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, quotesBySymbol, snapshotToText } from './market-data.js';
-import { fetchHeadlines } from './news-feed.js';
+import { fetchHeadlines, NEWS_FEEDS } from './news-feed.js';
+import { MORNING_GROUPS, morningFeeds, withSessionNotes } from './morning-markets.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
 import { runViewBoard } from './view-board.js';
@@ -157,17 +158,17 @@ export async function generateMarketEdition({
 
   // NSE internals and NSDL FPI flows are optional: a failure leaves them out of the data, it never stops the edition.
   const [equities, bondGroup, histories, headlines, internals, fpi] = await Promise.all([
-    fetchMarketSnapshot({ fetchImpl, period: edition.period }),
+    fetchMarketSnapshot({ fetchImpl, period: edition.period, ...(edition.openMarkets ? { groups: MORNING_GROUPS } : {}) }),
     fetchBondMarket({ fetchImpl, env, now: now.getTime(), query: edition.period.query, readFile: readBondsFile }),
     fetchHistories({ fetchImpl, ...(isDesk(edition) ? { instruments: DESK_HISTORY_INSTRUMENTS } : {}) }),
-    fetchHeadlines({ fetchImpl }),
+    fetchHeadlines({ fetchImpl, feeds: edition.openMarkets ? [...morningFeeds(now.getTime()), ...NEWS_FEEDS] : NEWS_FEEDS }),
     fetchNseInternals({ fetchImpl, now }).catch((error) => {
       console.warn(`⚠️ [Edition] NSE internals unavailable: ${error.message}`);
       return null;
     }),
     fetchFpiFlows({ fetchImpl }), // never rejects: logs its reason and gives null
   ]);
-  const markets = [...equities, bondGroup];
+  const markets = [...withSessionNotes(equities, now.getTime()), bondGroup];
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);

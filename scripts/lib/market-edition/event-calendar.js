@@ -4,6 +4,7 @@
  * are about to run out, so they are refreshed from their sources before the calendar goes quiet.
  */
 import { NSE_HOLIDAYS, NSE_HOLIDAYS_SOURCE, NSE_HOLIDAY_SOURCES, istDate } from './market-holidays.js';
+import { CALENDAR_YEARS } from './exchange-holidays.js';
 import { RBI_MPC, FOMC, BLS_JOBS, BLS_CPI, NSE_EXPIRY } from './market-events.js';
 
 const DAY_MS = 86_400_000;
@@ -119,6 +120,7 @@ export function staleEventLists(now = new Date(), { warnDays = STALE_WARN_DAYS }
   const lastHolidayYear = Math.max(...Object.keys(NSE_HOLIDAYS).map(Number));
   const lists = [
     { name: 'NSE trading holidays', coveredThrough: `${lastHolidayYear}-12-31`, source: NSE_HOLIDAYS_SOURCE },
+    { name: 'Overseas exchange holidays', coveredThrough: `${Math.max(...CALENDAR_YEARS)}-12-31`, source: 'exchange-holidays.js (each exchange\'s site is listed there)' },
     ...[RBI_MPC, FOMC, BLS_JOBS, BLS_CPI].map(({ name, coveredThrough, source }) => ({ name, coveredThrough, source })),
   ];
   const limit = addDays(istDate(now), warnDays);

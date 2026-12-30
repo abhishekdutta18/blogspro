@@ -80,6 +80,9 @@ export function parseRss(xml, feedSource, { aggregated = false } = {}) {
     .filter((i) => i.title.length > 15);
 }
 
+/** What makes two headlines the same story: the start of the title, ignoring case and punctuation. */
+const headlineKey = (item) => item.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
+
 /** Recent items across feeds, newest first, without near-duplicate titles. */
 export function selectHeadlines(items, { now = Date.now(), limit = MAX_ITEMS } = {}) {
   const seen = new Set();
@@ -87,12 +90,30 @@ export function selectHeadlines(items, { now = Date.now(), limit = MAX_ITEMS } =
     .filter((i) => i.publishedAt === null || now - i.publishedAt <= MAX_AGE_MS)
     .sort((a, b) => (b.publishedAt || 0) - (a.publishedAt || 0))
     .filter((i) => {
-      const key = i.title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
+      const key = headlineKey(i);
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
     .slice(0, limit);
+}
+
+/**
+ * Headlines from several feeds: a feed with a `quota` is guaranteed its newest `quota` items (and gets no more), so a
+ * search aimed at the edition is neither crowded out by the general feeds nor able to crowd them out. The general
+ * feeds fill the rest. No story appears twice; the result is newest first.
+ * @param {Array<{ feed: { quota?: number }, items: object[] }>} results
+ */
+export function mixHeadlines(results, { now = Date.now(), limit = MAX_ITEMS } = {}) {
+  const reserved = selectHeadlines(
+    results.filter((r) => r.feed.quota).flatMap((r) => selectHeadlines(r.items, { now, limit: r.feed.quota })),
+    { now, limit },
+  );
+  const taken = new Set(reserved.map(headlineKey));
+  const general = selectHeadlines(results.filter((r) => !r.feed.quota).flatMap((r) => r.items), { now, limit: Infinity })
+    .filter((i) => !taken.has(headlineKey(i)))
+    .slice(0, limit - reserved.length);
+  return selectHeadlines([...reserved, ...general], { now, limit });
 }
 
 async function fetchFeed(feed, fetchImpl) {
@@ -102,15 +123,17 @@ async function fetchFeed(feed, fetchImpl) {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return parseRss(await res.text(), feed.source, { aggregated: Boolean(feed.aggregated) });
+    const items = parseRss(await res.text(), feed.source, { aggregated: Boolean(feed.aggregated) });
+    if (items.length === 0) console.warn(`⚠️ [Edition] News feed returned no stories (${feed.source}).`);
+    return items;
   } catch (error) {
     console.warn(`⚠️ [Edition] News feed unavailable (${feed.source}): ${error.message}`);
     return [];
   }
 }
 
-/** The latest headlines from every feed. An empty list means every feed failed. */
-export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now() } = {}) {
-  const lists = await Promise.all(NEWS_FEEDS.map((f) => fetchFeed(f, fetchImpl)));
-  return selectHeadlines(lists.flat(), { now });
+/** The latest headlines from every feed (`quota`: see mixHeadlines). An empty list means every feed failed. */
+export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now(), feeds = NEWS_FEEDS } = {}) {
+  const results = await Promise.all(feeds.map(async (feed) => ({ feed, items: await fetchFeed(feed, fetchImpl) })));
+  return mixHeadlines(results, { now });
 }

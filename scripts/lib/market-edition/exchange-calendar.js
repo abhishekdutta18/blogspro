@@ -5,27 +5,19 @@
  * traded, and every prompt carries the result so the writer never describes a closed market as moving.
  *
  * Holidays are per calendar year. NSE's come from market-holidays.js (the circular's list, plus any year the
- * nse-holidays job loads into data/nse-holidays.json), the same list the daily report's run gate uses. The other
- * exchanges' 2026 dates up to 26 Nov were checked against their daily bars (weekdays with no bar); the rest come
- * from their published 2026 calendars. A year missing from an exchange's `years` is reported
+ * nse-holidays job loads into data/nse-holidays.json), the same list the daily report's run gate uses. Every other
+ * exchange's list is in exchange-holidays.js. A year missing from an exchange's `years` is reported
  * (`calendarKnown: false`) and weekday hours are used: add the next year's lists when the exchanges publish them.
  */
+import {
+  ASX_EARLY_CLOSES, ASX_HOLIDAYS, CALENDAR_YEARS, CBOE_RATES_EARLY_CLOSES, HKEX_EARLY_CLOSES, HKEX_HOLIDAYS, JPX_HOLIDAYS,
+  KRX_HOLIDAYS, LSE_EARLY_CLOSES, LSE_HOLIDAYS, NYSE_EARLY_CLOSES, NYSE_HOLIDAYS, SSE_HOLIDAYS, TWSE_HOLIDAYS,
+} from './exchange-holidays.js';
 import { NSE_HOLIDAYS } from './market-holidays.js';
-
-/** Years whose holiday lists are written out below, for every exchange except NSE. */
-export const CALENDAR_YEARS = Object.freeze([2026]);
 
 /** market-holidays.js's { YYYY: [{ date, name }] } as the calendar's { date: name }; frozen. */
 export const nseHolidayMap = (byYear) =>
   Object.freeze(Object.fromEntries(Object.values(byYear).flat().map((h) => [h.date, h.name])));
-
-const NYSE_HOLIDAYS = Object.freeze({
-  '2026-01-01': "New Year's Day", '2026-01-19': 'Martin Luther King Jr. Day', '2026-02-16': "Washington's Birthday",
-  '2026-04-03': 'Good Friday', '2026-05-25': 'Memorial Day', '2026-06-19': 'Juneteenth',
-  '2026-07-03': 'Independence Day (observed)', '2026-09-07': 'Labor Day', '2026-11-26': 'Thanksgiving Day',
-  '2026-12-25': 'Christmas Day',
-});
-const NYSE_EARLY_CLOSES = Object.freeze({ '2026-11-27': '13:00', '2026-12-24': '13:00' });
 
 const exchange = (e) => Object.freeze({ earlyCloses: {}, years: CALENDAR_YEARS, ...e });
 
@@ -43,41 +35,40 @@ export const EXCHANGES = Object.freeze({
   // Yahoo's ^TNX is a Cboe index: NYSE holidays, Chicago hours.
   CBOE_RATES: exchange({
     id: 'CBOE_RATES', name: 'US Treasury yield indices (Cboe)', timeZone: 'America/Chicago', city: 'Chicago',
-    sessions: [['07:20', '14:00']], holidays: NYSE_HOLIDAYS, earlyCloses: Object.freeze({ '2026-11-27': '12:00', '2026-12-24': '12:00' }),
+    sessions: [['07:20', '14:00']], holidays: NYSE_HOLIDAYS, earlyCloses: CBOE_RATES_EARLY_CLOSES,
   }),
   LSE: exchange({
     id: 'LSE', name: 'London Stock Exchange', timeZone: 'Europe/London', city: 'London', sessions: [['08:00', '16:30']],
-    holidays: Object.freeze({
-      '2026-01-01': "New Year's Day", '2026-04-03': 'Good Friday', '2026-04-06': 'Easter Monday',
-      '2026-05-04': 'Early May bank holiday', '2026-05-25': 'Spring bank holiday', '2026-08-31': 'Summer bank holiday',
-      '2026-12-25': 'Christmas Day', '2026-12-28': 'Boxing Day (substitute day)',
-    }),
-    earlyCloses: Object.freeze({ '2026-12-24': '12:30', '2026-12-31': '12:30' }),
+    holidays: LSE_HOLIDAYS, earlyCloses: LSE_EARLY_CLOSES,
   }),
   JPX: exchange({
     id: 'JPX', name: 'Japan Exchange (Tokyo)', timeZone: 'Asia/Tokyo', city: 'Tokyo', sessions: [['09:00', '11:30'], ['12:30', '15:30']],
-    holidays: Object.freeze({
-      '2026-01-01': "New Year's Day", '2026-01-02': 'New Year holiday', '2026-01-12': 'Coming of Age Day',
-      '2026-02-11': 'National Foundation Day', '2026-02-23': "Emperor's Birthday", '2026-03-20': 'Vernal Equinox Day',
-      '2026-04-29': 'Showa Day', '2026-05-04': 'Greenery Day', '2026-05-05': "Children's Day",
-      '2026-05-06': 'Constitution Memorial Day (substitute)', '2026-07-20': 'Marine Day', '2026-08-11': 'Mountain Day',
-      '2026-09-21': 'Respect for the Aged Day', '2026-09-22': "Citizens' holiday", '2026-09-23': 'Autumnal Equinox Day',
-      '2026-10-12': 'Sports Day', '2026-11-03': 'Culture Day', '2026-11-23': 'Labour Thanksgiving Day',
-      '2026-12-31': 'Year-end holiday',
-    }),
+    holidays: JPX_HOLIDAYS,
   }),
   HKEX: exchange({
     id: 'HKEX', name: 'Hong Kong Exchanges', timeZone: 'Asia/Hong_Kong', city: 'Hong Kong', sessions: [['09:30', '12:00'], ['13:00', '16:10']],
-    holidays: Object.freeze({
-      '2026-01-01': 'New Year', '2026-02-17': 'Lunar New Year', '2026-02-18': 'Lunar New Year (second day)',
-      '2026-02-19': 'Lunar New Year (third day)', '2026-04-03': 'Good Friday', '2026-04-06': 'Ching Ming Festival (observed)',
-      '2026-04-07': 'Easter Monday (observed)', '2026-05-01': 'Labour Day', '2026-05-25': "Buddha's Birthday (observed)",
-      '2026-06-19': 'Tuen Ng Festival', '2026-07-01': 'HKSAR Establishment Day', '2026-10-01': 'National Day',
-      '2026-10-19': 'Chung Yeung Festival (observed)', '2026-12-25': 'Christmas Day',
-    }),
-    earlyCloses: Object.freeze({ '2026-12-24': '12:00', '2026-12-31': '12:00' }),
+    holidays: HKEX_HOLIDAYS, earlyCloses: HKEX_EARLY_CLOSES,
+  }),
+  KRX: exchange({
+    id: 'KRX', name: 'Korea Exchange', timeZone: 'Asia/Seoul', city: 'Seoul', sessions: [['09:00', '15:30']],
+    holidays: KRX_HOLIDAYS,
+  }),
+  SSE: exchange({
+    id: 'SSE', name: 'Shanghai Stock Exchange', timeZone: 'Asia/Shanghai', city: 'Shanghai', sessions: [['09:30', '11:30'], ['13:00', '15:00']],
+    holidays: SSE_HOLIDAYS,
+  }),
+  TWSE: exchange({
+    id: 'TWSE', name: 'Taiwan Stock Exchange', timeZone: 'Asia/Taipei', city: 'Taipei', sessions: [['09:00', '13:30']],
+    holidays: TWSE_HOLIDAYS,
+  }),
+  ASX: exchange({
+    id: 'ASX', name: 'Australian Securities Exchange', timeZone: 'Australia/Sydney', city: 'Sydney', sessions: [['10:00', '16:00']],
+    holidays: ASX_HOLIDAYS, earlyCloses: ASX_EARLY_CLOSES,
   }),
 });
+
+/** Exchanges every edition's calendar lists; the others are listed only when the edition quotes them. */
+const CORE_EXCHANGES = Object.freeze(['NSE', 'NYSE', 'CBOE_RATES', 'LSE', 'JPX', 'HKEX']);
 
 const PARTS = new Map();
 function partsFormatter(timeZone) {
@@ -196,11 +187,13 @@ function statusLine(ex, s) {
 
 export const CLOSED_MARKET_RULE =
   'A market that is closed did not trade today: its figures and changes are from its last session, so name that ' +
-  'session\'s date and never describe it as moving today. If the edition focus asks how a closed market finished today, ' +
+  'session\'s date and never describe it as moving today. A market on its lunch break has traded this morning: give its ' +
+  'move as of the break, never as a close. If the edition focus asks how a closed market finished today, ' +
   'say it was closed and why, and describe its last session instead. Say "next session <day>" rather than "tomorrow" when they differ.';
 
-/** The calendar block that heads every prompt's market data. */
-export function tradingCalendarText(ms) {
-  const lines = Object.values(EXCHANGES).map((ex) => statusLine(ex, exchangeStatus(ex.id, ms)));
+/** The calendar block that heads every prompt's market data. `quoted`: ids of the exchanges the edition's quotes are from. */
+export function tradingCalendarText(ms, quoted = []) {
+  const listed = new Set([...CORE_EXCHANGES, ...quoted]);
+  const lines = Object.values(EXCHANGES).filter((ex) => listed.has(ex.id)).map((ex) => statusLine(ex, exchangeStatus(ex.id, ms)));
   return [`TRADING CALENDAR (${STAMP_IST.format(new Date(ms)).replace(' at ', ', ')} IST):`, ...lines, CLOSED_MARKET_RULE].join('\n');
 }

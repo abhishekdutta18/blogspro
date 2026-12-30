@@ -1,0 +1,141 @@
+/**
+ * The 08:00 IST brief's data follows the markets open while it is written: which indices it quotes, how each is
+ * labelled (live, lunch break, holiday), where its day change comes from, and which news it searches for.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ASIA_GROUP, MORNING_GROUPS, morningFeeds, sessionNotes, withSessionNotes,
+} from '../scripts/lib/market-edition/morning-markets.js';
+import { EXCHANGES, exchangeStatus } from '../scripts/lib/market-edition/exchange-calendar.js';
+import {
+  fetchMarketSnapshot, INSTRUMENT_GROUPS, marketStatus, quoteUnit, snapshotToText,
+} from '../scripts/lib/market-edition/market-data.js';
+import { fetchHeadlines, mixHeadlines } from '../scripts/lib/market-edition/news-feed.js';
+import { renderEditionBody } from '../scripts/lib/market-edition/edition-template.js';
+import { getEdition } from '../scripts/lib/market-edition/editions.js';
+
+const MIN = 60_000;
+const DAY = 24 * 60 * MIN;
+const ist = (y, mo, d, h, mi = 0) => Date.UTC(y, mo - 1, d, h, mi) - 330 * MIN;
+const EIGHT = ist(2026, 12, 30, 8);
+const NEW_YEAR = ist(2027, 1, 1, 8);
+
+const asiaQuotes = (asOf) => ASIA_GROUP.instruments.map((i) => ({ ...i, ok: true, price: 100, change: 1, changePct: 1, asOf }));
+
+test('at 08:00 IST on a trading day Asia is in session except Tokyo, which has just gone to lunch', () => {
+  const states = Object.fromEntries(ASIA_GROUP.instruments.map((i) => [i.exchange, exchangeStatus(i.exchange, EIGHT).state]));
+  assert.deepEqual(states, { JPX: 'lunch', KRX: 'open', SSE: 'open', HKEX: 'open', TWSE: 'open', ASX: 'open' });
+});
+
+test('a lunch-break price from this morning is not labelled as the previous session', () => {
+  const nikkei = { exchange: 'JPX', asOf: EIGHT - MIN, exchangeTz: 'Asia/Tokyo' };
+  assert.equal(marketStatus(nikkei, EIGHT), "lunch break, price from this morning's session");
+  assert.equal(marketStatus({ ...nikkei, asOf: ist(2026, 12, 29, 12) }, EIGHT), 'lunch break, last session Tue 29 Dec');
+});
+
+test('an open market whose quote is from an earlier day says which session the price is from', () => {
+  const kospi = { exchange: 'KRX', exchangeTz: 'Asia/Seoul' };
+  assert.equal(marketStatus({ ...kospi, asOf: EIGHT - 5 * MIN }, EIGHT), 'live');
+  assert.equal(marketStatus({ ...kospi, asOf: EIGHT - 100 * MIN }, EIGHT), 'in session, quote delayed');
+  assert.equal(marketStatus({ ...kospi, asOf: ist(2026, 12, 29, 12) }, EIGHT), 'in session, but this quote is from the Tue 29 Dec session');
+});
+
+test('session notes name the open markets, the lunch breaks and why the rest are shut', () => {
+  assert.deepEqual(sessionNotes({ quotes: asiaQuotes(EIGHT - 2 * MIN) }, EIGHT), [
+    'Trading at 08:00 IST: Kospi, Shanghai Composite, Hang Seng, Taiwan Taiex, S&P/ASX 200.',
+    "On a lunch break after this morning's session: Nikkei 225.",
+  ]);
+  const holiday = sessionNotes({ quotes: asiaQuotes(ist(2026, 12, 31, 12)) }, NEW_YEAR);
+  assert.equal(holiday.length, ASIA_GROUP.instruments.length);
+  assert.equal(holiday[0], "Nikkei 225: closed today for New Year's Day, last session Wed 30 Dec.");
+  assert.deepEqual(sessionNotes({ quotes: [{ name: 'Kospi', ok: false }] }, EIGHT), [], 'a failed quote is never called open');
+});
+
+test('the morning groups add Asia and US futures without listing any instrument twice', () => {
+  const symbols = MORNING_GROUPS.flatMap((g) => g.instruments).map((i) => i.symbol);
+  assert.equal(new Set(symbols).size, symbols.length);
+  for (const { symbol } of INSTRUMENT_GROUPS.flatMap((g) => g.instruments)) assert.ok(symbols.includes(symbol), `${symbol} was lost`);
+  for (const i of ASIA_GROUP.instruments) assert.ok(EXCHANGES[i.exchange], `${i.symbol} has no exchange`);
+  assert.equal(quoteUnit({ ...ASIA_GROUP.instruments[2], currency: 'CNY' }), 'points', 'an index level is never a currency');
+});
+
+test('the ASX change is measured from its daily bars, not from the previous close Yahoo reports', async () => {
+  // Yahoo's reply on 30 Dec 2026: chartPreviousClose 9,096.5 although the 29 Dec bar closed at 9,078.0.
+  const open = Date.UTC(2026, 11, 28, 23) / 1000;
+  const chart = {
+    meta: { regularMarketPrice: 9065.2, chartPreviousClose: 9096.5, regularMarketTime: EIGHT / 1000, exchangeTimezoneName: 'Australia/Sydney' },
+    timestamp: [open, open + DAY / 1000, EIGHT / 1000],
+    indicators: { quote: [{ close: [9078.0, null, 9065.2] }] },
+  };
+  const fetchImpl = async () => ({ ok: true, json: async () => ({ chart: { result: [chart] } }) });
+  const [asia] = await fetchMarketSnapshot({ fetchImpl, groups: [ASIA_GROUP] });
+  const asx = asia.quotes.find((q) => q.symbol === '^AXJO');
+  assert.equal(asx.prevClose, 9078.0);
+  assert.equal(asx.changePct.toFixed(2), '-0.14');
+});
+
+test('the prompt carries the open markets and the calendar of every exchange quoted', () => {
+  const groups = withSessionNotes([{ id: 'asia', title: 'Asia-Pacific', quotes: asiaQuotes(EIGHT - MIN) }], EIGHT);
+  const text = snapshotToText(groups, EIGHT);
+  assert.match(text, /- Korea Exchange: open now, closes 12:00 IST/);
+  assert.match(text, /- Trading at 08:00 IST: Kospi/);
+  assert.match(text, /- Nikkei 225: 100\.00 points \(\+1\.00% vs previous close; lunch break, price from this morning's session\)/);
+  assert.doesNotMatch(snapshotToText([], EIGHT), /Korea Exchange/, 'editions that do not quote Seoul are not told its hours');
+});
+
+test('the page shows the Asia table with its notes and a separate chart', () => {
+  const markets = withSessionNotes([{ id: 'asia', title: 'Asia-Pacific', quotes: asiaQuotes(EIGHT - MIN) }], EIGHT);
+  const html = renderEditionBody({ markets, headlines: [], text: null, board: null });
+  assert.match(html, /Asia-Pacific indices/);
+  assert.match(html, /<li>Trading at 08:00 IST: Kospi, .*S&amp;P\/ASX 200\.<\/li>/);
+});
+
+test('only the morning brief follows the open markets', () => {
+  assert.equal(getEdition('morning').openMarkets, true);
+  for (const id of ['close', 'evening', 'daily', 'weekly']) assert.ok(!getEdition(id).openMarkets, id);
+});
+
+test('the Asia news search covers only markets in session, and is dropped when none is', () => {
+  const query = (feed) => new URL(feed.url).searchParams.get('q');
+  const [india, ...asia] = morningFeeds(EIGHT).map(query);
+  assert.match(india, /"GIFT Nifty".*when:12h$/);
+  assert.match(asia[0], /"Asian markets".*"Nikkei 225".*"Kospi"\) when:12h$/);
+  assert.match(asia[1], /"Hang Seng".*"Shanghai Composite".*"Taiex".*"ASX 200"\) when:12h$/);
+  const yearEnd = morningFeeds(ist(2026, 12, 31, 8)).slice(1).map(query).join(' '); // Tokyo and Seoul are shut on 31 Dec
+  assert.doesNotMatch(yearEnd, /Kospi|Nikkei/);
+  assert.match(yearEnd, /"Hang Seng"/);
+  assert.equal(morningFeeds(NEW_YEAR).length, 1);
+});
+
+test('no search combines more titles than Google News answers', () => {
+  for (const { url } of morningFeeds(EIGHT)) assert.ok(url.match(/intitle/g).length <= 4, url);
+});
+
+const story = (title, minutesAgo) => ({ title, publishedAt: EIGHT - minutesAgo * MIN });
+
+test('a search with a quota keeps its places among busy general feeds and cannot take more', () => {
+  const general = Array.from({ length: 30 }, (_, i) => story(`General market story number ${i}`, i));
+  const asia = Array.from({ length: 9 }, (_, i) => story(`Kospi story number ${i}`, 100 + i));
+  const mixed = mixHeadlines([{ feed: { quota: 5 }, items: asia }, { feed: {}, items: general }], { now: EIGHT });
+  assert.equal(mixed.length, 15);
+  assert.deepEqual(mixed.filter((i) => i.title.startsWith('Kospi')).map((i) => i.title), asia.slice(0, 5).map((i) => i.title));
+  const times = mixed.map((i) => i.publishedAt);
+  assert.deepEqual(times, [...times].sort((a, b) => b - a), 'newest first');
+});
+
+test('a story found by both a search and a general feed appears once', () => {
+  const mixed = mixHeadlines([
+    { feed: { quota: 5 }, items: [story('Kospi falls as chip stocks slide', 30)] },
+    { feed: {}, items: [story('Kospi Falls as Chip Stocks Slide!', 10), story('Rupee opens weaker', 20)] },
+  ], { now: EIGHT });
+  assert.equal(mixed.length, 2);
+});
+
+test('fetchHeadlines keeps the other feeds when a search fails', async () => {
+  const xml = `<item><title>Nifty set for a flat open today</title><link>https://n.example/1</link><pubDate>${new Date(EIGHT).toUTCString()}</pubDate></item>`;
+  const feeds = [{ source: 'Search', url: 'https://bad.example', quota: 5 }, { source: 'General', url: 'https://ok.example' }];
+  const fetchImpl = async (url) => (url.includes('bad') ? { ok: false, status: 503 } : { ok: true, text: async () => xml });
+  const headlines = await fetchHeadlines({ fetchImpl, now: EIGHT, feeds });
+  assert.deepEqual(headlines.map((h) => h.source), ['General']);
+});

@@ -112,9 +112,13 @@ The `hourly` unit now publishes three market editions a day (`scripts/lib/market
 
 | IST | Edition | Focus |
 |-----|---------|-------|
-| 08:00 | Morning brief | Overnight US/Europe, Asia now, setup for the Indian open |
+| 08:00 | Morning brief | Asia-Pacific markets open now, US futures, last US/Europe closes, setup for the Indian open |
 | 16:00 | Market close | How Indian indices closed and why |
 | 22:00 | Evening wrap | Europe close, US session, setup for tomorrow |
+
+The morning brief's quotes and news searches follow the exchange calendar (`morning-markets.js`): it adds Kospi, Shanghai,
+Taiwan, ASX 200 and US index futures, states which markets are open, on a lunch break or closed, and searches news only for
+the Asia-Pacific markets in session. Overseas holiday lists are in `exchange-holidays.js` and need each new year's dates.
 
 Prices come from Yahoo Finance and headlines from market RSS feeds; the model never supplies the figures.
 "Our view" comes from a three-persona analyst board (momentum, risk, macro) whose conviction-weighted stance
