@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { publishExtendedMarkets } from '../scripts/publish-home-markets-extended.js';
+import { publishExtendedMarkets, publishTrends } from '../scripts/publish-home-markets-extended.js';
 import { WIDER_INSTRUMENTS as EXTENDED_INSTRUMENTS } from '../scripts/lib/market-edition/home-universe.js';
 import { buildExtendedFile } from '../scripts/lib/market-edition/home-markets-extended.js';
 
@@ -49,7 +49,7 @@ test('the first run fetches everything and writes one file per group with fetche
   const yahoo = fakeYahoo(TUE_NOON);
   const result = await publishExtendedMarkets(options(dir, yahoo, TUE_NOON));
   assert.equal(result.ok, true);
-  assert.deepEqual(fs.readdirSync(dir).sort(), ['commodities.json', 'crypto.json', 'fx.json', 'indices.json', 'sectors.json', 'stocks.json']);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['commodities.json', 'crypto.json', 'fx.json', 'indices.json', 'rates.json', 'sectors.json', 'stocks.json']);
   const indices = read(dir, 'indices.json');
   assert.equal(indices.generatedAt, TUE_NOON);
   assert.equal(indices.items.length, EXTENDED_INSTRUMENTS.filter((i) => i.group === 'indices').length);
@@ -166,5 +166,35 @@ test('a changeFromBars row with no earlier daily bar shows its price and an unkn
   await publishExtendedMarkets({ outDir: dir, fetchImpl: oneBar, now: TUE_NOON, pauseMs: 0 });
   const row = read(dir, 'sectors.json').items.find((i) => i.symbol === 'CNXFIN');
   assert.deepEqual([row.price, row.change, row.direction], ['100.00', '—', 'flat']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/** A year of closes rising from 100 by 0.1 a day, ending at `now`. */
+function yearResponse(now) {
+  const timestamp = Array.from({ length: 250 }, (_, i) => Math.floor(now / 1000) - (249 - i) * 86_400);
+  const close = timestamp.map((_, i) => 100 + i / 10);
+  return { chart: { result: [{ meta: {}, timestamp, indicators: { quote: [{ close }] } }] } };
+}
+
+test('trends are written every six hours, keep an entry whose refresh failed, and skip currencies and yields', async () => {
+  const dir = tmp();
+  const urls = [];
+  const fetchImpl = (now, failing = () => false) => async (url) => {
+    urls.push(decodeURIComponent(url));
+    return failing(url) ? { ok: false, status: 503 } : { ok: true, json: async () => yearResponse(now) };
+  };
+  const count = await publishTrends({ outDir: dir, fetchImpl: fetchImpl(TUE_NOON), now: TUE_NOON });
+  const first = read(dir, 'trends.json');
+  assert.equal(first.items.length, count);
+  assert.deepEqual({ ...first.items.find((i) => i.symbol === 'NSE:NIFTY'), ytd: null }, { week: 0.56, month: 2.46, ytd: null, fromHigh: 0, above50: true, above200: true, asOf: TUE_NOON, symbol: 'NSE:NIFTY' });
+  assert.ok(!urls.some((u) => /=X|\^TNX|\^IRX/.test(u)));
+  assert.equal(await publishTrends({ outDir: dir, fetchImpl: fetchImpl(TUE_NOON), now: TUE_NOON + 5 * 60 * MINUTE }), null, 'not due yet');
+  const later = TUE_NOON + 7 * 60 * MINUTE;
+  assert.equal(await publishTrends({ outDir: dir, fetchImpl: fetchImpl(later, () => true), now: later }), 0);
+  assert.deepEqual(read(dir, 'trends.json'), first, 'nothing fetched, nothing overwritten');
+  await publishTrends({ outDir: dir, fetchImpl: fetchImpl(later, (u) => u.includes('GDAXI')), now: later });
+  const second = read(dir, 'trends.json').items;
+  assert.equal(second.find((i) => i.symbol === 'DAX').asOf, TUE_NOON);
+  assert.equal(second.find((i) => i.symbol === 'SPX').asOf, later);
   fs.rmSync(dir, { recursive: true, force: true });
 });

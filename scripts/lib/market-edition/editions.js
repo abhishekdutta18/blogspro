@@ -23,8 +23,8 @@ export const EDITIONS = Object.freeze([
       'lunch break after this morning\'s session) and US index futures, then how the US and Europe last closed, ' +
       'then what that implies for the Indian open (Nifty, Bank Nifty, rupee). If no Asia-Pacific market is open, say so and lead ' +
       'with the last US and European closes. Explain each market\'s move with the detail under it (sectors, large companies, ' +
-      'chips, breadth, volatility, yields, currencies, foreign flows) and link it to the Indian sectors it touches, using the ' +
-      'New York listings of Indian companies as a direct cue. Name only what moved notably; never list the tables. End with the events and data due today.',
+      'chips, breadth, volatility, credit, yields, currencies, foreign flows) and link it to the Indian sectors it touches, using the ' +
+      'New York listings of Indian companies as a direct cue. Use the longer view (week, month, year, 52-week high) to say whether a move extends or breaks a trend. Name only what moved notably; never list the tables. End with the events and data due today.',
   }),
   session({
     id: 'close',

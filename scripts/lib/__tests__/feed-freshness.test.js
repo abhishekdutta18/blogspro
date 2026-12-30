@@ -30,6 +30,8 @@ function freshFiles(now = NOW) {
     "markets/sectors.json": { generatedAt: now - 5 * MIN },
     "markets/stocks.json": { generatedAt: now - 5 * MIN },
     "markets/fx.json": { generatedAt: now - 5 * MIN },
+    "markets/rates.json": { generatedAt: now - 5 * MIN },
+    "markets/trends.json": { generatedAt: now - 5 * HOUR },
     "markets/commodities.json": { generatedAt: now - 5 * MIN },
     "markets/crypto.json": { generatedAt: now - 5 * MIN, items: [{ symbol: "SOLUSDT", asOf: now - 4 * MIN }] },
     "macros.json": {
@@ -43,7 +45,7 @@ const problemsFor = (files, now = NOW, missing = []) =>
   findProblems(FEEDS.map((feed) => ({ feed, json: files[feed.file] ?? null, missing: missing.includes(feed.file) })), now);
 
 test("every published feed is checked", () => {
-  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "macros.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "markets/sectors.json", "markets/stocks.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
+  assert.deepEqual(FEEDS.map((f) => f.file).sort(), ["bonds.json", "forecasts.json", "intraday.json", "macros.json", "markets.json", "markets/commodities.json", "markets/crypto.json", "markets/fx.json", "markets/indices.json", "markets/rates.json", "markets/sectors.json", "markets/stocks.json", "markets/trends.json", "movers.json", "policy.json", "stocks.json", "wickline.json"]);
 });
 
 test("fresh files have no problems", () => {
@@ -212,7 +214,7 @@ test("runFreshnessCheck treats a failed fetch as an unreadable file", async () =
 });
 
 test("each extended markets file is stale after an hour, four times its 15-minute timer", () => {
-  for (const file of ["markets/indices.json", "markets/sectors.json", "markets/stocks.json", "markets/fx.json", "markets/commodities.json", "markets/crypto.json"]) {
+  for (const file of ["markets/indices.json", "markets/sectors.json", "markets/stocks.json", "markets/fx.json", "markets/rates.json", "markets/commodities.json", "markets/crypto.json"]) {
     const ok = freshFiles();
     ok[file] = { ...ok[file], generatedAt: NOW - 59 * MIN };
     assert.equal(problemsFor(ok).has(`${file}:file`), false, `${file} at 59m`);

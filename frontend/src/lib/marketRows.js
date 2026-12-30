@@ -12,7 +12,7 @@ export const MARKET_CLASSES = Object.freeze([
   { id: 'sectors', title: 'Sectors', label: 'Sectors' },
   { id: 'stocks', title: 'Large companies', label: 'Companies' },
   { id: 'forex', title: 'Currencies', label: 'Currencies' },
-  { id: 'bonds', title: 'Rates', label: 'Rates' },
+  { id: 'bonds', title: 'Rates and credit', label: 'Rates' },
   { id: 'commodities', title: 'Commodities', label: 'Commodities' },
   { id: 'crypto', title: 'Crypto', label: 'Crypto' },
 ]);
@@ -21,7 +21,7 @@ export const MARKET_CLASSES = Object.freeze([
 const CLASS_OF = Object.freeze({ indices: 'indices', sectors: 'sectors', stocks: 'stocks', fx: 'forex', rates: 'bonds', commodities: 'commodities', crypto: 'crypto' });
 
 // India leads (the site's home market), then the ten largest economies by nominal GDP, then the euro area and the other Asia-Pacific markets.
-export const ECONOMY_ORDER = Object.freeze(['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU', 'HK', 'TW', 'KR', 'AU']);
+export const ECONOMY_ORDER = Object.freeze(['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU', 'HK', 'TW', 'KR', 'AU', 'SG', 'MY', 'ID']);
 
 /** Classes listed by economy, whose rows also name their country. */
 export const BY_ECONOMY = Object.freeze(new Set(['indices', 'sectors', 'stocks']));

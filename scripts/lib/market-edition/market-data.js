@@ -4,6 +4,7 @@
  * to invent others. An instrument that fails to load is reported as unavailable, never guessed.
  */
 
+import { trendText } from './market-trends.js';
 import { EXCHANGES, dayLabel, exchangeStatus, tradingCalendarText } from './exchange-calendar.js';
 
 const CHART_URL = 'https://query2.finance.yahoo.com/v8/finance/chart/';
@@ -299,8 +300,8 @@ export function parseBars(json) {
  * Daily history per instrument (HISTORY_INSTRUMENTS by default, one month unless `range` says otherwise, for
  * example '1y'); a failed fetch yields an empty series.
  */
-export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS, range = '1mo' } = {}) {
-  return Promise.all(instruments.map(async (instrument) => {
+export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_INSTRUMENTS, range = '1mo', concurrency = Infinity } = {}) {
+  return mapPool(instruments, concurrency, async (instrument) => {
     const url = `${CHART_URL}${encodeURIComponent(instrument.symbol)}?interval=1d&range=${encodeURIComponent(range)}`;
     try {
       const res = await fetchImpl(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
@@ -310,7 +311,7 @@ export async function fetchHistories({ fetchImpl = fetch, instruments = HISTORY_
       console.warn(`⚠️ [Edition] History unavailable for ${instrument.symbol}: ${error.message}`);
       return { ...instrument, points: [] };
     }
-  }));
+  });
 }
 
 /** `run` over `items` with at most `limit` in flight; results in the items' order. */
@@ -330,7 +331,7 @@ async function mapPool(items, limit, run) {
 
 /**
  * Every group in `groups` with its quotes, at most `concurrency` requests at a time (all at once by default; the
- * morning brief asks for over 80). Failed instruments carry ok:false.
+ * morning brief asks for over 110). Failed instruments carry ok:false.
  */
 export async function fetchMarketSnapshot({
   fetchImpl = fetch, period = PERIODS.session, groups = INSTRUMENT_GROUPS, concurrency = Infinity,
@@ -416,7 +417,7 @@ export function snapshotToText(groups, now = Date.now(), period = PERIODS.sessio
         if (!q.ok) return `- ${q.name}: unavailable`;
         if (q.kind === 'yield') return yieldLine(q, now, period);
         const move = q.changePct === null ? 'change n/a' : `${moveText(q)} ${period.text}`;
-        return `- ${q.name}: ${fixed(q.price)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})`;
+        return `- ${q.name}: ${fixed(q.price)} ${quoteUnit(q)} (${move}; ${marketStatus(q, now)})${q.trend ? `. ${trendText(q.trend)}` : ''}`;
       });
       return [`${group.title}:`, ...lines, ...(group.notes || []).map((n) => `- ${n}`)].join('\n');
     })

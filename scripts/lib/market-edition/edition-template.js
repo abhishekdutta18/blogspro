@@ -4,6 +4,8 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
+import { DETAIL_GROUP_IDS } from './global-depth.js';
+import { averagesText, signedPct } from './market-trends.js';
 import { PERIODS, formatLastTrade, latestQuoteTime, moveText, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
@@ -66,6 +68,23 @@ function marketTables(groups, period) {
       <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
       <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
     </table>${groupNotes(g)}`)).join('');
+}
+
+/** The benchmarks' longer view (market-trends.js) for quotes that carry one, or ''. */
+function trendTable(markets) {
+  const quotes = markets.flatMap((g) => g.quotes).filter((q) => q.trend);
+  if (quotes.length === 0) return '';
+  const cell = (value) => {
+    const text = signedPct(value, 1);
+    return `<td class="${text === null || value === 0 ? '' : value > 0 ? 'up' : 'down'}">${text === null ? '—' : escapeHtml(text.replace('-', '−'))}</td>`;
+  };
+  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br><small>${escapeHtml(averagesText(trend))}</small></th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
+  return `
+    <table class="quotes trends">
+      <caption>The longer view <span class="asof">distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages</span></caption>
+      <thead><tr><th scope="col">Market</th><th scope="col">Week</th><th scope="col">Month</th><th scope="col">YTD</th><th scope="col">From high</th></tr></thead>
+      <tbody>${quotes.map(row).join('')}</tbody>
+    </table>`;
 }
 
 /** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
@@ -170,14 +189,17 @@ function viewSection(view, board) {
 /** The article body (everything below the header); also stored as the edition's content. */
 export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null }) {
   const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
+  const headline = markets.filter((g) => !DETAIL_GROUP_IDS.has(g.id));
+  const detail = markets.filter((g) => DETAIL_GROUP_IDS.has(g.id));
   const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
   return [
     missing,
-    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}${internalsTable(internals)}${flowsTable(fpi)}`),
+    section('Markets', `${marketCharts(markets, histories, period)}${trendTable(markets)}${marketTables(headline, period)}${internalsTable(internals)}${flowsTable(fpi)}`),
     section('What happened', whatHappened(text)),
     section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
     viewSection(text?.view || null, board),
     section('What to watch', bullets(text?.view?.watch)),
+    section('Market detail', marketTables(detail, period)),
   ].join('\n');
 }
 

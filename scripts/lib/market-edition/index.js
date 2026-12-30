@@ -11,7 +11,8 @@
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, quotesBySymbol, snapshotToText } from './market-data.js';
 import { fetchHeadlines, NEWS_FEEDS } from './news-feed.js';
-import { MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, morningFeeds, withSessionNotes } from './morning-markets.js';
+import { MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, MORNING_TRENDS, morningFeeds, withSessionNotes } from './morning-markets.js';
+import { withTrends } from './market-trends.js';
 import { fetchTaiwanFlows } from './taiwan-flows.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
@@ -123,8 +124,9 @@ export function describeAttempts(attempts) {
 
 const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.quotes.filter((q) => q.ok).map((q) => q.name) || [];
 
-// The morning brief asks Yahoo for over 80 quotes: a few at a time, as the homepage jobs do.
+// The morning brief asks Yahoo for over 110 quotes: a few at a time, as the homepage jobs do.
 const MORNING_CONCURRENCY = 8;
+const TREND_CONCURRENCY = 4; // runs beside the quotes
 
 /** The instruments whose one-month charts (or the desk's levels) an edition shows; the default pair for the rest. */
 function historyChoice(edition) {
@@ -168,7 +170,7 @@ export async function generateMarketEdition({
 
   // NSE internals and NSDL FPI flows are optional: a failure leaves them out of the data, it never stops the edition.
   const { openMarkets } = edition;
-  const [equities, bondGroup, histories, headlines, internals, fpi, taiwanFlows] = await Promise.all([
+  const [equities, bondGroup, histories, headlines, internals, fpi, taiwanFlows, yearly] = await Promise.all([
     fetchMarketSnapshot({ fetchImpl, period: edition.period, ...(openMarkets ? { groups: MORNING_GROUPS, concurrency: MORNING_CONCURRENCY } : {}) }),
     fetchBondMarket({ fetchImpl, env, now: now.getTime(), query: edition.period.query, readFile: readBondsFile, overseas: Boolean(openMarkets) }),
     fetchHistories({ fetchImpl, ...historyChoice(edition) }),
@@ -179,8 +181,9 @@ export async function generateMarketEdition({
     }),
     fetchFpiFlows({ fetchImpl }), // never rejects: logs its reason and gives null
     openMarkets ? fetchTaiwanFlows({ fetchImpl, now: now.getTime() }) : null, // never rejects either
+    openMarkets ? fetchHistories({ fetchImpl, instruments: MORNING_TRENDS, range: '1y', concurrency: TREND_CONCURRENCY }) : [],
   ]);
-  const markets = [...withSessionNotes(equities, now.getTime(), { taiwanFlows }), bondGroup];
+  const markets = [...withSessionNotes(withTrends(equities, yearly), now.getTime(), { taiwanFlows }), bondGroup];
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);

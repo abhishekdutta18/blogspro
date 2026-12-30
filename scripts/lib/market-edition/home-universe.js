@@ -16,7 +16,8 @@ import { DEPTH_HOME_INSTRUMENTS } from './global-depth.js';
 export const REGIONS = Object.freeze({
   US: 'United States', CN: 'China', DE: 'Germany', JP: 'Japan', IN: 'India', UK: 'United Kingdom',
   FR: 'France', IT: 'Italy', CA: 'Canada', BR: 'Brazil', EU: 'Euro area',
-  HK: 'Hong Kong', TW: 'Taiwan', KR: 'South Korea', AU: 'Australia', GLOBAL: 'Global',
+  HK: 'Hong Kong', TW: 'Taiwan', KR: 'South Korea', AU: 'Australia',
+  SG: 'Singapore', ID: 'Indonesia', MY: 'Malaysia', GLOBAL: 'Global',
 });
 
 export const GROUPS = Object.freeze([
@@ -24,6 +25,7 @@ export const GROUPS = Object.freeze([
   { id: 'sectors', title: 'Sectors', file: 'sectors.json' },
   { id: 'stocks', title: 'Large companies', file: 'stocks.json' },
   { id: 'fx', title: 'Currencies', file: 'fx.json' },
+  { id: 'rates', title: 'Rates and credit', file: 'rates.json' },
   { id: 'commodities', title: 'Commodities', file: 'commodities.json' },
   { id: 'crypto', title: 'Crypto', file: 'crypto.json' },
 ]);

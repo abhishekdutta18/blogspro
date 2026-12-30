@@ -1,17 +1,20 @@
 /**
  * Publishes the extended homepage markets (indices of the ten largest economies and Asia, sectors, large companies,
  * more currencies, commodities, the rest of the top-10 crypto) to one file per group under data/markets/
- * (https://blogspro.in/data/markets/indices.json, sectors.json, stocks.json, fx.json, commodities.json, crypto.json), same row shape as
+ * (https://blogspro.in/data/markets/indices.json, sectors.json, stocks.json, fx.json, rates.json, commodities.json, crypto.json), same row shape as
  * data/markets.json plus `fetchedAt`.
  * Usage: node scripts/publish-home-markets-extended.js [--out <directory>]   (default: data/markets)
  * Runs every 15 minutes. Only instruments whose market trades are requested (plus a catch-up for rows not
  * fetched for 20 hours), in batches; a group with nothing due is re-stamped so its file never looks dead.
+ * Every six hours it also writes trends.json: each instrument's week, month, year to date and 52-week position from a
+ * year of daily closes (currencies and yields left out). A failed one keeps its last entry.
  * A group whose requests all failed keeps its previous file. Exits 1 when nothing could be published.
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INTRADAY, sessionChange } from './lib/market-edition/market-data.js';
-import { DAILY_BARS, FIVE_DAY_BARS, isCurrency, sessionQuote } from './lib/market-edition/home-markets.js';
+import { INTRADAY, fetchHistories, sessionChange } from './lib/market-edition/market-data.js';
+import { computeTrend } from './lib/market-edition/market-trends.js';
+import { DAILY_BARS, FIVE_DAY_BARS, HOME_INSTRUMENTS, isCurrency, sessionQuote } from './lib/market-edition/home-markets.js';
 import { GROUPS, WIDER_INSTRUMENTS } from './lib/market-edition/home-universe.js';
 import { selectDue } from './lib/market-edition/home-markets-schedule.js';
 import { buildExtendedFile, fetchQuotesInBatches, DEFAULT_CONCURRENCY, DEFAULT_PAUSE_MS } from './lib/market-edition/home-markets-extended.js';
@@ -49,6 +52,29 @@ async function fetchDue(due, { fetchImpl, concurrency, pauseMs }) {
   return new Map(due.map((instrument, i) => [instrument.symbol, measuredQuote(instrument, intraday[i], dailyAt.get(i), recentAt.get(i))]));
 }
 
+export const TRENDS_FILE = 'trends.json';
+const TRENDS_EVERY_MS = 6 * 60 * 60 * 1000;
+const TREND_INSTRUMENTS = [...HOME_INSTRUMENTS, ...WIDER_INSTRUMENTS].filter((i) => !isCurrency(i.yahoo) && i.style !== 'yield');
+
+const round2 = (value) => (Number.isFinite(value) ? Math.round(value * 100) / 100 : null);
+
+/** Writes trends.json when the last one is six hours old. Returns the fresh entry count, or null when not due. */
+export async function publishTrends({ outDir, fetchImpl = fetch, now = Date.now(), concurrency = DEFAULT_CONCURRENCY }) {
+  const file = path.join(outDir, TRENDS_FILE);
+  const previous = readJsonFile(file);
+  if (Number.isFinite(previous?.generatedAt) && now - previous.generatedAt < TRENDS_EVERY_MS) return null;
+  const histories = await fetchHistories({ fetchImpl, range: '1y', concurrency, instruments: TREND_INSTRUMENTS.map((i) => ({ symbol: i.yahoo, id: i.symbol })) });
+  const kept = new Map((Array.isArray(previous?.items) ? previous.items : []).map((item) => [item.symbol, item]));
+  const fresh = histories.flatMap(({ id, points }) => {
+    const trend = computeTrend(points);
+    return trend ? [{ ...trend, symbol: id, week: round2(trend.week), month: round2(trend.month), ytd: round2(trend.ytd), fromHigh: round2(trend.fromHigh) }] : [];
+  });
+  if (fresh.length === 0) return 0;
+  fresh.forEach((item) => kept.set(item.symbol, item));
+  writeJsonAtomically(file, { generatedAt: now, items: [...kept.values()] });
+  return fresh.length;
+}
+
 /**
  * Fetches what is due and writes each group's file under `outDir`.
  * @returns {Promise<{ ok: boolean, attempted: number, fresh: number, groups: Array<{ id: string, file: string, attempted: number, fresh: number, written: boolean }> }>}
@@ -75,10 +101,14 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const outDir = outPath(process.argv, 'data/markets');
   const result = await publishExtendedMarkets({ outDir });
+  const trends = await publishTrends({ outDir }).catch((error) => {
+    process.stderr.write(`⚠️ [Markets+] Trends failed: ${error.message}\n`);
+    return 0;
+  });
   const summary = result.groups.map((g) => `${g.id} ${g.fresh}/${g.attempted}${g.written ? '' : ' kept'}`).join(', ');
   if (!result.ok) {
     process.stderr.write(`❌ [Markets+] No quotes fetched (${summary}); ${outDir} left as it was.\n`);
     process.exit(1);
   }
-  process.stdout.write(`✅ [Markets+] ${result.fresh}/${result.attempted} fresh quotes (${summary}) -> ${outDir}\n`);
+  process.stdout.write(`✅ [Markets+] ${result.fresh}/${result.attempted} fresh quotes (${summary}${trends === null ? '' : `, ${trends} trends`}) -> ${outDir}\n`);
 }

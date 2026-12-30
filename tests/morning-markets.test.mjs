@@ -202,3 +202,13 @@ test('overseas 10-year yields join the bond group only when asked for, dated to 
   const row = uk(await fetchBondMarket({ ...options, overseas: true }));
   assert.deepEqual([row.name, row.price, row.changeBp, row.status], ['UK 10Y', 4.65, 5, 'Bank of England yield of Tue 29 Dec']);
 });
+
+test('the detail tables follow the commentary, and the headline tables lead', () => {
+  const group = (id, title) => ({ id, title, quotes: [moved(`^${id}`, `${title} index`, 1)] });
+  const text = { india: ['India text.'], global: [], macro: [], news: [], view: { thesis: ['Thesis.'], watch: ['Watch this.'] } };
+  const body = renderEditionBody({ markets: [group('asia', 'Asia-Pacific'), { ...group('us-sectors', 'US sector'), title: 'US sector table' }, group('india', 'India')], headlines: [], text, board: null });
+  const at = (needle) => body.indexOf(needle);
+  assert.ok(at('Asia-Pacific index') < at('What happened') && at('India index') < at('What happened'));
+  assert.ok(at('What to watch') < at('Market detail') && at('Market detail') < body.indexOf('US sector table'));
+  assert.ok(!renderEditionBody({ markets: [group('india', 'India')], headlines: [], text, board: null }).includes('Market detail'));
+});

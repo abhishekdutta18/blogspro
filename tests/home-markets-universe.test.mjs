@@ -13,8 +13,8 @@ const STYLES = new Set(['inr', 'num', 'fx2', 'fx4', 'usd', 'usd0', 'usd4', 'yiel
 const SYMBOL_PATTERN = /^[A-Z0-9:]{2,16}$/; // what frontend/src/lib/markets.js accepts
 const all = [...HOME_INSTRUMENTS, ...EXTENDED_INSTRUMENTS];
 
-test('the universe is about 120 instruments with unique symbols the browser will accept', () => {
-  assert.ok(all.length >= 105 && all.length <= 130, `got ${all.length}`);
+test('the universe is about 150 instruments with unique symbols the browser will accept', () => {
+  assert.ok(all.length >= 135 && all.length <= 160, `got ${all.length}`);
   assert.equal(new Set(all.map((i) => i.symbol)).size, all.length, 'symbols are unique');
   assert.equal(new Set(all.map((i) => i.yahoo)).size, all.length, 'Yahoo symbols are unique');
   for (const i of all) assert.match(i.symbol, SYMBOL_PATTERN, i.symbol);
@@ -39,9 +39,9 @@ test('every extended instrument has a name, a known group, region, trading hours
 });
 
 test('each group publishes to its own small file under data/markets/', () => {
-  assert.deepEqual(GROUPS.map((g) => g.file), ['indices.json', 'sectors.json', 'stocks.json', 'fx.json', 'commodities.json', 'crypto.json']);
+  assert.deepEqual(GROUPS.map((g) => g.file), ['indices.json', 'sectors.json', 'stocks.json', 'fx.json', 'rates.json', 'commodities.json', 'crypto.json']);
   for (const g of GROUPS) assert.ok(EXTENDED_INSTRUMENTS.some((i) => i.group === g.id), `${g.id} is not empty`);
-  assert.ok(Math.max(...GROUPS.map((g) => EXTENDED_INSTRUMENTS.filter((i) => i.group === g.id).length)) <= 30, 'no file grows large');
+  assert.ok(Math.max(...GROUPS.map((g) => EXTENDED_INSTRUMENTS.filter((i) => i.group === g.id).length)) <= 40, 'no file grows large');
 });
 
 test('every one of the ten largest economies has a main equity index', () => {
@@ -76,7 +76,7 @@ test('CORE_DISPLAY names every core instrument once, in the same order, for the 
   }
   const byGroup = (g) => CORE_DISPLAY.filter((i) => i.group === g).map((i) => i.symbol);
   assert.deepEqual(byGroup('indices'), ['NSE:NIFTY', 'BSE:SENSEX', 'NSE:BANKNIFTY', 'SPX', 'IXIC', 'NI225']);
-  assert.deepEqual(byGroup('rates'), ['US10Y'], 'yields come only from the core file');
+  assert.deepEqual(byGroup('rates'), ['US10Y']);
 });
 
 test('the homepage carries every instrument the morning brief quotes, apart from US index futures', () => {
@@ -90,6 +90,7 @@ test('sectors and companies cover India and the US, and foreign share prices nam
   const count = (group, region) => rows.filter((i) => i.group === group && i.region === region).length;
   assert.equal(count('sectors', 'US'), 11);
   assert.equal(count('sectors', 'IN'), 9);
+  for (const region of ['JP', 'KR', 'HK', 'EU']) assert.ok(count('sectors', region) >= 3, region);
   for (const region of ['US', 'IN', 'JP', 'KR', 'TW', 'HK', 'CN', 'AU', 'UK', 'DE', 'FR', 'EU']) assert.ok(count('stocks', region) > 0, region);
   for (const i of rows.filter((x) => x.group === 'stocks')) assert.ok(i.style === 'usd' || / \([A-Z]{3}\)$| \(pence\)$/.test(i.name), i.name);
   assert.ok(rows.every((i) => i.forecast === false));

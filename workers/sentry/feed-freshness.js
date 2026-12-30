@@ -124,6 +124,12 @@ export const FEEDS = Object.freeze([
   { file: "markets/sectors.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/stocks.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   { file: "markets/fx.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  { file: "markets/rates.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
+  {
+    file: "markets/trends.json", // the same job, every six hours
+    quietUntilPublished: true,
+    checks: [{ id: "file", label: "market trends", maxAgeMs: 13 * HOUR, at: (j) => finitePositive(j?.generatedAt) }],
+  },
   { file: "markets/commodities.json", quietUntilPublished: true, checks: [EXTENDED_MARKETS_FILE_CHECK] },
   {
     file: "markets/crypto.json",

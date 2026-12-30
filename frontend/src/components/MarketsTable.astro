@@ -45,6 +45,7 @@ const COLUMNS = 7;
       <span class="text-xs text-ink-3">Latest session, 5-minute closes · times in IST · pick an instrument below</span>
       <button type="button" class="lc-action ml-auto text-xs" data-svg-download="Intraday chart">Download SVG</button>
     </figcaption>
+    <p class="mt-1 min-h-5 text-sm text-ink-2" data-detail-trend></p>
     <div class="relative mt-3" data-detail-plot>
       <svg class="mc-svg overflow-visible" tabindex="0" role="img" aria-label="Intraday chart" data-detail-svg hidden></svg>
       <div class="mc-tip" data-detail-tip hidden>
@@ -142,6 +143,7 @@ const COLUMNS = 7;
   import { watchExtendedMarkets } from '../lib/marketsExtended.js';
   import { createDetailChart, renderSparkline } from '../lib/marketChartView.js';
   import { wireDownloads } from '../lib/svgExport.js';
+  import { loadTrends, trendLine } from '../lib/marketTrends.js';
   import { wireMarketFilters } from '../lib/marketFilter.js';
 
   const root = document.getElementById('markets');
@@ -155,6 +157,7 @@ const COLUMNS = 7;
     // Parsed items by symbol: the 5-minute file (core rows) and the 15-minute group files (the rest).
     let core = null;
     let wider = null;
+    let trends = new Map();
     const itemFor = (symbol) => core?.items.get(symbol) ?? wider?.get(symbol) ?? null;
     let selected = picks.find((b) => b.getAttribute('aria-pressed') === 'true')?.closest('tr') ?? null;
 
@@ -167,6 +170,7 @@ const COLUMNS = 7;
       const change = selected.querySelector('[data-field="change"]');
       field('change').textContent = change.textContent;
       const tone = ['text-up', 'text-down'].find((c) => change.classList.contains(c)) ?? '';
+      field('trend').textContent = trendLine(trends.get(selected.dataset.marketSymbol));
       field('change').className = `font-mono num text-sm ${tone}`;
       // Draw once the row's own file has answered, so a core row never says "no prices" while it loads.
       const loaded = selected.hasAttribute('data-core') ? core : wider;
@@ -192,6 +196,10 @@ const COLUMNS = 7;
     onMarkets((data) => {
       core = data;
       renderSparklines(new Set(data.items.keys()));
+      renderDetail();
+    });
+    loadTrends().then((loaded) => {
+      trends = loaded;
       renderDetail();
     });
     loadLiveMarkets().then((data) => { if (!data) chart.unavailable(); });

@@ -26,6 +26,7 @@ export const MARKET_HOURS = Object.freeze({
   KR: tradingWindow(0, 7 * HOUR), // Seoul 09:00-15:30 KST
   TW: tradingWindow(45, 6 * HOUR + 15), // Taipei 09:00-13:30
   AU: tradingWindow(0, 6 * HOUR + 30), // Sydney 10:00-16:00; in its summer time the first hour (23:00 UTC) waits for the next run
+  SEA: tradingWindow(45, 9 * HOUR + 30), // Singapore, Kuala Lumpur, Jakarta: 01:00 to about 09:15 UTC
   BR: tradingWindow(12 * HOUR + 45, 20 * HOUR + 30), // B3 10:00-17:00 Brasília
   WEEK: Object.freeze({ kind: 'week' }), // FX and futures: Sunday 22:00 to Friday 22:00 UTC
   ALWAYS: Object.freeze({ kind: 'always' }), // crypto

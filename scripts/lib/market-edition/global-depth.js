@@ -177,17 +177,96 @@ export const INDIA_HOME_GROUP = Object.freeze({
   ]),
 });
 
+/**
+ * Sector indices (Hang Seng) and sector ETFs (Japan, Korea, where Yahoo has no sector index). The Topix and Japanese
+ * trading-house ETFs are left out: their daily bars have splits half applied.
+ */
+export const ASIA_SECTORS_GROUP = Object.freeze({
+  id: 'asia-sectors',
+  title: 'Asia: sectors (ETF prices in local currency)',
+  changeFromBars: true,
+  instruments: freeze([
+    { symbol: '^HSCE', name: 'Hang Seng China Enterprises', exchange: 'HKEX', unit: 'points', home: home('HSCE', 'indices', 'HK') },
+    { symbol: '^HSNF', name: 'Hang Seng Finance', exchange: 'HKEX', unit: 'points', home: home('HSFIN', 'sectors', 'HK') },
+    { symbol: '^HSNP', name: 'Hang Seng Properties', exchange: 'HKEX', unit: 'points', home: home('HSPROP', 'sectors', 'HK') },
+    { symbol: '^HSNC', name: 'Hang Seng Commerce & Industry', exchange: 'HKEX', unit: 'points', home: home('HSCOMM', 'sectors', 'HK') },
+    { symbol: '^HSNU', name: 'Hang Seng Utilities', exchange: 'HKEX', unit: 'points', home: home('HSUTIL', 'sectors', 'HK') },
+    { symbol: '1615.T', name: 'Japan banks ETF', exchange: 'JPX', unit: 'JPY', home: home('JPBANKS', 'sectors', 'JP') },
+    { symbol: '1622.T', name: 'Japan autos ETF', exchange: 'JPX', unit: 'JPY', home: home('JPAUTOS', 'sectors', 'JP') },
+    { symbol: '1625.T', name: 'Japan electronics ETF', exchange: 'JPX', unit: 'JPY', home: home('JPELEC', 'sectors', 'JP') },
+    { symbol: '091160.KS', name: 'Korea semiconductors ETF', exchange: 'KRX', unit: 'KRW', home: home('KRCHIPS', 'sectors', 'KR') },
+    { symbol: '091170.KS', name: 'Korea banks ETF', exchange: 'KRX', unit: 'KRW', home: home('KRBANKS', 'sectors', 'KR') },
+    { symbol: '091180.KS', name: 'Korea autos ETF', exchange: 'KRX', unit: 'KRW', home: home('KRAUTOS', 'sectors', 'KR') },
+    { symbol: '305720.KS', name: 'Korea batteries ETF', exchange: 'KRX', unit: 'KRW', home: home('KRBATTERY', 'sectors', 'KR') },
+  ]),
+});
+
+// Not in exchange-calendar.js; all three have opened by 08:00 IST, and the age of the quote decides their status.
+export const SOUTHEAST_ASIA_GROUP = Object.freeze({
+  id: 'southeast-asia',
+  title: 'Southeast Asia',
+  changeFromBars: true,
+  instruments: freeze([
+    { symbol: '^STI', name: 'Straits Times', unit: 'points', home: home('STI', 'indices', 'SG') },
+    { symbol: '^JKSE', name: 'Jakarta Composite', unit: 'points', home: home('JKSE', 'indices', 'ID') },
+    { symbol: '^KLSE', name: 'FTSE Bursa Malaysia KLCI', unit: 'points', home: home('KLCI', 'indices', 'MY') },
+  ]),
+});
+
+/** ETFs on the Stoxx Europe 600 sector indices, which Yahoo does not quote themselves. */
+export const EUROPE_SECTORS_GROUP = Object.freeze({
+  id: 'europe-sectors',
+  title: 'Europe: Stoxx 600 sector ETFs (EUR)',
+  instruments: freeze([
+    { symbol: 'EXV1.DE', name: 'Europe banks ETF', unit: 'EUR', home: home('EUBANKS', 'sectors', 'EU') },
+    { symbol: 'EXV3.DE', name: 'Europe technology ETF', unit: 'EUR', home: home('EUTECH', 'sectors', 'EU') },
+    { symbol: 'EXV4.DE', name: 'Europe health care ETF', unit: 'EUR', home: home('EUHEALTH', 'sectors', 'EU') },
+    { symbol: 'EXV5.DE', name: 'Europe autos ETF', unit: 'EUR', home: home('EUAUTOS', 'sectors', 'EU') },
+    { symbol: 'EXH1.DE', name: 'Europe oil and gas ETF', unit: 'EUR', home: home('EUOILGAS', 'sectors', 'EU') },
+    { symbol: 'EXV6.DE', name: 'Europe basic resources ETF', unit: 'EUR', home: home('EUMINERS', 'sectors', 'EU') },
+  ]),
+});
+
+/** Corporate bond ETFs: high yield falling behind investment grade is credit risk being repriced. */
+export const US_CREDIT_GROUP = Object.freeze({
+  id: 'us-credit',
+  title: 'US: corporate credit (USD)',
+  instruments: freeze([
+    { symbol: 'HYG', name: 'US high-yield bond ETF', exchange: 'NYSE', unit: 'USD', home: home('HYG', 'rates', 'US') },
+    { symbol: 'LQD', name: 'US investment-grade bond ETF', exchange: 'NYSE', unit: 'USD', home: home('LQD', 'rates', 'US') },
+  ]),
+});
+
+/** The rest of the US curve for the homepage, which already has the 10-year; the brief's bond group carries all four. */
+export const US_YIELDS_HOME_GROUP = Object.freeze({
+  id: 'us-yields-home',
+  title: 'US Treasury yields',
+  instruments: freeze([
+    { symbol: '^IRX', name: 'US 3-month yield', exchange: 'CBOE_RATES', unit: '% yield', home: home('US3M', 'rates', 'US') },
+    { symbol: '^FVX', name: 'US 5-year yield', exchange: 'CBOE_RATES', unit: '% yield', home: home('US5Y', 'rates', 'US') },
+    { symbol: '^TYX', name: 'US 30-year yield', exchange: 'CBOE_RATES', unit: '% yield', home: home('US30Y', 'rates', 'US') },
+  ]),
+});
+
+/** Groups that back up a headline table: the brief prints them after its commentary, so readers reach the analysis first. */
+export const DETAIL_GROUP_IDS = Object.freeze(new Set([
+  ASIA_DEPTH_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP, US_RISK_GROUP, US_SECTORS_GROUP,
+  US_STOCKS_GROUP, US_CREDIT_GROUP, INDIA_ADR_GROUP, EUROPE_SECTORS_GROUP, EUROPE_STOCKS_GROUP,
+].map((group) => group.id)));
+
 const HOME_GROUPS = Object.freeze([
   INDIA_HOME_GROUP, INDIA_ADR_GROUP, ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_STOCKS_GROUP, US_RISK_GROUP, US_SECTORS_GROUP,
   US_STOCKS_GROUP, EUROPE_GROUP, EUROPE_STOCKS_GROUP, FX_GROUP,
+  ASIA_SECTORS_GROUP, SOUTHEAST_ASIA_GROUP, EUROPE_SECTORS_GROUP, US_CREDIT_GROUP, US_YIELDS_HOME_GROUP,
 ]);
 
 // home-markets-schedule.js trading windows by region. The ADRs are Indian companies but trade New York hours.
-const HOURS_BY_REGION = Object.freeze({ US: 'US', IN: 'IN', JP: 'JP', KR: 'KR', TW: 'TW', AU: 'AU', CN: 'CN', HK: 'CN', DE: 'EU', FR: 'EU', UK: 'EU', EU: 'EU' });
+const HOURS_BY_REGION = Object.freeze({ US: 'US', IN: 'IN', JP: 'JP', KR: 'KR', TW: 'TW', AU: 'AU', CN: 'CN', HK: 'CN', DE: 'EU', FR: 'EU', UK: 'EU', EU: 'EU', SG: 'SEA', ID: 'SEA', MY: 'SEA' });
 const FX_STYLES = Object.freeze({ USDKRW: 'fx2', USDTWD: 'fx2' });
 
 function homeStyle(instrument) {
   if (instrument.home.group === 'fx') return FX_STYLES[instrument.home.symbol] ?? 'fx4';
+  if (instrument.unit === '% yield') return 'yield';
   return instrument.unit === 'USD' ? 'usd' : 'num';
 }
 
@@ -196,10 +275,12 @@ function homeHours(instrument) {
   return instrument.exchange === 'NYSE' ? 'US' : HOURS_BY_REGION[instrument.home.region];
 }
 
-/** A share price outside the US names its currency, since the table prints a bare number for it. */
+const FOREIGN_PRICE = /^(?!USD$)([A-Z]{3}|pence)$/;
+
+/** A share or ETF price outside the US names its currency, since the table prints a bare number for it. */
 function homeName(instrument) {
   if (instrument.home.group === 'fx') return instrument.name.replace('/', ' / ');
-  return instrument.home.group === 'stocks' && instrument.unit !== 'USD' ? `${instrument.name} (${instrument.unit})` : instrument.name;
+  return FOREIGN_PRICE.test(instrument.unit ?? '') ? `${instrument.name} (${instrument.unit})` : instrument.name;
 }
 
 /** Homepage rows (home-universe.js shape). `forecast: false`: the daily TimesFM job does not cover them. */

@@ -10,8 +10,8 @@
  */
 import { exchangeStatus } from './exchange-calendar.js';
 import {
-  ASIA_DEPTH_GROUP, ASIA_GROUP, ASIA_STOCKS_GROUP, EUROPE_GROUP, EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP,
-  US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
+  ASIA_DEPTH_GROUP, ASIA_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, EUROPE_GROUP, EUROPE_SECTORS_GROUP,
+  EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP, SOUTHEAST_ASIA_GROUP, US_CREDIT_GROUP, US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
 } from './global-depth.js';
 import { HISTORY_INSTRUMENTS, INSTRUMENT_GROUPS, fixed, marketStatus, moveText } from './market-data.js';
 import { taiwanFlowsNote } from './taiwan-flows.js';
@@ -43,9 +43,9 @@ function sharedGroup(id) {
 
 /** Asia (open now), the US and Europe (last close), then India, currencies and commodities. */
 export const MORNING_GROUPS = Object.freeze([
-  ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_STOCKS_GROUP,
-  US_FUTURES_GROUP, sharedGroup('global'), US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP,
-  EUROPE_GROUP, EUROPE_STOCKS_GROUP,
+  ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP,
+  US_FUTURES_GROUP, sharedGroup('global'), US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, US_CREDIT_GROUP, INDIA_ADR_GROUP,
+  EUROPE_GROUP, EUROPE_SECTORS_GROUP, EUROPE_STOCKS_GROUP,
   sharedGroup('india'), sharedGroup('sectors'), FX_GROUP, sharedGroup('macro'),
 ]);
 
@@ -55,6 +55,13 @@ export const MORNING_HISTORY = Object.freeze([
   ...['^N225', '^HSI', '^KS11'].map((symbol) => ASIA_GROUP.instruments.find((i) => i.symbol === symbol)),
   EUROPE_GROUP.instruments[0],
 ]);
+
+/** The benchmarks given a longer view (market-trends.js): each needs a year of sound daily closes on Yahoo, so no currencies. */
+const TREND_SYMBOLS = Object.freeze([
+  '^NSEI', '^NSEBANK', '^GSPC', '^IXIC', '^RUT', '^SOX', '^N225', '^KS11', '^HSI', '000001.SS', '^TWII', '^AXJO', '^STI',
+  '^STOXX50E', '^GDAXI', '^FTSE', 'BZ=F', 'GC=F',
+]);
+export const MORNING_TRENDS = Object.freeze(MORNING_GROUPS.flatMap((g) => g.instruments).filter((i) => TREND_SYMBOLS.includes(i.symbol)));
 
 const CLOCK_IST = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
@@ -75,7 +82,7 @@ export function sessionNotes(group, now) {
   ].filter(Boolean);
 }
 
-const RANKED_GROUPS = new Set([ASIA_STOCKS_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP, EUROPE_STOCKS_GROUP].map((g) => g.id));
+const RANKED_GROUPS = new Set([ASIA_SECTORS_GROUP, EUROPE_SECTORS_GROUP, ASIA_STOCKS_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP, EUROPE_STOCKS_GROUP].map((g) => g.id));
 
 /** "4 of 11 rose. Strongest: US Energy +1.26%. Weakest: US Communication Services -1.16%." or null. */
 export function moversNote(group) {

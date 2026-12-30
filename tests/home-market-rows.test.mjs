@@ -20,7 +20,7 @@ test('every core and wider instrument appears once, in one table', () => {
 
 test('groups follow the table tabs and map the universe groups to the filter ids', () => {
   assert.deepEqual(groups.map((g) => g.id), ['indices', 'sectors', 'stocks', 'forex', 'bonds', 'commodities', 'crypto']);
-  assert.deepEqual(groups.find((g) => g.id === 'bonds').rows.map((r) => r.symbol), ['US10Y']);
+  assert.deepEqual(groups.find((g) => g.id === 'bonds').rows.map((r) => r.symbol), ['US10Y', 'HYG', 'LQD', 'US3M', 'US5Y', 'US30Y']);
   for (const g of groups) for (const r of g.rows) assert.equal(r.cls, g.id, r.symbol);
 });
 
@@ -61,7 +61,7 @@ test('only the depth rows are marked as not forecast', () => {
 
 test('the country filter lists each country once, India first and Global last', () => {
   const options = countryOptions(groups);
-  assert.deepEqual(options.map((o) => o.id), ['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU', 'HK', 'TW', 'KR', 'AU', 'GLOBAL']);
+  assert.deepEqual(options.map((o) => o.id), ['IN', 'US', 'CN', 'JP', 'DE', 'UK', 'FR', 'IT', 'CA', 'BR', 'EU', 'HK', 'TW', 'KR', 'AU', 'SG', 'MY', 'ID', 'GLOBAL']);
   assert.equal(options.find((o) => o.id === 'KR').label, 'South Korea');
 });
 
@@ -80,8 +80,8 @@ test('filtering hides emptied groups with their headings and says when nothing i
     return { id: g.id, hidden: false, querySelectorAll: () => members };
   });
   const root = { querySelectorAll: (sel) => (sel === '.market-group' ? page : [none]) };
-  assert.equal(applyFilter(root, { region: 'KR' }), 5);
-  assert.deepEqual(page.filter((g) => !g.hidden).map((g) => g.id), ['indices', 'stocks', 'forex']);
+  assert.equal(applyFilter(root, { region: 'KR' }), 9);
+  assert.deepEqual(page.filter((g) => !g.hidden).map((g) => g.id), ['indices', 'sectors', 'stocks', 'forex']);
   assert.equal(none.hidden, true);
   assert.equal(applyFilter(root, { cls: 'crypto', region: 'KR' }), 0);
   assert.equal(none.hidden, false);
