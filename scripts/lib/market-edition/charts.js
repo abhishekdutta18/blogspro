@@ -58,9 +58,10 @@ const PAD = { top: 14, right: 64, bottom: 24, left: 52 };
 
 /**
  * One-month line chart of daily closes. `points`: [{ t (ms), close }] in time order. Returns '' when there
- * are fewer than two points.
+ * are fewer than two points. `tips` shows each close at once on hover or tap, anywhere above or below its point,
+ * instead of the browser's slow native tooltip.
  */
-export function lineChart({ title, points }) {
+export function lineChart({ title, points, tips = false }) {
   if (!Array.isArray(points) || points.length < 2) return '';
   const xs = points.map((p) => p.t);
   const ys = points.map((p) => p.close);
@@ -78,7 +79,7 @@ export function lineChart({ title, points }) {
   const change = ((last.close - first.close) / first.close) * 100;
   const xLabels = `<text class="tick" x="${PAD.left}" y="${H - 6}">${DAY.format(first.t)}</text>` +
     `<text class="tick" x="${W - PAD.right}" y="${H - 6}" text-anchor="end">${DAY.format(last.t)}</text>`;
-  const hits = points.map((p) => `<circle class="hit" cx="${x(p.t).toFixed(1)}" cy="${y(p.close).toFixed(1)}" r="8">` +
+  const hits = tips ? points.map((p, i) => tipTarget(p, i, points, x, y)).join('') : points.map((p) => `<circle class="hit" cx="${x(p.t).toFixed(1)}" cy="${y(p.close).toFixed(1)}" r="8">` +
     `<title>${DAY.format(p.t)}: ${PRICE.format(p.close)}</title></circle>`).join('');
   const end = `<circle class="end" cx="${x(last.t).toFixed(1)}" cy="${y(last.close).toFixed(1)}" r="4"/>` +
     `<text class="end-label" x="${(x(last.t) + 8).toFixed(1)}" y="${(y(last.close) + 4).toFixed(1)}">${PRICE.format(last.close)}</text>`;
@@ -86,6 +87,18 @@ export function lineChart({ title, points }) {
   return `<figure class="chart"><figcaption><strong>${esc(title)}</strong> <span>1 month, ${signedPct(change)}</span></figcaption>` +
     `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}">${grid}${xLabels}` +
     `<path class="line" d="${path}"/>${end}${hits}</svg></figure>`;
+}
+
+/** A full-height hover strip for one close, reaching halfway to its neighbours, with a guide line and its value. */
+function tipTarget(point, i, points, x, y) {
+  const at = x(point.t);
+  const left = i === 0 ? at : (x(points[i - 1].t) + at) / 2;
+  const right = i === points.length - 1 ? at + 6 : (at + x(points[i + 1].t)) / 2;
+  const bottom = H - PAD.bottom;
+  return `<g class="point"><rect class="hit-area" x="${left.toFixed(1)}" y="0" width="${(right - left).toFixed(1)}" height="${bottom}"/>` +
+    `<line class="guide" x1="${at.toFixed(1)}" x2="${at.toFixed(1)}" y1="${PAD.top}" y2="${bottom}"/>` +
+    `<circle class="dot" cx="${at.toFixed(1)}" cy="${y(point.close).toFixed(1)}" r="4"/>` +
+    `<text class="tip" x="${((PAD.left + W - PAD.right) / 2).toFixed(1)}" y="9" text-anchor="middle">${DAY.format(point.t)}: ${PRICE.format(point.close)}</text></g>`;
 }
 
 /** Chart CSS for the edition page (uses the page's colour tokens). */
@@ -102,4 +115,6 @@ export const CHART_STYLES = `
 .chart svg{width:100%;height:auto;overflow:visible}.chart .grid{stroke:var(--grid);stroke-width:1}
 .chart .tick{fill:var(--ink-3);font-size:11px;font-variant-numeric:tabular-nums}.chart .line{fill:none;stroke:var(--ink-2);stroke-width:2;stroke-linejoin:round}
 .chart .end{fill:var(--ink-2);stroke:var(--bg);stroke-width:2}.chart .end-label{fill:var(--ink);font-size:12px;font-weight:600}
-.chart .hit{fill:transparent}.chart .hit:hover{fill:var(--ink-2);fill-opacity:.25}`;
+.chart .hit{fill:transparent}.chart .hit:hover{fill:var(--ink-2);fill-opacity:.25}
+.point .hit-area{fill:transparent}.point .guide,.point .dot,.point .tip{opacity:0;pointer-events:none}.point:hover .guide,.point:hover .dot,.point:hover .tip{opacity:1}
+.point .guide{stroke:var(--axis);stroke-dasharray:3 3}.point .dot{fill:var(--ink)}.point .tip{fill:var(--ink);font-size:12px;font-weight:600}`;

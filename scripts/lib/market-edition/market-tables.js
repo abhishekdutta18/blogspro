@@ -1,0 +1,113 @@
+/**
+ * Market tables shared by the edition body (edition-template.js) and the interactive Markets section
+ * (market-explorer.js): quotes, yields, the longer view, NSE internals and FPI flows. Every value is escaped.
+ */
+
+import { averagesText, signedPct } from './market-trends.js';
+import { formatLastTrade, latestQuoteTime, moveText } from './market-data.js';
+import { internalsRows, internalsSessionLabel } from './nse-internals.js';
+import { flowsRows, flowsDateLabel } from './fpi-flows.js';
+
+const NUMBER = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const BASIS_POINTS = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function signed(value, suffix = '') {
+  if (value === null || !Number.isFinite(value)) return '—';
+  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${NUMBER.format(Math.abs(value))}${suffix}`;
+}
+
+export function direction(value) {
+  if (value === null || !Number.isFinite(value) || value === 0) return 'flat';
+  return value > 0 ? 'up' : 'down';
+}
+
+/** A quote's move as shown on the page ("−1.20%"), or a dash when it is unknown. */
+export const moveLabel = (q) => moveText(q)?.replace('-', '−') ?? '—';
+
+export const priceLabel = (q) => NUMBER.format(q.price);
+
+function quoteRow(q) {
+  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="3" class="na">Unavailable</td></tr>`;
+  const dir = direction(q.change);
+  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}</td>` +
+    `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${moveLabel(q)}</td></tr>`;
+}
+
+function yieldRow(q) {
+  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="2" class="na">Unavailable</td></tr>`;
+  const bp = Number.isFinite(q.changeBp) ? q.changeBp : null;
+  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}%</td>` +
+    `<td class="${direction(bp)}">${bp === null ? '—' : `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`}</td></tr>`;
+}
+
+/** A group's notes under its table: bond spreads, or which markets were open. */
+export const groupNotes = (g) => ((g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '');
+
+/** Bond yields: percent and basis points, then the spreads. */
+export function yieldTable(g) {
+  return `
+    <table class="quotes">
+      <caption>${escapeHtml(g.title)}</caption>
+      <thead><tr><th scope="col">Bond</th><th scope="col">Yield</th><th scope="col">Change</th></tr></thead>
+      <tbody>${g.quotes.map(yieldRow).join('')}</tbody>
+    </table>${groupNotes(g)}`;
+}
+
+export function marketTables(groups, period) {
+  return groups.map((g) => (g.kind === 'yield' ? yieldTable(g) : `
+    <table class="quotes">
+      <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
+      <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
+      <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
+    </table>${groupNotes(g)}`)).join('');
+}
+
+/** The benchmarks' longer view (market-trends.js) for quotes that carry one, or ''. */
+export function trendTable(markets) {
+  const quotes = markets.flatMap((g) => g.quotes).filter((q) => q.trend);
+  if (quotes.length === 0) return '';
+  const cell = (value) => {
+    const text = signedPct(value, 1);
+    return `<td class="${text === null || value === 0 ? '' : value > 0 ? 'up' : 'down'}">${text === null ? '—' : escapeHtml(text.replace('-', '−'))}</td>`;
+  };
+  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br><small>${escapeHtml(averagesText(trend))}</small></th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
+  return `
+    <table class="quotes trends">
+      <caption>The longer view <span class="asof">distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages</span></caption>
+      <thead><tr><th scope="col">Market</th><th scope="col">Week</th><th scope="col">Month</th><th scope="col">YTD</th><th scope="col">From high</th></tr></thead>
+      <tbody>${quotes.map(row).join('')}</tbody>
+    </table>`;
+}
+
+/** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
+export function internalsTable(internals) {
+  const rows = internalsRows(internals);
+  if (rows.length === 0) return '';
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  return `
+    <table class="quotes internals">
+      <caption>NSE internals <span class="asof">${escapeHtml(internalsSessionLabel(internals))}</span></caption>
+      <tbody>${body}</tbody>
+    </table>`;
+}
+
+/** NSDL's net FPI investment and futures trading for its reporting date, or '' when there are none. */
+export function flowsTable(fpi) {
+  const rows = flowsRows(fpi);
+  if (rows.length === 0) return '';
+  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
+  return `
+    <table class="quotes internals">
+      <caption>FPI flows <span class="asof">${escapeHtml(flowsDateLabel(fpi))}</span></caption>
+      <tbody>${body}</tbody>
+    </table>`;
+}

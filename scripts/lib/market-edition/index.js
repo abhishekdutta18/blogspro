@@ -217,9 +217,10 @@ export async function generateMarketEdition({
 
   const title = text?.title || `${edition.label}: markets at ${timeLabel}`;
   const summary = text?.summary || `Live prices and the latest market headlines for the ${edition.label.toLowerCase()}.`;
-  const body = isDesk(edition)
-    ? renderDeskBody({ markets, headlines, board, histories, desk, period: edition.period, internals, fpi, moment })
-    : renderEditionBody({ markets, headlines, text, board, histories, period: edition.period, internals, fpi });
+  const parts = { markets, headlines, text, board, histories, period: edition.period, internals, fpi };
+  const body = isDesk(edition) ? renderDeskBody({ ...parts, desk, moment }) : renderEditionBody(parts);
+  // The morning brief carries far more data than the others, so its page puts it behind tabs; `final` stays plain.
+  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true }) : body;
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
     console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);
@@ -236,7 +237,7 @@ export async function generateMarketEdition({
     stance: board.consensus?.stance || null,
     // `pdfHref`: link to the page's PDF copy, passed only once that PDF has been written.
     renderPage: (canonicalUrl, { pdfHref } = {}) =>
-      pageRenderer(edition)({ edition, title, summary, timeLabel, body, canonicalUrl, now, pdfHref }),
+      pageRenderer(edition)({ edition, title, summary, timeLabel, body: pageBody, canonicalUrl, now, pdfHref }),
     // Everything the page was built from, for saveEditionSnapshot: kept off the web root, never published.
     snapshot,
   };

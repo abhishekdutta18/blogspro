@@ -5,111 +5,12 @@
  */
 
 import { DETAIL_GROUP_IDS } from './global-depth.js';
-import { averagesText, signedPct } from './market-trends.js';
-import { PERIODS, formatLastTrade, latestQuoteTime, moveText, quotesBySymbol, withLatestClose } from './market-data.js';
+import { PERIODS, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
-import { internalsRows, internalsSessionLabel } from './nse-internals.js';
-import { flowsRows, flowsDateLabel } from './fpi-flows.js';
+import { EXPLORER_STYLES, renderMarketExplorer } from './market-explorer.js';
+import { escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
 
-const NUMBER = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const BASIS_POINTS = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-export function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function signed(value, suffix = '') {
-  if (value === null || !Number.isFinite(value)) return '—';
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${NUMBER.format(Math.abs(value))}${suffix}`;
-}
-
-function direction(value) {
-  if (value === null || !Number.isFinite(value) || value === 0) return 'flat';
-  return value > 0 ? 'up' : 'down';
-}
-
-function quoteRow(q) {
-  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="3" class="na">Unavailable</td></tr>`;
-  const dir = direction(q.change);
-  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}</td>` +
-    `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${moveText(q)?.replace('-', '−') ?? '—'}</td></tr>`;
-}
-
-function yieldRow(q) {
-  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="2" class="na">Unavailable</td></tr>`;
-  const bp = Number.isFinite(q.changeBp) ? q.changeBp : null;
-  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}%</td>` +
-    `<td class="${direction(bp)}">${bp === null ? '—' : `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`}</td></tr>`;
-}
-
-/** A group's notes under its table: bond spreads, or which markets were open. */
-const groupNotes = (g) => ((g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '');
-
-/** Bond yields: percent and basis points, then the spreads. */
-function yieldTable(g) {
-  return `
-    <table class="quotes">
-      <caption>${escapeHtml(g.title)}</caption>
-      <thead><tr><th scope="col">Bond</th><th scope="col">Yield</th><th scope="col">Change</th></tr></thead>
-      <tbody>${g.quotes.map(yieldRow).join('')}</tbody>
-    </table>${groupNotes(g)}`;
-}
-
-function marketTables(groups, period) {
-  return groups.map((g) => (g.kind === 'yield' ? yieldTable(g) : `
-    <table class="quotes">
-      <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
-      <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
-      <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
-    </table>${groupNotes(g)}`)).join('');
-}
-
-/** The benchmarks' longer view (market-trends.js) for quotes that carry one, or ''. */
-function trendTable(markets) {
-  const quotes = markets.flatMap((g) => g.quotes).filter((q) => q.trend);
-  if (quotes.length === 0) return '';
-  const cell = (value) => {
-    const text = signedPct(value, 1);
-    return `<td class="${text === null || value === 0 ? '' : value > 0 ? 'up' : 'down'}">${text === null ? '—' : escapeHtml(text.replace('-', '−'))}</td>`;
-  };
-  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br><small>${escapeHtml(averagesText(trend))}</small></th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
-  return `
-    <table class="quotes trends">
-      <caption>The longer view <span class="asof">distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages</span></caption>
-      <thead><tr><th scope="col">Market</th><th scope="col">Week</th><th scope="col">Month</th><th scope="col">YTD</th><th scope="col">From high</th></tr></thead>
-      <tbody>${quotes.map(row).join('')}</tbody>
-    </table>`;
-}
-
-/** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
-function internalsTable(internals) {
-  const rows = internalsRows(internals);
-  if (rows.length === 0) return '';
-  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
-  return `
-    <table class="quotes internals">
-      <caption>NSE internals <span class="asof">${escapeHtml(internalsSessionLabel(internals))}</span></caption>
-      <tbody>${body}</tbody>
-    </table>`;
-}
-
-/** NSDL's net FPI investment and futures trading for its reporting date, or '' when there are none. */
-function flowsTable(fpi) {
-  const rows = flowsRows(fpi);
-  if (rows.length === 0) return '';
-  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
-  return `
-    <table class="quotes internals">
-      <caption>FPI flows <span class="asof">${escapeHtml(flowsDateLabel(fpi))}</span></caption>
-      <tbody>${body}</tbody>
-    </table>`;
-}
 
 function section(title, inner) {
   return inner ? `<section><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
@@ -186,20 +87,33 @@ function viewSection(view, board) {
   return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board)}`);
 }
 
-/** The article body (everything below the header); also stored as the edition's content. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null }) {
-  const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
+/** Prices and charts first; the depth behind them goes to "Market detail" after the commentary. */
+function plainMarkets({ markets, histories, period, internals, fpi }) {
   const headline = markets.filter((g) => !DETAIL_GROUP_IDS.has(g.id));
   const detail = markets.filter((g) => DETAIL_GROUP_IDS.has(g.id));
+  return {
+    lead: `${marketCharts(markets, histories, period)}${trendTable(markets)}${marketTables(headline, period)}${internalsTable(internals)}${flowsTable(fpi)}`,
+    detail: marketTables(detail, period),
+  };
+}
+
+/**
+ * The article body (everything below the header); also stored as the edition's content. `interactive` puts all the
+ * market data behind region tabs (market-explorer.js). It needs this page's CSS, so the stored copy stays plain.
+ */
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false }) {
+  const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
+  const data = { markets, histories, period, internals, fpi };
+  const { lead, detail } = interactive ? { lead: renderMarketExplorer(data), detail: '' } : plainMarkets(data);
   const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
   return [
     missing,
-    section('Markets', `${marketCharts(markets, histories, period)}${trendTable(markets)}${marketTables(headline, period)}${internalsTable(internals)}${flowsTable(fpi)}`),
+    section('Markets', lead),
     section('What happened', whatHappened(text)),
     section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
     viewSection(text?.view || null, board),
     section('What to watch', bullets(text?.view?.watch)),
-    section('Market detail', marketTables(detail, period)),
+    section('Market detail', detail),
   ].join('\n');
 }
 
@@ -248,7 +162,7 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
+<style>${STYLES}${CHART_STYLES}${EXPLORER_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>
@@ -268,4 +182,4 @@ ${body}
 }
 
 // Building blocks shared with the daily desk layout (daily-desk-template.js).
-export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable, flowsTable };
+export { escapeHtml, section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable, flowsTable };
