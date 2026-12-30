@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips, Bank Nifty steadies as FII futures turn net short and VIX ticks up",
+    "date": "2026-12-30",
+    "timestamp": 1798626921514,
+    "excerpt": "The Nifty 50 closed down 0.78% at 25,078.65 points, while the Bank Nifty fell 0.31% and the IT index was flat. Weak equity breadth, a rise in India VIX and a net short position in FII index futures highlighted caution, even as FPIs posted a net equity inflow of ₹4,442.14 crore.",
+    "fileName": "swarm-hourly-1798626918465.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "US dip, Asian gains set cautious tone for Indian open",
     "date": "2026-12-30",
     "timestamp": 1798598128283,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "morning",
     "stance": "neutral"
-  },
-  {
-    "title": "Europe slides, US steadies, India eyes open",
-    "date": "2026-12-13",
-    "timestamp": 1797179595059,
-    "excerpt": "European markets closed lower while US indices posted modest gains, setting a mixed tone for Asian trading. Indian equities ended the day higher on broad sector participation, buoyed by net foreign inflows and a firming rupee.",
-    "fileName": "swarm-hourly-1797179594279.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
-    "stance": "constructive"
   }
 ]
