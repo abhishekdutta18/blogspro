@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global markets slip, rupee steadies as Indian indices brace for open",
+    "date": "2026-12-30",
+    "timestamp": 1798648483419,
+    "excerpt": "US equities fell modestly while Europe edged higher, and the dollar rose to its strongest level in 22 months. Indian markets closed lower on weak breadth, with FPI equity inflows offset by a debt outflow and a net short futures position. The rupee held near ₹93.68 per dollar as oil and gold slipped, setting the tone for Thursday's opening.",
+    "fileName": "swarm-hourly-1798648482282.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips, Bank Nifty steadies as FII futures turn net short and VIX ticks up",
     "date": "2026-12-30",
     "timestamp": 1798626921514,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "cautious"
-  },
-  {
-    "title": "US, Europe close mixed; Asian gains set tone for Indian open",
-    "date": "2026-12-14",
-    "timestamp": 1797215611133,
-    "excerpt": "Global equity markets ended Friday mixed, with US tech rallying while Europe slipped. Asian indices are up, and the rupee is flat at ₹92.32 per dollar. Indian investors should watch strong FPI inflows, a modestly bullish Nifty, and upcoming macro data for cues on the opening.",
-    "fileName": "swarm-hourly-1797215610353.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "neutral"
   }
 ]
