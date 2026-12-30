@@ -67,7 +67,9 @@ export async function publishTrends({ outDir, fetchImpl = fetch, now = Date.now(
   const kept = new Map((Array.isArray(previous?.items) ? previous.items : []).map((item) => [item.symbol, item]));
   const fresh = histories.flatMap(({ id, points }) => {
     const trend = computeTrend(points);
-    return trend ? [{ ...trend, symbol: id, week: round2(trend.week), month: round2(trend.month), ytd: round2(trend.ytd), fromHigh: round2(trend.fromHigh) }] : [];
+    if (!trend) return [];
+    const { range, ...shown } = trend; // the 52-week range is only drawn in the morning brief
+    return [{ ...shown, symbol: id, week: round2(trend.week), month: round2(trend.month), ytd: round2(trend.ytd), fromHigh: round2(trend.fromHigh) }];
   });
   if (fresh.length === 0) return 0;
   fresh.forEach((item) => kept.set(item.symbol, item));

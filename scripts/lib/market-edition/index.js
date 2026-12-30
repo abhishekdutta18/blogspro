@@ -220,7 +220,7 @@ export async function generateMarketEdition({
   const parts = { markets, headlines, text, board, histories, period: edition.period, internals, fpi };
   const body = isDesk(edition) ? renderDeskBody({ ...parts, desk, moment }) : renderEditionBody(parts);
   // The morning brief carries far more data than the others, so its page puts it behind tabs; `final` stays plain.
-  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true }) : body;
+  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true, now: now.getTime() }) : body;
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
     console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);

@@ -61,3 +61,12 @@ test('the homepage line states the figures it has and drops stale or malformed e
   assert.deepEqual([...parsed.keys()], ['SPX']);
   assert.equal((await loadTrends(async () => ({ ok: false }))).size, 0);
 });
+
+test('the 52-week range puts the last close between the lowest and the highest', () => {
+  const day = 86_400_000;
+  const closes = [100, 200, ...Array.from({ length: 218 }, (_, i) => 200 - i * 0.2)];
+  const flatStep = closes.map((close, i) => ({ t: Date.UTC(2026, 0, 1) + i * day, close: i === 0 ? 150 : close }));
+  const { range } = computeTrend(flatStep);
+  assert.ok(range > 0 && range < 100, String(range));
+  assert.equal(computeTrend(flatStep.map((p) => ({ ...p, close: 100 }))).range, null, 'a flat year has no range');
+});

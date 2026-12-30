@@ -8,17 +8,23 @@ import { DETAIL_GROUP_IDS } from './global-depth.js';
 import { PERIODS, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
+import { BRIEF_TOP_STYLES, firstSentence, renderBriefTop } from './brief-top.js';
 import { EXPLORER_STYLES, renderMarketExplorer } from './market-explorer.js';
 import { escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
 
 
-function section(title, inner) {
-  return inner ? `<section><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
+function section(title, inner, id = '') {
+  return inner ? `<section${id ? ` id="${id}"` : ''}><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
 }
 
 const paragraphs = (list = []) => list.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
 const bullets = (list = []) => (list.length ? `<ul>${list.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : '');
-const subsection = (title, list) => (list?.length ? `<h3 class="sub">${escapeHtml(title)}</h3>${paragraphs(list)}` : '');
+/** Paragraphs whose first sentence is bold, so a reader can skim the argument. */
+const skimmable = (list) => list.map((p) => {
+  const lead = firstSentence(p);
+  return `<p><strong class="lead-in">${escapeHtml(lead)}</strong>${escapeHtml(p.trimStart().slice(lead.length))}</p>`;
+}).join('');
+const subsection = (title, list, render = paragraphs) => (list?.length ? `<h3 class="sub">${escapeHtml(title)}</h3>${render(list)}` : '');
 
 // Volatility index: a % move in VIX is not an equity move, so it stays out of the index bars.
 const NON_EQUITY = new Set(['^INDIAVIX', '^VIX', '^VIX3M']);
@@ -47,12 +53,12 @@ function marketCharts(markets, histories, period) {
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
 
-function whatHappened(text) {
+function whatHappened(text, render) {
   if (!text) return '';
   return [
-    subsection('India', text.india),
-    subsection('Global markets', text.global),
-    subsection('Rupee, rates and commodities', text.macro),
+    subsection('India', text.india, render),
+    subsection('Global markets', text.global, render),
+    subsection('Rupee, rates and commodities', text.macro, render),
   ].join('');
 }
 
@@ -77,14 +83,14 @@ function boardDetails(board) {
   return `<details><summary>How the analyst board voted</summary><ul class="board">${items}</ul></details>`;
 }
 
-function viewSection(view, board) {
+function viewSection(view, board, id) {
   const consensus = board?.consensus;
   const badge = consensus
     ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst board ${escapeHtml(consensus.agreement)} (${consensus.voters} of 3 views)</p>`
     : '';
   if (!badge && !view) return '';
   const risks = view?.risks?.length ? `<h3 class="sub">What would change our view</h3>${paragraphs(view.risks)}` : '';
-  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board)}`);
+  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board)}`, id);
 }
 
 /** Prices and charts first; the depth behind them goes to "Market detail" after the commentary. */
@@ -97,20 +103,41 @@ function plainMarkets({ markets, histories, period, internals, fpi }) {
   };
 }
 
+/** The brief's sections in page order, for its section links. */
+const BRIEF_SECTIONS = Object.freeze([
+  { id: 'markets', label: 'Markets' }, { id: 'recap', label: 'Recap' }, { id: 'news', label: 'News' },
+  { id: 'view', label: 'Our view' }, { id: 'watch', label: 'Watchlist' },
+].map(Object.freeze));
+
+const newsList = (stories) => (stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : '');
+const storiesFor = (text, headlines) => (text?.news?.length ? text.news : headlines.slice(0, 8));
+const missingNote = (text) => (text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>');
+
 /**
- * The article body (everything below the header); also stored as the edition's content. `interactive` puts all the
- * market data behind region tabs (market-explorer.js). It needs this page's CSS, so the stored copy stays plain.
+ * The 08:00 brief's page: the tape and verdict first (brief-top.js), then all the market data behind region tabs
+ * (market-explorer.js). It needs this page's CSS, so the stored copy of the edition uses the plain body instead.
  */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false }) {
-  const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
-  const data = { markets, histories, period, internals, fpi };
-  const { lead, detail } = interactive ? { lead: renderMarketExplorer(data), detail: '' } : plainMarkets(data);
-  const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
+function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now }) {
+  const content = [
+    section('Markets', renderMarketExplorer({ markets, histories, period, internals, fpi, now }), 'markets'),
+    section('What happened', whatHappened(text, skimmable), 'recap'),
+    section('News that matters', newsList(storiesFor(text, headlines)), 'news'),
+    viewSection(text?.view || null, board, 'view'),
+    section('What to watch', bullets(text?.view?.watch), 'watch'),
+  ];
+  const sections = BRIEF_SECTIONS.filter((_, i) => content[i]);
+  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections }), ...content].join('\n');
+}
+
+/** The article body (everything below the header); also stored as the edition's content unless `interactive`. */
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now }) {
+  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now });
+  const { lead, detail } = plainMarkets({ markets, histories, period, internals, fpi });
   return [
-    missing,
+    missingNote(text),
     section('Markets', lead),
     section('What happened', whatHappened(text)),
-    section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
+    section('News that matters', newsList(storiesFor(text, headlines))),
     viewSection(text?.view || null, board),
     section('What to watch', bullets(text?.view?.watch)),
     section('Market detail', detail),
@@ -148,8 +175,23 @@ h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
 .quotes,.calls,.charts svg,figure,.stories li,.board li{break-inside:avoid}p{orphans:3;widows:3}
 a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
+/** Tags a shared link and search engines read. JSON is escaped so no title can close its script element. */
+function shareMetadata({ title, summary, canonicalUrl, now }) {
+  const article = {
+    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: title, description: summary,
+    ...(canonicalUrl ? { url: canonicalUrl, mainEntityOfPage: canonicalUrl } : {}),
+    ...(now ? { datePublished: now.toISOString() } : {}),
+    publisher: { '@type': 'Organization', name: 'BlogsPro', url: 'https://blogspro.in' },
+  };
+  return `<meta property="og:type" content="article">
+<meta property="og:site_name" content="BlogsPro">
+${canonicalUrl ? `<meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ''}
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify(article).replace(/</g, '\\u003c')}</script>`;
+}
+
 /** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '', now }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -162,7 +204,8 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}${EXPLORER_STYLES}${extraStyles}</style>
+${shareMetadata({ title, summary, canonicalUrl, now })}
+<style>${STYLES}${CHART_STYLES}${EXPLORER_STYLES}${BRIEF_TOP_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>

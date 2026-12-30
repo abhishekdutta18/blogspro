@@ -30,19 +30,22 @@ function monthBefore(ms) {
 }
 
 /**
- * { week, month, ytd, fromHigh (percent), above50, above200, asOf } from daily closes in time order, or null when the
+ * { week, month, ytd, fromHigh (percent), range (0 at the 52-week closing low, 100 at the high), above50, above200, asOf } from daily closes in time order, or null when the
  * series is too short or broken. A figure whose starting close is missing is null.
  */
 export function computeTrend(points) {
   if (!Array.isArray(points) || points.length < MIN_YEAR_POINTS) return null;
   if (points.some((p, i) => i > 0 && Math.abs(p.close / points[i - 1].close - 1) > MAX_DAILY_MOVE)) return null;
   const last = points.at(-1);
+  const closes = points.map((p) => p.close);
+  const [low, high] = [Math.min(...closes), Math.max(...closes)];
   const yearStart = Date.UTC(new Date(last.t).getUTCFullYear(), 0, 1);
   return {
     week: changeSince(points, last, last.t - WEEK_DAYS * DAY_MS),
     month: changeSince(points, last, monthBefore(last.t)),
     ytd: changeSince(points, last, yearStart - 1),
-    fromHigh: pct(last.close, Math.max(...points.map((p) => p.close))),
+    fromHigh: pct(last.close, high),
+    range: high > low ? ((last.close - low) / (high - low)) * 100 : null,
     above50: last.close > average(points.slice(-50)),
     above200: last.close > average(points.slice(-200)),
     asOf: last.t,

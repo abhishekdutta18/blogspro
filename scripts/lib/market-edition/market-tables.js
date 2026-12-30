@@ -4,7 +4,7 @@
  */
 
 import { averagesText, signedPct } from './market-trends.js';
-import { formatLastTrade, latestQuoteTime, moveText } from './market-data.js';
+import { formatLastTrade, isYieldQuote, latestQuoteTime, moveText } from './market-data.js';
 import { internalsRows, internalsSessionLabel } from './nse-internals.js';
 import { flowsRows, flowsDateLabel } from './fpi-flows.js';
 
@@ -30,59 +30,82 @@ export function direction(value) {
   return value > 0 ? 'up' : 'down';
 }
 
-/** A quote's move as shown on the page ("−1.20%"), or a dash when it is unknown. */
-export const moveLabel = (q) => moveText(q)?.replace('-', '−') ?? '—';
+const isNum = Number.isFinite;
+const bpLabel = (bp) => `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`;
 
-export const priceLabel = (q) => NUMBER.format(q.price);
+/** A quote's move as shown on the page ("−1.20%", "+3.0 bp"), or a dash when it is unknown. */
+export const moveLabel = (q) => (isNum(q.changeBp) ? bpLabel(q.changeBp) : moveText(q)?.replace('-', '−') ?? '—');
 
-function quoteRow(q) {
+export const priceLabel = (q) => `${NUMBER.format(q.price)}${isYieldQuote(q) ? '%' : ''}`;
+
+const VOLATILITY = new Set(['^INDIAVIX', '^VIX', '^VIX3M']);
+
+/** Moves where up is not simply good: volatility, yields and currencies. The brief leaves them uncoloured. */
+export const isNeutralMove = (q) => VOLATILITY.has(q.symbol) || isYieldQuote(q) || /=X$|^DX-Y/.test(q.symbol || '');
+
+function quoteRow(q, neutral) {
   if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="3" class="na">Unavailable</td></tr>`;
-  const dir = direction(q.change);
+  const dir = neutral && isNeutralMove(q) ? 'flat' : direction(q.change);
   return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}</td>` +
     `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${moveLabel(q)}</td></tr>`;
 }
 
-function yieldRow(q) {
+function yieldRow(q, neutral) {
   if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="2" class="na">Unavailable</td></tr>`;
   const bp = Number.isFinite(q.changeBp) ? q.changeBp : null;
   return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}%</td>` +
-    `<td class="${direction(bp)}">${bp === null ? '—' : `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`}</td></tr>`;
+    `<td class="${neutral ? 'flat' : direction(bp)}">${bp === null ? '—' : bpLabel(bp)}</td></tr>`;
 }
 
 /** A group's notes under its table: bond spreads, or which markets were open. */
 export const groupNotes = (g) => ((g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '');
 
 /** Bond yields: percent and basis points, then the spreads. */
-export function yieldTable(g) {
+export function yieldTable(g, neutral) {
   return `
     <table class="quotes">
       <caption>${escapeHtml(g.title)}</caption>
       <thead><tr><th scope="col">Bond</th><th scope="col">Yield</th><th scope="col">Change</th></tr></thead>
-      <tbody>${g.quotes.map(yieldRow).join('')}</tbody>
+      <tbody>${g.quotes.map((q) => yieldRow(q, neutral)).join('')}</tbody>
     </table>${groupNotes(g)}`;
 }
 
-export function marketTables(groups, period) {
-  return groups.map((g) => (g.kind === 'yield' ? yieldTable(g) : `
+/** `neutral` leaves moves uncoloured where up is not simply good; `tagOf(group)` adds a session label to a caption. */
+export function marketTables(groups, period, { neutral = false, tagOf = () => '' } = {}) {
+  return groups.map((g) => (g.kind === 'yield' ? yieldTable(g, neutral) : `
     <table class="quotes">
-      <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
+      <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}${tagOf(g)}</caption>
       <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
-      <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
+      <tbody>${g.quotes.map((q) => quoteRow(q, neutral)).join('')}</tbody>
     </table>${groupNotes(g)}`)).join('');
 }
 
+const averageTag = (above, days) => `<span class="ma ${above ? 'up' : 'down'}">${above ? '&gt;' : '&lt;'}${days}D</span>`;
+const averageTags = ({ above50, above200 }) => `${averageTag(above50, 50)}${averageTag(above200, 200)}`;
+
+/** Where the last close sits between the year's lowest and highest closes, as a dot on a line. */
+function rangeTrack(range) {
+  if (!Number.isFinite(range)) return '';
+  const at = Math.round(range);
+  return `<span class="range" role="img" aria-label="${at}% of the way from its 52-week low to its high" style="--at:${at}%"></span>`;
+}
+
 /** The benchmarks' longer view (market-trends.js) for quotes that carry one, or ''. */
-export function trendTable(markets) {
+export function trendTable(markets, { regime = false } = {}) {
   const quotes = markets.flatMap((g) => g.quotes).filter((q) => q.trend);
   if (quotes.length === 0) return '';
   const cell = (value) => {
     const text = signedPct(value, 1);
     return `<td class="${text === null || value === 0 ? '' : value > 0 ? 'up' : 'down'}">${text === null ? '—' : escapeHtml(text.replace('-', '−'))}</td>`;
   };
-  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br><small>${escapeHtml(averagesText(trend))}</small></th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
+  const under = (trend) => (regime ? `${averageTags(trend)}${rangeTrack(trend.range)}` : `<small>${escapeHtml(averagesText(trend))}</small>`);
+  const row = ({ name, trend }) => `<tr><th scope="row">${escapeHtml(name)}<br>${under(trend)}</th>${[trend.week, trend.month, trend.ytd, trend.fromHigh].map(cell).join('')}</tr>`;
+  const key = regime
+    ? 'under each name: above (&gt;) or below (&lt;) its 50- and 200-day averages, then its place between the 52-week low and high'
+    : 'distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages';
   return `
     <table class="quotes trends">
-      <caption>The longer view <span class="asof">distance from the 52-week closing high; under each name, its place against its 50- and 200-day averages</span></caption>
+      <caption>The longer view <span class="asof">${key}</span></caption>
       <thead><tr><th scope="col">Market</th><th scope="col">Week</th><th scope="col">Month</th><th scope="col">YTD</th><th scope="col">From high</th></tr></thead>
       <tbody>${quotes.map(row).join('')}</tbody>
     </table>`;

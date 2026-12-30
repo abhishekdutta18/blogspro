@@ -17,7 +17,7 @@ const labels = (html) => [...html.matchAll(/<label for="mk-[^"]+">([^<]+)</g)].m
 test('every quote of the morning brief is on the page, under a tab for its region', () => {
   const markets = [...morning(), bonds];
   const html = renderMarketExplorer({ markets });
-  assert.deepEqual(labels(html), ['Overview', 'India', 'Asia', 'US', 'Europe', 'Currencies & commodities'.replace('&', '&amp;'), 'Bonds']);
+  assert.deepEqual(labels(html), ['Overview', 'India', 'Asia', 'US', 'Europe', 'FX &amp; commodities', 'Bonds']);
   for (const q of markets.flatMap((g) => g.quotes)) assert.ok(html.includes(escapeHtml(q.name)), q.name);
   assert.match(html, /India pays 2\.40 points more\./);
   assert.doesNotMatch(html, /<script/);
