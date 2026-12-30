@@ -26,11 +26,30 @@ export const ECONOMY_ORDER = Object.freeze(['IN', 'US', 'CN', 'JP', 'DE', 'UK', 
 /** Classes listed by economy, whose rows also name their country. */
 export const BY_ECONOMY = Object.freeze(new Set(['indices', 'sectors', 'stocks']));
 
+/** How many rows a group shows before "Show all", unless it has more core benchmarks than this. */
+export const KEY_ROWS = 5;
+// A button that reveals only one or two rows is not worth its own line, so such a group shows in full.
+export const MIN_HIDDEN = 3;
+
+/**
+ * The symbols a group shows while collapsed: its core benchmarks, topped up to KEY_ROWS with the first row of each
+ * country not yet shown, then with whatever comes next. The first five rows alone would be all Indian.
+ */
+export function keySymbols(rows, isCore) {
+  const core = rows.filter(isCore);
+  if (rows.length - Math.max(core.length, KEY_ROWS) < MIN_HIDDEN) return new Set(rows.map((row) => row.symbol));
+  const rest = rows.filter((row) => !isCore(row));
+  const shown = new Set(core.map((row) => row.region));
+  const newCountries = rest.filter((row, i) => !shown.has(row.region) && rest.findIndex((r) => r.region === row.region) === i);
+  const topUp = [...new Set([...newCountries, ...rest])].slice(0, Math.max(0, KEY_ROWS - core.length));
+  return new Set([...core, ...topUp].map((row) => row.symbol));
+}
+
 /**
  * @param {{ core: Array<{symbol,name,group,region}>, extended: Array<{symbol,name,group,region}>,
  *   snapshot: Array<{symbol,price,change,isPositive,low,high,open}>, regions: Record<string,string> }} source
  * @returns {Array<{ id: string, title: string, rows: Array<{ symbol: string, name: string, cls: string,
- *   region: string, regionName: string, forecast: boolean, snapshot: null | { price: string, change: string, isPositive: boolean,
+ *   region: string, regionName: string, forecast: boolean, key: boolean, snapshot: null | { price: string, change: string, isPositive: boolean,
  *   range: string, open: string } }> }>} non-empty groups in MARKET_CLASSES order
  */
 export function buildMarketGroups({ core, extended, snapshot, regions }) {
@@ -50,6 +69,7 @@ export function buildMarketGroups({ core, extended, snapshot, regions }) {
     };
   };
   const rows = [...core, ...extended].map(toRow);
+  const coreSymbols = new Set(core.map((instrument) => instrument.symbol));
   const economyRank = (row) => {
     const rank = ECONOMY_ORDER.indexOf(row.region);
     return rank === -1 ? ECONOMY_ORDER.length : rank;
@@ -59,7 +79,8 @@ export function buildMarketGroups({ core, extended, snapshot, regions }) {
       const members = rows.filter((row) => row.cls === cls.id);
       // Array.prototype.sort is stable, so core rows keep leading their economy.
       if (BY_ECONOMY.has(cls.id)) members.sort((a, b) => economyRank(a) - economyRank(b));
-      return { id: cls.id, title: cls.title, rows: members };
+      const key = keySymbols(members, (row) => coreSymbols.has(row.symbol));
+      return { id: cls.id, title: cls.title, rows: members.map((row) => ({ ...row, key: key.has(row.symbol) })) };
     })
     .filter((group) => group.rows.length > 0);
 }

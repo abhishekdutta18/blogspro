@@ -1,6 +1,7 @@
 /**
  * The Markets table's two filters, which combine: asset class (buttons) and country (a select). A row shows when it
  * matches both; a group whose rows are all hidden hides its heading too, and a message says so when nothing is left.
+ * With neither filter set, each group shows only its key rows (marketRows.js) until its "Show all" button is pressed.
  */
 import { ECONOMY_ORDER } from './marketRows.js';
 
@@ -23,13 +24,17 @@ export function countryOptions(groups) {
   return [...names].map(([id, label]) => ({ id, label })).sort((a, b) => rank(a.id) - rank(b.id));
 }
 
-/** Shows and hides `root`'s .market-row and .market-group elements for `filter`; returns how many rows are visible. */
-export function applyFilter(root, filter) {
+/**
+ * Shows and hides `root`'s .market-row and .market-group elements for `filter`; returns how many rows are visible.
+ * `isCollapsed(group)` says whether a group shows only its key rows.
+ */
+export function applyFilter(root, filter, isCollapsed = () => false) {
   let visible = 0;
   root.querySelectorAll('.market-group').forEach((group) => {
+    const collapsed = isCollapsed(group);
     let shown = 0;
     group.querySelectorAll('.market-row').forEach((row) => {
-      row.hidden = !matches({ cls: row.dataset.class, region: row.dataset.region }, filter);
+      row.hidden = !matches({ cls: row.dataset.class, region: row.dataset.region }, filter) || (collapsed && row.dataset.key === undefined);
       if (!row.hidden) shown += 1;
     });
     group.hidden = shown === 0;
@@ -39,14 +44,33 @@ export function applyFilter(root, filter) {
   return visible;
 }
 
-/** Wires the asset-class buttons and the country select inside `root`. */
+/** Wires the asset-class buttons, the country select and each group's "Show all" button inside `root`. */
 export function wireMarketFilters(root) {
   const buttons = [...root.querySelectorAll('.market-filter')];
   const country = root.querySelector('[data-market-country]');
-  const update = () => applyFilter(root, {
-    cls: buttons.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.class ?? ALL,
-    region: country?.value ?? ALL,
-  });
+  const toggles = [...root.querySelectorAll('[data-market-more]')];
+  const expanded = (toggle) => toggle.getAttribute('aria-expanded') === 'true';
+  const update = () => {
+    const filter = {
+      cls: buttons.find((b) => b.getAttribute('aria-pressed') === 'true')?.dataset.class ?? ALL,
+      region: country?.value ?? ALL,
+    };
+    // A chosen type or country is already a shorter list, so it always shows every match.
+    const unfiltered = filter.cls === ALL && filter.region === ALL;
+    toggles.forEach((toggle) => {
+      toggle.closest('tr').hidden = !unfiltered;
+      toggle.textContent = expanded(toggle) ? 'Show fewer' : toggle.dataset.marketMore;
+    });
+    return applyFilter(root, filter, (group) => {
+      const toggle = group.querySelector('[data-market-more]');
+      return unfiltered && Boolean(toggle) && !expanded(toggle);
+    });
+  };
+  toggles.forEach((toggle) => toggle.addEventListener('click', () => {
+    toggle.setAttribute('aria-expanded', String(!expanded(toggle)));
+    update();
+    toggle.scrollIntoView({ block: 'nearest' }); // collapsing a long group would otherwise leave the reader far below it
+  }));
   buttons.forEach((button) => button.addEventListener('click', () => {
     buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
     update();

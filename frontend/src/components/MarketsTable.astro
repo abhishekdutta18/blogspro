@@ -4,7 +4,7 @@
  * today's prices per row, and a larger chart of the instrument picked in the table (Nifty 50 first).
  * It lists the 17 core instruments and the wider set (more equity indices, sectors, large companies, currencies,
  * commodities and crypto) together; rows come from lib/marketRows.js. The asset-class tabs combine with a country
- * filter (lib/marketFilter.js).
+ * filter (lib/marketFilter.js). Unfiltered, each group opens on its key rows with a "Show all" button.
  * Core rows are built from a dated snapshot; in the browser, /data/markets.json replaces the figures and the
  * label and supplies the 5-minute chart points (see lib/markets.js, lib/marketChartView.js), re-checked every
  * two minutes. Wider rows start as dashes and fill from /data/markets/<group>.json (lib/marketsExtended.js)
@@ -91,7 +91,7 @@ const COLUMNS = 7;
             <th scope="rowgroup" colspan={COLUMNS} class="pt-6 pb-2 text-left text-xs font-medium uppercase tracking-[0.14em] text-ink-3">{group.title}</th>
           </tr>
           {group.rows.map((row) => (
-            <tr class="market-row border-b border-rule" data-class={row.cls} data-region={row.region} data-market-symbol={row.symbol} data-market-name={row.name} data-core={row.snapshot ? '' : undefined} data-no-forecast={row.forecast ? undefined : ''}>
+            <tr class="market-row border-b border-rule" data-class={row.cls} data-region={row.region} data-market-symbol={row.symbol} data-market-name={row.name} data-key={row.key ? '' : undefined} hidden={!row.key} data-core={row.snapshot ? '' : undefined} data-no-forecast={row.forecast ? undefined : ''}>
               <td class="py-2.5 pr-4">
                 <button type="button" class="market-pick" data-pick aria-pressed={String(row.symbol === DEFAULT_SYMBOL)} aria-label={`Chart ${row.name}`}>
                   <span class="font-medium">{row.name}</span>
@@ -107,6 +107,15 @@ const COLUMNS = 7;
               <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{row.snapshot?.open ?? '—'}</td>
             </tr>
           ))}
+          {group.rows.some((row) => !row.key) && (
+            <tr class="border-b border-rule">
+              <td colspan={COLUMNS}>
+                <button type="button" class="market-more min-h-11" aria-expanded="false" data-market-more={`Show all ${group.rows.length} ${group.title.toLowerCase()}`}>
+                  Show all {group.rows.length} {group.title.toLowerCase()}
+                </button>
+              </td>
+            </tr>
+          )}
         </tbody>
       ))}
     </table>
@@ -128,6 +137,8 @@ const COLUMNS = 7;
     border-bottom: 2px solid transparent;
   }
   .market-filter:hover { color: var(--ink); }
+  .market-more { color: var(--accent); text-underline-offset: 3px; }
+  .market-more:hover { text-decoration: underline; }
   .market-pick { text-align: left; }
   .market-pick:hover .font-medium { text-decoration: underline; text-underline-offset: 3px; }
   .market-pick[aria-pressed='true'] .font-medium { color: var(--accent); }

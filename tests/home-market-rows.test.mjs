@@ -4,7 +4,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMarketGroups, ECONOMY_ORDER } from '../frontend/src/lib/marketRows.js';
+import { buildMarketGroups, ECONOMY_ORDER, KEY_ROWS, MIN_HIDDEN } from '../frontend/src/lib/marketRows.js';
 import { applyFilter, countryOptions, matches } from '../frontend/src/lib/marketFilter.js';
 import { CORE_DISPLAY, EXTENDED_INSTRUMENTS as FORECAST_SET, REGIONS, WIDER_INSTRUMENTS as EXTENDED_INSTRUMENTS } from '../scripts/lib/market-edition/home-universe.js';
 
@@ -86,4 +86,26 @@ test('filtering hides emptied groups with their headings and says when nothing i
   assert.equal(applyFilter(root, { cls: 'crypto', region: 'KR' }), 0);
   assert.equal(none.hidden, false);
   assert.equal(applyFilter(root, {}), rows.length);
+});
+
+test('a collapsed group keeps every core benchmark and spreads the rest across countries', () => {
+  const core = new Set(CORE_DISPLAY.map((i) => i.symbol));
+  for (const g of groups) {
+    const key = g.rows.filter((r) => r.key);
+    const cores = g.rows.filter((r) => core.has(r.symbol));
+    assert.ok(cores.every((r) => r.key), g.id);
+    const short = Math.max(cores.length, KEY_ROWS);
+    assert.equal(key.length, g.rows.length - short < MIN_HIDDEN ? g.rows.length : short, g.id);
+  }
+  const companies = groups.find((g) => g.id === 'stocks').rows.filter((r) => r.key);
+  assert.equal(new Set(companies.map((r) => r.region)).size, KEY_ROWS, 'five companies, five countries');
+});
+
+test('collapsing hides only the rows that are not key ones', () => {
+  const members = [{ dataset: { class: 'forex', region: 'IN', key: '' } }, { dataset: { class: 'forex', region: 'US' } }];
+  const group = { querySelectorAll: () => members };
+  const root = { querySelectorAll: (sel) => (sel === '.market-group' ? [group] : []) };
+  assert.equal(applyFilter(root, {}, () => true), 1);
+  assert.deepEqual(members.map((m) => m.hidden), [false, true]);
+  assert.equal(applyFilter(root, {}), 2);
 });
