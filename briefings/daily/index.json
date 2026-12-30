@@ -1,5 +1,17 @@
 [
   {
+    "title": "Midday Strategy: Nifty flat, US yields rise, rupee slips",
+    "date": "2026-12-30",
+    "timestamp": 1798612400447,
+    "excerpt": "Maintain a cautious stance; limit new directional bets and focus on defensive positioning until US data and Fed minutes clarify risk.",
+    "fileName": "swarm-daily-1798612397851.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
+  },
+  {
     "title": "Cautious pre‑open: weak breadth, rising VIX, flat rupee",
     "date": "2026-12-30",
     "timestamp": 1798599858736,
@@ -581,18 +593,6 @@
     "timestamp": 1795478423722,
     "excerpt": "Live prices and the latest market headlines for the daily strategy.",
     "fileName": "swarm-daily-1795478423058.html",
-    "type": "briefing",
-    "frequency": "daily",
-    "liveNews": null,
-    "edition": "daily",
-    "stance": "cautious"
-  },
-  {
-    "title": "Indian markets tumble as banks slide, US AI rally fuels mixed sentiment",
-    "date": "2026-11-23",
-    "timestamp": 1795445776026,
-    "excerpt": "The Nifty 50 and Sensex closed down more than 1.7% on Monday, led by a 3.2% fall in Bank Nifty, while US equity indices surged on renewed AI enthusiasm. A weaker rupee, higher US yields and falling oil prices add pressure, leaving investors cautious ahead of the Indian open.",
-    "fileName": "swarm-daily-1795445775347.html",
     "type": "briefing",
     "frequency": "daily",
     "liveNews": null,
