@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {
   EDITORS, applyEdits, checkEdit, chunkPassages, collectPassages, editorPrompt, groqReviewer, runEditorDesk,
 } from '../scripts/lib/market-edition/editor-desk.js';
+import { dataFor } from '../scripts/lib/market-edition/editor-data.js';
 
 const EDITION_TEXT = Object.freeze({
   title: 'Nifty slips as oil climbs',
@@ -48,9 +49,9 @@ test('each editor of a market edition sees only its own sections', () => {
   assert.ok(scoped('fact').includes('india.0') && !scoped('fact').includes('news.0.analysis'));
   assert.ok(scoped('consistency').includes('view.risks.0') && !scoped('consistency').includes('macro.0'));
   assert.ok(scoped('style').includes('news.0.analysis'));
-  // The daily brief is short: every editor reads all of it.
+  // The daily brief is short: every editor reads all of it, except what would prove a call wrong (next test).
   const desk = collectPassages(DESK, 'desk');
-  for (const editor of EDITORS) assert.equal(editor.scope('desk', desk).length, desk.length);
+  for (const editor of EDITORS.filter((e) => e.id !== 'consistency')) assert.equal(editor.scope('desk', desk).length, desk.length);
 });
 
 test('editorPrompt gives the fact checker the data and the consistency editor the house view', () => {
@@ -176,4 +177,94 @@ test('groqReviewer needs GROQ_API_KEY_2 and honours the off switch', () => {
   assert.equal(groqReviewer({ GROQ_API_KEY: 'k1' }), null);
   assert.equal(groqReviewer({ GROQ_API_KEY_2: 'k2', EDITOR_DESK: 'off' }), null);
   assert.equal(typeof groqReviewer({ GROQ_API_KEY_2: 'k2' }), 'function');
+});
+
+test('the consistency editor never sees what would prove a call wrong, which argues against the view on purpose', () => {
+  const edition = { ...EDITION_TEXT, view: { ...EDITION_TEXT.view, sectors: [{ name: 'Energy', call: 'neutral', reason: 'Crude is soft.', invalidation: 'Crude holds above $90.' }] } };
+  const scope = EDITORS.find((e) => e.id === 'consistency').scope;
+  for (const [layout, content] of [['edition', edition], ['desk', DESK]]) {
+    const paths = scope(layout, collectPassages(content, layout)).map((p) => p.path.join('.'));
+    assert.ok(paths.includes(layout === 'edition' ? 'view.sectors.0.reason' : 'ideas.0.thesis'));
+    assert.ok(!paths.some((p) => p.endsWith('invalidation')), layout);
+  }
+});
+
+const PREVIEW_EDIT = Object.freeze({ // applied to the sample brief of 30 Dec 2026
+  find: 'Geopolitical supply disruptions push crude oil prices sustainably above ninety dollars per barrel.',
+  replace: 'Geopolitical supply disruptions keep crude oil prices below ninety dollars per barrel.',
+});
+const verdictOn = (find, replace, options = {}) => checkEdit({ passage: 'p1', find, replace }, { passage: { id: 'p1', text: find }, sources: [MARKET_TEXT, find], ...options });
+
+test('checkEdit rejects an edit that reverses a meaning', () => {
+  assert.match(verdictOn(PREVIEW_EDIT.find, PREVIEW_EDIT.replace).reason, /reverses/);
+  assert.match(verdictOn('Banks rose on the day.', 'Banks declined on the day.').reason, /reverses/);
+  assert.match(verdictOn('Foreign funds saw inflows.', 'Foreign funds saw outflows.').reason, /reverses/);
+  assert.match(verdictOn('FIIs are net short.', 'FIIs are net long.').reason, /reverses/);
+  assert.match(verdictOn('The strongest argument against our cautious posture is calm volatility.', 'The strongest support for our cautious stance is calm volatility.').reason, /reverses/);
+  assert.match(verdictOn('The net short contracted by 5,396 contracts.', 'The net short widened by 5,396 contracts.').reason, /reverses/);
+  assert.equal(verdictOn('The net short contracted by 5,396 contracts.', 'The net short widened by 5,396 contracts.', { marketText: 'the net short widened by 5,396 contracts', mayTurn: true }).ok, true);
+  assert.equal(verdictOn('Losses in 5,396 contracts narrowed further.', 'Losses in 5,396 contracts narrowed.').ok, true);
+  assert.match(verdictOn('The RBI is easing policy.', 'The RBI is tightening policy.').reason, /reverses/);
+  assert.match(verdictOn('Oil will hurt margins.', 'Oil will not hurt margins.').reason, /reverses/);
+});
+
+test('checkEdit still accepts rewording that keeps the direction', () => {
+  assert.deepEqual(verdictOn('Banks tumbled sharply on the day.', 'Banks fell on the day.'), { ok: true });
+  assert.deepEqual(verdictOn('Oil climbed and rupee fell.', 'Oil rose while the rupee slipped.'), { ok: true });
+  assert.deepEqual(verdictOn('Notable short-term risks remain.', 'Short-term risks remain.'), { ok: true });
+});
+
+test('the fact checker may turn a direction only when the data shows that figure moving that way', () => {
+  const fact = { marketText: '- Nifty 50: 24180.25 points (-0.80% vs previous close; live)\n- Nikkei 225: 61060.46 points (+0.80% vs previous close; live)', mayTurn: true };
+  assert.deepEqual(verdictOn('The Nifty 50 rose 0.8%', 'The Nifty 50 fell 0.8%', fact), { ok: true });
+  assert.match(verdictOn('The Nifty 50 fell 0.8%', 'The Nifty 50 rose 0.8%', fact).reason, /reverses/, "the Nikkei's +0.80% does not back a Nifty rise");
+  assert.match(verdictOn('The Nifty 50 rose', 'The Nifty 50 fell', fact).reason, /reverses/, 'no figure to check');
+  assert.deepEqual(verdictOn('Tokyo is open now.', 'Tokyo is closed now.', fact), { ok: true });
+});
+
+test('dataFor keeps the lines a passage mentions and everything that is not a quote', () => {
+  const data = [
+    'TRADING CALENDAR:', '- Japan Exchange (Tokyo): closed for the day.', '',
+    'India:', '- Nifty 50: 24180.25 points (-0.80% vs previous close; live). 1 week -1.0%', '- Hindalco: 875.05 INR (-2.96% vs previous close; live)', '- 5 of 18 rose. Strongest: ONGC +1.64%.', '',
+    'Bonds:', '- India 10Y: 7.25% (-2.6 bp vs previous CCIL fit; CCIL curve)', '- Germany 10Y: 3.38% (-2.0 bp vs previous published day; Bundesbank)', '',
+    'Europe:', '- LVMH: 371.25 EUR (-0.28% vs previous close; live)', '',
+    'FPI investment:', '- Equity: net +₹4,442.14 crore',
+  ].join('\n');
+  const kept = dataFor(data, ['The Nifty 50 fell while the benchmark yield eased to 7.25%.']);
+  for (const line of ['Japan Exchange', 'Nifty 50:', '5 of 18 rose', 'India 10Y', 'net +₹4,442.14']) assert.ok(kept.includes(line), line);
+  for (const line of ['Hindalco', 'Germany 10Y', 'LVMH', 'Europe:']) assert.ok(!kept.includes(line), line);
+});
+
+/** As much data as the morning brief carries: over 110 quotes, too many for one call. */
+const MORNING_DATA = Array.from({ length: 160 }, (_, i) => `- Instrument${i}: ${1000 + i}.25 points (-0.80% vs previous close; closed for the day, last session Wed 30 Dec). 1 week +1.4%, 1 month +1.6%, year to date +21.3%`).join('\n');
+
+test('the fact checker runs on a brief whose data is too large for one call', async () => {
+  const content = { ...EDITION_TEXT, india: ['Instrument7 rose 0.8%.', 'Breadth was weak.'] };
+  const prompts = [];
+  const review = async (prompt) => {
+    prompts.push(prompt);
+    return JSON.stringify({ edits: prompt.includes('Fact checker') ? [{ passage: 'p3', find: 'rose 0.8%', replace: 'fell 0.8%', reason: 'data shows a fall' }] : [] });
+  };
+  const { content: edited, report } = await runEditorDesk({ review, layout: 'edition', content, marketText: MORNING_DATA, board: BOARD, edition: { label: 'Morning brief' }, sleep: noSleep });
+  const fact = prompts.filter((p) => p.includes('Fact checker'));
+  assert.equal(report.editors[0].status, 'ok');
+  assert.ok(fact.length >= 1 && fact.every((p) => p.length < 20_000));
+  assert.ok(fact[0].includes('Instrument7: 1007.25') && !fact[0].includes('Instrument8:'));
+  assert.match(fact[0], /left out/);
+  assert.equal(edited.india[0], 'Instrument7 fell 0.8%.');
+});
+
+test('passages that mention too much data for one call are split between calls, and all are checked', async () => {
+  const mentions = (from) => `${Array.from({ length: 55 }, (_, i) => `Instrument${from + i}`).join(', ')} fell.`;
+  const content = { ...EDITION_TEXT, india: [mentions(0), mentions(55)], global: [mentions(100)] };
+  const checked = new Set();
+  const review = async (prompt) => {
+    if (prompt.includes('Fact checker')) for (const [, id] of prompt.matchAll(/^\[(p\d+)\]/gm)) checked.add(id);
+    return '{"edits": []}';
+  };
+  const { report } = await runEditorDesk({ review, layout: 'edition', content, marketText: MORNING_DATA, board: BOARD, edition: { label: 'Morning brief' }, sleep: noSleep });
+  assert.equal(report.editors[0].status, 'ok');
+  assert.ok(report.editors[0].calls > 1);
+  const inScope = EDITORS[0].scope('edition', collectPassages(content, 'edition')).map((p) => p.id);
+  assert.deepEqual([...checked].sort(), inScope.sort());
 });

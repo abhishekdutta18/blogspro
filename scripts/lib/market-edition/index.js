@@ -36,6 +36,7 @@ import { DESK_HISTORY_INSTRUMENTS, deskMoment, deskWords, keyLevels, levelsToTex
 import { DESK_STYLES, renderDeskBody } from './daily-desk-template.js';
 import { generateStarterEdition } from './starter-edition.js';
 import { groqReviewer, runEditorDesk } from './editor-desk.js';
+import { checkContent } from './quote-check.js';
 
 const isDesk = (edition) => edition.layout === 'desk';
 
@@ -69,14 +70,30 @@ async function writeText(edition, args) {
 }
 
 /**
+ * Corrects prices, moves and directions that contradict the quotes (quote-check.js), before the editor desk and even
+ * when the desk is off. Never throws: on a failure the text goes on as written.
+ */
+function checkFigures(edition, written, markets) {
+  const layout = isDesk(edition) ? 'desk' : 'edition';
+  try {
+    const { content, report } = checkContent({ content: isDesk(edition) ? written.desk : written.text, layout, markets });
+    if (isDesk(edition)) return { ...written, desk: content, text: { title: content.title, summary: content.call }, figures: report };
+    return { ...written, text: content, figures: report };
+  } catch (error) {
+    console.warn(`⚠️ [Figures] Check crashed, text left as written: ${error.message}`);
+    return { ...written, figures: { status: 'failed', error: error.message } };
+  }
+}
+
+/**
  * The editor desk's pass over written text (editor-desk.js). The daily brief is edited as the desk object, and its
  * title and call stand in for the text again; every other piece is edited as the three-section text. Never throws:
  * on any failure the writer's text is published as written.
  */
-async function editText(edition, written, { editorDesk, marketText, board }) {
+async function editText(edition, written, { editorDesk, marketText, board, findings }) {
   const layout = isDesk(edition) ? 'desk' : 'edition';
   try {
-    const { content, report } = await runEditorDesk({ ...editorDesk, layout, content: isDesk(edition) ? written.desk : written.text, marketText, board, edition });
+    const { content, report } = await runEditorDesk({ ...editorDesk, layout, content: isDesk(edition) ? written.desk : written.text, marketText, board, edition, findings });
     if (isDesk(edition)) return { ...written, desk: content, text: { title: content.title, summary: content.call }, editor: report };
     return { ...written, text: content, editor: report };
   } catch (error) {
@@ -250,10 +267,11 @@ export async function generateMarketEdition({
     ...(openMarkets ? { events, bands } : {}),
   });
   // Only finished text is edited: a failed overview or brief still stops the edition below.
-  const written = drafted.text ? await editText(edition, drafted, { editorDesk, marketText, board }) : drafted;
+  const checked = drafted.text ? checkFigures(edition, drafted, markets) : drafted;
+  const written = drafted.text ? await editText(edition, checked, { editorDesk, marketText, board, findings: checked.figures.unresolved }) : drafted;
   const { text, desk } = written;
   const snapshot = {
-    edition: edition.id, at: now.toISOString(), timeLabel, text, board, markets, internals, cash, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
+    edition: edition.id, at: now.toISOString(), timeLabel, text, board, markets, internals, cash, fpi, headlines, histories, desk, replies: written.replies, figures: written.figures || null, editor: written.editor || null,
   };
   if (!text) {
     const failed = isDesk(edition) ? 'brief' : 'overview';
