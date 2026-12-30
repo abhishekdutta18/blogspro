@@ -1,5 +1,17 @@
 [
   {
+    "title": "US dip, Asian gains set cautious tone for Indian open",
+    "date": "2026-12-30",
+    "timestamp": 1798598128283,
+    "excerpt": "US indices closed lower on Tuesday, while Asian markets showed modest gains. Indian indices are poised to open lower amid weak breadth, FPI outflows in debt and a cautious futures positioning.",
+    "fileName": "swarm-hourly-1798598125195.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Europe closes modestly, US slides, Indian markets set for cautious open",
     "date": "2026-12-29",
     "timestamp": 1798562117034,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "constructive"
-  },
-  {
-    "title": "Nifty climbs, Bank Nifty leads; rupee steadies as US yields slip",
-    "date": "2026-12-13",
-    "timestamp": 1797158015395,
-    "excerpt": "The Nifty 50 and Sensex posted solid gains on Friday, driven by strong banking and auto stocks, while the IT index lagged. A modest rise in India VIX signalled higher volatility, and a weaker dollar helped the rupee close at its strongest level in weeks. Global cues were mixed, with US equities up, Europe down and Asian markets slipping, setting a cautious tone for the next session.",
-    "fileName": "swarm-hourly-1797158014584.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "neutral"
   }
 ]
