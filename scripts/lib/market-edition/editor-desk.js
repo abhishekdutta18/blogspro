@@ -11,6 +11,7 @@
 
 import { dataFor } from './editor-data.js';
 import { extractJson } from './json-reply.js';
+import { losesContent } from './deletion-guard.js';
 import { reversesMeaning } from './meaning-guard.js';
 
 export const EDITOR_MODEL = 'openai/gpt-oss-20b';
@@ -150,7 +151,7 @@ export function editorPrompt(editor, { passages, marketText, board, edition, isP
       `- Propose at most ${MAX_EDITS_PER_CALL} edits, only where the text is wrong or clearly weaker. Reply {"edits": []} when nothing needs fixing.`,
       '- "find" is copied exactly from one passage and appears in it only once; keep it short, a phrase or one sentence.',
       '- "replace" is the corrected wording. Use only figures that appear in the passages or the data. Add no new claims.',
-      '- To delete a repeated sentence, set "find" to the whole sentence and "replace" to "".',
+      '- To delete a repeated sentence, set "find" to the whole sentence and "replace" to "". Never delete a point made only once, even one that argues against the view.',
       '- Never turn a statement into its opposite (above to below, rose to fell) unless the data given here shows it is wrong.',
       '- Never mention BlogsPro. No HTML or markdown.',
     ].join('\n'),
@@ -178,16 +179,20 @@ const figuresIn = (text) => (String(text).match(/\d[\d,]*(?:\.\d+)?/g) || []).ma
 /**
  * The chief editor's verdict on one proposed edit: { ok: true } or { ok: false, reason }. `passage` holds the
  * passage's current text; `sources` are the texts a new figure may come from (the data and the original prose).
+ * `others` are the page's other passages, where a sentence must be repeated before this one may be deleted.
  * `mayTurn` lets an edit change a direction that `marketText` shows to be wrong (the fact checker only).
  */
-export function checkEdit(edit, { passage, sources, marketText = '', mayTurn = false }) {
+export function checkEdit(edit, { passage, sources, others = [], marketText = '', mayTurn = false }) {
   const { find, replace } = edit;
   if (!find) return { ok: false, reason: 'empty find text' };
   const occurrences = countOccurrences(passage.text, find);
   if (occurrences === 0) return { ok: false, reason: 'find text not found in the passage' };
   if (occurrences > 1) return { ok: false, reason: 'find text appears more than once' };
   if (replace === find) return { ok: false, reason: 'no change' };
-  if (replace === '' && !WHOLE_SENTENCES.test(find.trim())) return { ok: false, reason: 'may only delete whole sentences' };
+  const isWhole = WHOLE_SENTENCES.test(find.trim());
+  if (replace.trim() === '' && !isWhole) return { ok: false, reason: 'may only delete whole sentences' };
+  const loss = isWhole ? losesContent(edit, { text: passage.text, others, data: mayTurn ? marketText : '' }) : null;
+  if (loss) return { ok: false, reason: loss };
   if (/[<>]/.test(replace)) return { ok: false, reason: 'markup in the replacement' };
   if (/blogspro/i.test(replace)) return { ok: false, reason: 'brand name in the replacement' };
   if (replace.length > find.length * 2 + 60) return { ok: false, reason: 'replacement is much longer than the original' };
@@ -283,8 +288,9 @@ async function runEditor(editor, { ask, layout, passages, texts, sources, market
     entry.proposed += edits.length;
     for (const edit of edits) {
       const target = byId.get(edit.passage);
+      const others = [...texts].filter(([id]) => id !== edit.passage).map(([, text]) => text);
       const verdict = target
-        ? checkEdit(edit, { passage: { id: edit.passage, text: texts.get(edit.passage) }, sources, marketText, mayTurn: Boolean(editor.readsData) && !isInvalidation(target) })
+        ? checkEdit(edit, { passage: { id: edit.passage, text: texts.get(edit.passage) }, sources, others, marketText, mayTurn: Boolean(editor.readsData) && !isInvalidation(target) })
         : { ok: false, reason: 'passage was not given to this editor' };
       if (!verdict.ok) {
         rejected.push({ editor: editor.id, passage: edit.passage, find: edit.find.slice(0, REASON_MAX), reason: verdict.reason });

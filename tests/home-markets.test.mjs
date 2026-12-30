@@ -90,7 +90,7 @@ test('publishHomeMarkets writes atomically and never replaces good data with an 
   };
   const first = await publishHomeMarkets({ out, fetchImpl: okFetch, now: NOW });
   assert.equal(first.written, true);
-  assert.ok(urls.every((u) => u.includes('interval=5m&range=1d')), 'one intraday request per instrument gives quote and chart');
+  assert.equal(urls.filter((u) => u.includes('interval=5m&range=1d')).length, HOME_INSTRUMENTS.length, 'one intraday request per instrument gives quote and chart');
   const saved = JSON.parse(fs.readFileSync(out, 'utf8'));
   assert.equal(saved.items.length, HOME_INSTRUMENTS.length);
   assert.deepEqual(saved.items[0].points, [[bar - 300, 99.8], [bar, 100]]);
@@ -162,7 +162,7 @@ test('formatHomeItem marks a zero move as flat, with no sign', () => {
   assert.equal(formatHomeItem({ symbol: 'X', style: 'num' }, quote({ change: null, changePct: null }), NOW).direction, 'flat');
 });
 
-test('publishHomeMarkets asks for daily bars only for instruments whose intraday window is empty', async () => {
+test('publishHomeMarkets asks for daily bars only for an empty intraday window or a change measured from them', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-markets-'));
   const out = path.join(dir, 'markets.json');
   const t = Math.floor(NOW / 1000);
@@ -180,9 +180,39 @@ test('publishHomeMarkets asks for daily bars only for instruments whose intraday
   };
   await publishHomeMarkets({ out, fetchImpl, now: NOW });
   const dailyUrls = urls.filter((u) => u.includes('interval=1d&range=5d'));
-  assert.equal(dailyUrls.length, 1);
-  assert.ok(dailyUrls[0].includes(encodeURIComponent('GC=F')));
+  const asked = dailyUrls.map((u) => decodeURIComponent(u.match(/chart\/([^?]+)/)[1]));
+  assert.deepEqual(asked.sort(), [...HOME_INSTRUMENTS.filter((i) => i.changeFromBars).map((i) => i.yahoo), 'GC=F'].sort());
   const gold = JSON.parse(fs.readFileSync(out, 'utf8')).items.find((i) => i.symbol === 'GOLD');
   assert.deepEqual([gold.change, gold.direction, gold.open, gold.range], ['+0.33%', 'up', '$3,759.10', '$3,653.60 – $3,821.80']);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+/** NSE after the close on 30 Dec 2026: Yahoo's previous close is 28 Dec's, the daily bars hold 29 Dec's. */
+function staleCloseFetch({ dailyFails = false } = {}) {
+  const day = (n) => Date.UTC(2026, 11, n, 3, 45) / 1000;
+  const close = Date.UTC(2026, 11, 30, 10, 0) / 1000;
+  const meta = { regularMarketPrice: 25078.65, chartPreviousClose: 25390.65, regularMarketTime: close, exchangeTimezoneName: 'Asia/Kolkata' };
+  const answer = (timestamp, values) => ({ ok: true, json: async () => ({ chart: { result: [{ meta, timestamp, indicators: { quote: [{ open: values, high: values, low: values, close: values }] } }] } }) });
+  return async (url) => {
+    if (!url.includes('interval=1d')) return answer([close - 300, close], [25090, 25078.65]);
+    return dailyFails ? { ok: false, status: 503 } : answer([day(28), day(29), day(30)], [25390.65, 25274.85, 25078.65]);
+  };
+}
+
+test('an index whose previous close Yahoo gives a session late takes its move from the daily bars', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'home-markets-'));
+  const out = path.join(dir, 'markets.json');
+  const now = Date.UTC(2026, 11, 30, 16, 30);
+  const row = (symbol) => JSON.parse(fs.readFileSync(out, 'utf8')).items.find((i) => i.symbol === symbol);
+  await publishHomeMarkets({ out, fetchImpl: staleCloseFetch(), now });
+  assert.deepEqual([row('NSE:NIFTY').change, row('NSE:NIFTY').prevClose, row('NSE:NIFTY').points.length], ['-0.78%', 25274.85, 2]);
+  assert.equal(row('USDINR').change, '-1.23%', 'a currency keeps Yahoo\'s own figure: its daily closes are wrong');
+
+  const before = row('NSE:NIFTY');
+  await publishHomeMarkets({ out, fetchImpl: staleCloseFetch({ dailyFails: true }), now: now + 300_000 });
+  assert.equal(row('NSE:NIFTY').change, before.change, 'without daily bars the last good row stays');
+  fs.rmSync(out);
+  await publishHomeMarkets({ out, fetchImpl: staleCloseFetch({ dailyFails: true }), now });
+  assert.equal(row('NSE:NIFTY'), undefined, 'and with no earlier row, no wrong move is published');
   fs.rmSync(dir, { recursive: true, force: true });
 });

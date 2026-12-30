@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { HOME_INSTRUMENTS } from '../scripts/lib/market-edition/home-markets.js';
 import { EXTENDED_INSTRUMENTS as FORECAST_SET, GROUPS, REGIONS, WIDER_INSTRUMENTS as EXTENDED_INSTRUMENTS } from '../scripts/lib/market-edition/home-universe.js';
 import { MORNING_GROUPS } from '../scripts/lib/market-edition/morning-markets.js';
+import { measuresFromBars } from '../scripts/lib/market-edition/market-data.js';
 import { MARKET_HOURS } from '../scripts/lib/market-edition/home-markets-schedule.js';
 
 const STYLES = new Set(['inr', 'num', 'fx2', 'fx4', 'usd', 'usd0', 'usd4', 'yield']);
@@ -83,6 +84,16 @@ test('the homepage carries every instrument the morning brief quotes, apart from
   const shown = new Set(all.map((i) => i.yahoo));
   const missing = MORNING_GROUPS.filter((g) => g.id !== 'india-stocks').flatMap((g) => g.instruments).map((i) => i.symbol).filter((s) => !shown.has(s));
   assert.deepEqual(missing, ['ES=F', 'NQ=F']);
+});
+
+test('the homepage measures a day\'s move from daily bars wherever the morning brief does, so the two never disagree', () => {
+  const inBrief = MORNING_GROUPS.flatMap((g) => g.instruments.filter((i) => measuresFromBars(g, i)).map((i) => i.symbol));
+  const rows = all.filter((i) => inBrief.includes(i.yahoo));
+  assert.deepEqual(rows.filter((i) => !i.changeFromBars).map((i) => i.symbol), []);
+  for (const symbol of ['NSE:NIFTY', 'BSE:SENSEX', 'NSE:BANKNIFTY', 'SSEC', 'SZCOMP', 'HSI']) {
+    assert.equal(all.find((i) => i.symbol === symbol).changeFromBars, true, symbol);
+  }
+  assert.deepEqual(all.filter((i) => i.changeFromBars && i.yahoo.endsWith('=X')), [], 'daily closes of currencies are wrong');
 });
 
 test('sectors and companies cover India and the US, and foreign share prices name their currency', () => {

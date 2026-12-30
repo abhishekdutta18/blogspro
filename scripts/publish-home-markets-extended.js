@@ -12,28 +12,14 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INTRADAY, fetchHistories, sessionChange } from './lib/market-edition/market-data.js';
+import { INTRADAY, fetchHistories } from './lib/market-edition/market-data.js';
 import { computeTrend } from './lib/market-edition/market-trends.js';
-import { DAILY_BARS, FIVE_DAY_BARS, HOME_INSTRUMENTS, isCurrency, sessionQuote } from './lib/market-edition/home-markets.js';
+import { DAILY_BARS, FIVE_DAY_BARS, HOME_INSTRUMENTS, isCurrency, measuredQuote } from './lib/market-edition/home-markets.js';
 import { GROUPS, WIDER_INSTRUMENTS } from './lib/market-edition/home-universe.js';
 import { selectDue } from './lib/market-edition/home-markets-schedule.js';
 import { buildExtendedFile, fetchQuotesInBatches, DEFAULT_CONCURRENCY, DEFAULT_PAUSE_MS } from './lib/market-edition/home-markets-extended.js';
 import { readJsonFile, writeJsonAtomically } from './lib/json-file.js';
 import { outPath } from './publish-home-markets.js';
-
-/**
- * The session's quote, its change taken from the daily bars where Yahoo's previous close is wrong (`changeFromBars`).
- * If that request fails the quote counts as failed, so the previous row stays rather than a wrong move going out; if
- * Yahoo has no earlier session (it happens for some NSE sector indices) the price shows with its change unknown.
- */
-function measuredQuote(instrument, intraday, daily, recent) {
-  if (!intraday.ok) return intraday;
-  const quote = sessionQuote(intraday, daily, recent);
-  if (!instrument.changeFromBars) return quote;
-  if (!daily?.ok) return { ok: false };
-  const { prevClose, change, changePct } = sessionChange(quote, daily.bars, 1);
-  return { ...quote, prevClose, change, changePct };
-}
 
 /** Fresh session quotes (Map of homepage symbol to quote) for `due`, with earlier bars for any between sessions. */
 async function fetchDue(due, { fetchImpl, concurrency, pauseMs }) {

@@ -7,6 +7,7 @@
  * `symbol` is the homepage label (letters and digits only, what frontend/src/lib/markets.js accepts),
  * `yahoo` the chart-API symbol, `style` a display style of home-markets.js, `region` a REGIONS key,
  * `hours` a MARKET_HOURS key of home-markets-schedule.js. Grain and softs futures are quoted in US cents.
+ * `changeFromBars` measures the day's move from daily bars (home-markets.js); CSI 300 has only one, so it keeps Yahoo's.
  * Every Yahoo symbol was checked against the live endpoint before it was added; ^TOPX (Topix) returned 404
  * and TON-USD had an unreliable previous close, so neither is here.
  */
@@ -38,10 +39,10 @@ export const EXTENDED_INSTRUMENTS = Object.freeze([
   { symbol: 'DJI', yahoo: '^DJI', name: 'Dow Jones', style: 'num', region: 'US', hours: 'US' },
   { symbol: 'RUT', yahoo: '^RUT', name: 'Russell 2000', style: 'num', region: 'US', hours: 'US' },
   { symbol: 'VIX', yahoo: '^VIX', name: 'VIX volatility', style: 'num', region: 'US', hours: 'US' },
-  { symbol: 'SSEC', yahoo: '000001.SS', name: 'Shanghai Composite', style: 'num', region: 'CN', hours: 'CN' },
-  { symbol: 'SZCOMP', yahoo: '399001.SZ', name: 'Shenzhen Component', style: 'num', region: 'CN', hours: 'CN' },
+  { symbol: 'SSEC', yahoo: '000001.SS', name: 'Shanghai Composite', style: 'num', region: 'CN', hours: 'CN', changeFromBars: true },
+  { symbol: 'SZCOMP', yahoo: '399001.SZ', name: 'Shenzhen Component', style: 'num', region: 'CN', hours: 'CN', changeFromBars: true },
   { symbol: 'CSI300', yahoo: '000300.SS', name: 'CSI 300', style: 'num', region: 'CN', hours: 'CN' },
-  { symbol: 'HSI', yahoo: '^HSI', name: 'Hang Seng', style: 'num', region: 'HK', hours: 'CN' },
+  { symbol: 'HSI', yahoo: '^HSI', name: 'Hang Seng', style: 'num', region: 'HK', hours: 'CN', changeFromBars: true },
   { symbol: 'DAX', yahoo: '^GDAXI', name: 'DAX', style: 'num', region: 'DE', hours: 'EU' },
   { symbol: 'FTSE', yahoo: '^FTSE', name: 'FTSE 100', style: 'num', region: 'UK', hours: 'EU' },
   { symbol: 'CAC40', yahoo: '^FCHI', name: 'CAC 40', style: 'num', region: 'FR', hours: 'EU' },

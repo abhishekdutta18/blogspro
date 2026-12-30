@@ -184,6 +184,9 @@ export const PERIODS = Object.freeze({
  */
 const BAR_CHANGE_GROUPS = new Set(['india', 'sectors']);
 
+/** Whether an instrument's change comes from its daily bars; its own `changeFromBars` overrides its group's. */
+export const measuresFromBars = (group, instrument) => instrument.changeFromBars ?? Boolean(group.changeFromBars || BAR_CHANGE_GROUPS.has(group.id));
+
 export const INTRADAY = 'interval=5m&range=1d'; // same quote fields as DAILY, plus today's 5-minute bars
 
 /** A timestamp's calendar date ("2026-12-02") in the exchange's timezone, falling back to UTC. */
@@ -345,9 +348,8 @@ async function mapPool(items, limit, run) {
 export async function fetchMarketSnapshot({
   fetchImpl = fetch, period = PERIODS.session, groups = INSTRUMENT_GROUPS, concurrency = Infinity,
 } = {}) {
-  const fromBars = (group, i) => i.changeFromBars ?? (group.changeFromBars || BAR_CHANGE_GROUPS.has(group.id));
   const jobs = groups.flatMap((group) => group.instruments.map((instrument) => ({ group, instrument })));
-  const quotes = await mapPool(jobs, concurrency, ({ group, instrument }) => (fromBars(group, instrument)
+  const quotes = await mapPool(jobs, concurrency, ({ group, instrument }) => (measuresFromBars(group, instrument)
     ? fetchQuote(instrument, fetchImpl, period.barsQuery, false, period.sessions)
     : fetchQuote(instrument, fetchImpl, period.query)));
   return groups.map((group) => ({ id: group.id, title: group.title, quotes: quotes.filter((_, k) => jobs[k].group === group) }));
