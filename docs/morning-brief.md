@@ -61,7 +61,6 @@ Four AI calls follow: three analysts (`view-board.js`) and one writer (`brief-wr
 
 ## Not solved yet
 
-- The BusinessLine feed has not been tested from the server.
 - There is no source for iron ore, coking coal or domestic steel prices, or for the RBI's forward book.
 - "Since the last brief" shows how sector calls did, but no long-run accuracy score is kept.
 - The page does not explain the gap between S&P 500 futures and the index.
