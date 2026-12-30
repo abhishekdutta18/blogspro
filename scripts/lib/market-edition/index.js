@@ -3,6 +3,7 @@
  * Order: live quotes, one-month histories and headlines (no AI), the view board (3 persona calls), then three
  * writer section calls (overview, news, view) for a ~3,500-word edition. About 6 AI calls per edition. The daily
  * strategy report (layout 'desk') makes one brief call instead of the three sections: ~900 words, 4 AI calls.
+ * The 08:00 brief is one call too (brief-writer.js): ~1,000 words, 4 AI calls.
  * The overview (or the daily brief) is required: without it the run throws EditionIncompleteError (with the snapshot attached) rather
  * than publish a data-only page, as the 25 Nov 2026 22:00 IST edition did. If the data fetches fail it throws too.
  * Missing news or view sections still publish, with headlines standing in.
@@ -11,8 +12,12 @@
 import { getEdition, resolveEdition } from './editions.js';
 import { fetchHistories, fetchMarketSnapshot, quotesBySymbol, snapshotToText } from './market-data.js';
 import { fetchHeadlines, NEWS_FEEDS } from './news-feed.js';
-import { MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, MORNING_TRENDS, morningFeeds, withSessionNotes } from './morning-markets.js';
+import { MORNING_GROUPS, MORNING_HEADLINES, MORNING_HISTORY, MORNING_TRENDS, morningEdition, morningFeeds, withSessionNotes } from './morning-markets.js';
 import { withTrends } from './market-trends.js';
+import { changesSince, changesToText } from './brief-state.js';
+import { writeBrief } from './brief-writer.js';
+import { upcomingEvents } from './event-calendar.js';
+import { readPreviousSnapshot } from './snapshot.js';
 import { fetchTaiwanFlows } from './taiwan-flows.js';
 import { fetchNseInternals, internalsToText } from './nse-internals.js';
 import { fetchFpiFlows, flowsToText } from './fpi-flows.js';
@@ -51,7 +56,7 @@ async function writeText(edition, args) {
   }
   // writeEdition reports section failures in its result; this catch is for anything unexpected (a prompt bug).
   try {
-    return { ...(await writeEdition(args)), desk: null };
+    return { ...(await (edition.openMarkets ? writeBrief : writeEdition)(args)), desk: null };
   } catch (error) {
     return { text: null, desk: null, replies: [{ section: 'overview', attempt: 0, error: `writer crashed: ${error.message}` }] };
   }
@@ -85,6 +90,14 @@ export function formatIst(date) {
 // Below this a piece is noticeably thin (a section failed or the model under-wrote); logged, still published.
 const MIN_EXPECTED_WORDS = 2500;
 const MIN_DESK_WORDS = 500;
+const MIN_BRIEF_WORDS = 700;
+const MAX_QUOTE_LEAD_MS = 15 * 60_000;
+
+/** When the prices were read: a quote can be a minute newer than the start of the run, and the header must not be older than it. */
+function pricedAt(markets, now) {
+  const latest = Math.max(...markets.flatMap((g) => g.quotes).map((q) => q.asOf).filter((t) => t <= now.getTime() + MAX_QUOTE_LEAD_MS), now.getTime());
+  return new Date(latest);
+}
 
 function countWords(...parts) {
   return parts.flat(Infinity).filter((p) => typeof p === 'string').join(' ').split(/\s+/).filter(Boolean).length;
@@ -97,7 +110,7 @@ function editionText(text) {
   return [
     text.summary, text.india, text.global, text.macro,
     (text.news || []).map((s) => s.analysis),
-    view ? [view.thesis, view.sectors.map((s) => s.reason), view.risks, view.watch] : [],
+    view ? [view.thesis, view.sectors.map((s) => [s.reason, s.invalidation]), view.risks, view.watch] : [],
   ];
 }
 
@@ -123,6 +136,8 @@ export function describeAttempts(attempts) {
 }
 
 const sectorNamesFrom = (markets) => markets.find((g) => g.id === 'sectors')?.quotes.filter((q) => q.ok).map((q) => q.name) || [];
+// Listed with the indices, but banks and IT are the two sectors a reader most expects a call on.
+const BRIEF_SECTORS = Object.freeze(['Nifty Bank', 'Nifty IT']);
 
 // The morning brief asks Yahoo for over 110 quotes: a few at a time, as the homepage jobs do.
 const MORNING_CONCURRENCY = 8;
@@ -142,10 +157,11 @@ function historyChoice(edition) {
  */
 export async function generateMarketEdition({
   askAI, env = process.env, now = new Date(), editionId, fetchImpl = fetch, extraContext = '', readBondsFile, render,
-  editorDesk = { review: groqReviewer(env) },
+  editorDesk = { review: groqReviewer(env) }, readPrevious = readPreviousSnapshot,
 }) {
-  const edition = (editionId && getEdition(editionId)) || resolveEdition(now);
-  const timeLabel = formatIst(now);
+  const chosen = (editionId && getEdition(editionId)) || resolveEdition(now);
+  const edition = chosen.openMarkets ? morningEdition(chosen, now.getTime()) : chosen;
+  let timeLabel = formatIst(now);
   console.log(`🗞️ [Edition] Building ${edition.label} for ${timeLabel}`);
 
   if (edition.layout === 'starter') {
@@ -184,6 +200,7 @@ export async function generateMarketEdition({
     openMarkets ? fetchHistories({ fetchImpl, instruments: MORNING_TRENDS, range: '1y', concurrency: TREND_CONCURRENCY }) : [],
   ]);
   const markets = [...withSessionNotes(withTrends(equities, yearly), now.getTime(), { taiwanFlows }), bondGroup];
+  if (openMarkets) timeLabel = formatIst(pricedAt(markets, now));
   if (internals) console.log(`📊 [Edition] NSE internals for session ${internals.session}`);
   if (fpi) console.log(`📊 [Edition] NSDL FPI flows reported ${fpi.reportingDate}`);
   const quotesOk = markets.reduce((n, g) => n + g.quotes.filter((q) => q.ok).length, 0);
@@ -196,16 +213,19 @@ export async function generateMarketEdition({
   const marketText = [snapshotToText(markets, now.getTime(), edition.period), internalsToText(internals), flowsToText(fpi), levelsText, extraContext]
     .filter(Boolean).join('\n\n');
   const board = await runViewBoard({ askAI, env, edition, marketText, headlinesText: headlinesToText(headlines) });
+  const previous = openMarkets ? readPrevious(edition.id, now.getTime()) : null;
+  const changes = changesSince(previous, { board, markets, internals });
   // The daily brief's framing follows its run time: pre-open at 08:30 IST, midday at 12:00 IST.
   const moment = deskMoment(now);
   const drafted = await writeText(edition, {
-    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, sectorNames: sectorNamesFrom(markets), moment, now,
+    askAI, env, edition, dateLabel: timeLabel, marketText, headlines, board, moment, now,
+    sectorNames: openMarkets ? [...BRIEF_SECTORS, ...sectorNamesFrom(markets)] : sectorNamesFrom(markets), previousText: changesToText(changes),
   });
   // Only finished text is edited: a failed overview or brief still stops the edition below.
   const written = drafted.text ? await editText(edition, drafted, { editorDesk, marketText, board }) : drafted;
   const { text, desk } = written;
   const snapshot = {
-    edition: edition.id, timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
+    edition: edition.id, at: now.toISOString(), timeLabel, text, board, markets, internals, fpi, headlines, histories, desk, replies: written.replies, editor: written.editor || null,
   };
   if (!text) {
     const failed = isDesk(edition) ? 'brief' : 'overview';
@@ -220,10 +240,12 @@ export async function generateMarketEdition({
   const parts = { markets, headlines, text, board, histories, period: edition.period, internals, fpi };
   const body = isDesk(edition) ? renderDeskBody({ ...parts, desk, moment }) : renderEditionBody(parts);
   // The morning brief carries far more data than the others, so its page puts it behind tabs; `final` stays plain.
-  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true, now: now.getTime() }) : body;
+  const pageBody = edition.openMarkets ? renderEditionBody({ ...parts, interactive: true, now: now.getTime(), changes, events: upcomingEvents(now) }) : body;
   const wordCount = countWords(isDesk(edition) ? deskWords(desk) : editionText(text));
   if (isDesk(edition) && wordCount < MIN_DESK_WORDS) {
     console.warn(`⚠️ [Edition] Daily brief only ${wordCount} words (expected ~900)`);
+  } else if (openMarkets) {
+    if (wordCount < MIN_BRIEF_WORDS) console.warn(`⚠️ [Edition] Morning brief only ${wordCount} words (expected ~1,000)`);
   } else if (!isDesk(edition) && wordCount < MIN_EXPECTED_WORDS) {
     console.warn(`⚠️ [Edition] Only ${wordCount} words (expected ~3,500): news ${text.news ? 'ok' : 'missing'}, view ${text.view ? 'ok' : 'missing'}`);
   }

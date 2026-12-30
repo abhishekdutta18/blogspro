@@ -68,7 +68,7 @@ export async function publishTrends({ outDir, fetchImpl = fetch, now = Date.now(
   const fresh = histories.flatMap(({ id, points }) => {
     const trend = computeTrend(points);
     if (!trend) return [];
-    const { range, ...shown } = trend; // the 52-week range is only drawn in the morning brief
+    const { range, average50, average200, ...shown } = trend; // the 52-week range and the averages' levels are only shown in the morning brief
     return [{ ...shown, symbol: id, week: round2(trend.week), month: round2(trend.month), ytd: round2(trend.ytd), fromHigh: round2(trend.fromHigh) }];
   });
   if (fresh.length === 0) return 0;

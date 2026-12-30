@@ -35,7 +35,7 @@ test('exactly one tab of each set starts selected and every id is unique', () =>
   const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
   assert.equal(new Set(ids).size, ids.length);
   assert.equal((html.match(/<svg/g) || []).length, 2);
-  assert.match(html, /<text class="tip"[^>]*>2 Dec: 102<\/text>/, 'values show on hover without a script');
+  assert.match(html, /<text class="tip"[^>]*>2 Dec: 102\.00<\/text>/, 'values show on hover without a script');
 });
 
 test('tiles carry the signed move as text, not only colour, and say when a quote is missing', () => {

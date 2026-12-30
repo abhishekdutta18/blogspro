@@ -79,9 +79,9 @@ test('CORE_DISPLAY names every core instrument once, in the same order, for the 
   assert.deepEqual(byGroup('rates'), ['US10Y']);
 });
 
-test('the homepage carries every instrument the morning brief quotes, apart from US index futures', () => {
+test('the homepage carries every instrument the morning brief quotes, apart from US index futures and the Nifty heavyweights', () => {
   const shown = new Set(all.map((i) => i.yahoo));
-  const missing = MORNING_GROUPS.flatMap((g) => g.instruments).map((i) => i.symbol).filter((s) => !shown.has(s));
+  const missing = MORNING_GROUPS.filter((g) => g.id !== 'india-stocks').flatMap((g) => g.instruments).map((i) => i.symbol).filter((s) => !shown.has(s));
   assert.deepEqual(missing, ['ES=F', 'NQ=F']);
 });
 

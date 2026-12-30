@@ -16,14 +16,14 @@ const OVERVIEW_GROUPS = Object.freeze(['asia', 'us-futures', 'global', 'europe',
 
 /** Tabs in reading order. A group listed nowhere falls into "Other", so new data is never silently dropped. */
 const REGIONS = Object.freeze([
-  { id: 'india', label: 'India', groups: ['india', 'sectors', 'india-adrs'] },
+  { id: 'india', label: 'India', groups: ['india', 'sectors', 'india-stocks', 'india-adrs'] },
   { id: 'asia', label: 'Asia', groups: ['asia', 'asia-depth', 'southeast-asia', 'asia-sectors', 'asia-stocks'] },
   { id: 'us', label: 'US', groups: ['us-futures', 'global', 'us-risk', 'us-credit', 'us-sectors', 'us-stocks'] },
   { id: 'europe', label: 'Europe', groups: ['europe', 'europe-sectors', 'europe-stocks'] },
   { id: 'fx', label: 'FX & commodities', groups: ['fx', 'macro'] },
 ].map(Object.freeze));
 
-const TILE_GROUPS = new Set(['sectors', 'india-adrs', 'asia-depth', 'southeast-asia', 'asia-sectors', 'asia-stocks', 'us-sectors', 'us-stocks', 'europe-sectors', 'europe-stocks']);
+const TILE_GROUPS = new Set(['sectors', 'india-stocks', 'india-adrs', 'asia-depth', 'southeast-asia', 'asia-sectors', 'asia-stocks', 'us-sectors', 'us-stocks', 'europe-sectors', 'europe-stocks']);
 
 // Day moves in % at which a tile takes the next deeper shade. Fixed, so the same shade means the same move everywhere.
 const HEAT_STEPS = Object.freeze([0.5, 1, 2]);

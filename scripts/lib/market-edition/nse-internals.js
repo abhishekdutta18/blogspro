@@ -233,6 +233,10 @@ function futuresLine(who, f, previousSession) {
   return `- ${who} index futures: net ${side} ${COUNT.format(Math.abs(f.net))} contracts (long ${longShare}% of positions)${change}`;
 }
 
+/** True when the session was also the nearest option expiry: settlement then distorts delivery and open interest. */
+const isExpirySession = (internals) => Boolean(internals.pcr?.expiry) && internals.pcr.expiry === internals.session;
+const EXPIRY_NOTE = 'Expiry session: settlement and lapsed contracts distort delivery and open-interest changes, so they do not show conviction.';
+
 /** The internals as a MARKET DATA block the writer may cite, or '' when there are none. */
 export function internalsToText(internals) {
   if (!internals) return '';
@@ -247,7 +251,9 @@ export function internalsToText(internals) {
     lines.push(`- Delivery ${delivery.pct.toFixed(2)}% of traded value${before}`);
   }
   for (const who of PARTICIPANTS) if (futures?.[who]) lines.push(futuresLine(who, futures[who], previousSession));
-  if (pcr?.near !== null && pcr?.near !== undefined) {
+  if (isExpirySession(internals)) {
+    lines.push(`- ${EXPIRY_NOTE}`);
+  } else if (pcr?.near !== null && pcr?.near !== undefined) {
     const all = pcr.all !== null ? `, ${pcr.all.toFixed(2)} across all expiries` : '';
     lines.push(`- Nifty put-call ratio (open interest): ${pcr.near.toFixed(2)} for the ${dayLabel(pcr.expiry)} expiry${all}`);
   }
@@ -279,6 +285,7 @@ export function internalsRows(internals) {
   if (pcr?.near !== null && pcr?.near !== undefined) {
     rows.push(['Nifty put-call ratio (OI)', `${pcr.near.toFixed(2)} for ${dayLabel(pcr.expiry)} expiry${pcr.all !== null ? `, ${pcr.all.toFixed(2)} all expiries` : ''}`]);
   }
+  if (rows.length > 0 && isExpirySession(internals)) rows.push(['Note', EXPIRY_NOTE]);
   return rows;
 }
 

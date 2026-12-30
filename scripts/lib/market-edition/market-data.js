@@ -26,7 +26,7 @@ export const INSTRUMENT_GROUPS = Object.freeze([
     id: 'sectors',
     title: 'NSE sectors',
     instruments: [
-      { symbol: '^CNXFIN', name: 'Financials', exchange: 'NSE' },
+      { symbol: 'NIFTY_FIN_SERVICE.NS', name: 'Financials', exchange: 'NSE', unit: 'points' },
       { symbol: '^CNXPSUBANK', name: 'PSU Bank', exchange: 'NSE' },
       { symbol: '^CNXAUTO', name: 'Auto', exchange: 'NSE' },
       { symbol: '^CNXPHARMA', name: 'Pharma', exchange: 'NSE' },

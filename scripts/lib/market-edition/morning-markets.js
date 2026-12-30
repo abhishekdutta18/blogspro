@@ -10,8 +10,8 @@
  */
 import { exchangeStatus } from './exchange-calendar.js';
 import {
-  ASIA_DEPTH_GROUP, ASIA_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, EUROPE_GROUP, EUROPE_SECTORS_GROUP,
-  EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP, SOUTHEAST_ASIA_GROUP, US_CREDIT_GROUP, US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
+  ALUMINIUM, ASIA_DEPTH_GROUP, ASIA_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, EUROPE_GROUP, EUROPE_SECTORS_GROUP,
+  EUROPE_STOCKS_GROUP, FX_GROUP, INDIA_ADR_GROUP, INDIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP, US_CREDIT_GROUP, US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP,
 } from './global-depth.js';
 import { HISTORY_INSTRUMENTS, INSTRUMENT_GROUPS, fixed, marketStatus, moveText } from './market-data.js';
 import { taiwanFlowsNote } from './taiwan-flows.js';
@@ -32,6 +32,7 @@ const MOVED_SYMBOLS = new Set([ASIA_GROUP, EUROPE_GROUP].flatMap((g) => g.instru
 const EXTRA_COMMODITIES = Object.freeze([
   { symbol: 'CL=F', name: 'WTI crude', unit: 'USD per barrel' },
   { symbol: 'HG=F', name: 'Copper', unit: 'USD per pound' },
+  ALUMINIUM,
 ].map(Object.freeze));
 
 /** A shared group as the brief shows it: Asia and Europe have their own groups, leaving "global" with the US indices. */
@@ -46,7 +47,7 @@ export const MORNING_GROUPS = Object.freeze([
   ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP,
   US_FUTURES_GROUP, sharedGroup('global'), US_RISK_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, US_CREDIT_GROUP, INDIA_ADR_GROUP,
   EUROPE_GROUP, EUROPE_SECTORS_GROUP, EUROPE_STOCKS_GROUP,
-  sharedGroup('india'), sharedGroup('sectors'), FX_GROUP, sharedGroup('macro'),
+  sharedGroup('india'), sharedGroup('sectors'), INDIA_STOCKS_GROUP, FX_GROUP, sharedGroup('macro'),
 ]);
 
 /** One-month charts: a benchmark for each region the brief covers. */
@@ -63,6 +64,7 @@ const TREND_SYMBOLS = Object.freeze([
 ]);
 export const MORNING_TRENDS = Object.freeze(MORNING_GROUPS.flatMap((g) => g.instruments).filter((i) => TREND_SYMBOLS.includes(i.symbol)));
 
+const INR_PRICE = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const CLOCK_IST = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 /**
@@ -82,7 +84,7 @@ export function sessionNotes(group, now) {
   ].filter(Boolean);
 }
 
-const RANKED_GROUPS = new Set([ASIA_SECTORS_GROUP, EUROPE_SECTORS_GROUP, ASIA_STOCKS_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP, EUROPE_STOCKS_GROUP].map((g) => g.id));
+const RANKED_GROUPS = new Set([ASIA_SECTORS_GROUP, EUROPE_SECTORS_GROUP, ASIA_STOCKS_GROUP, US_SECTORS_GROUP, US_STOCKS_GROUP, INDIA_ADR_GROUP, INDIA_STOCKS_GROUP, EUROPE_STOCKS_GROUP].map((g) => g.id));
 
 /** "4 of 11 rose. Strongest: US Energy +1.26%. Weakest: US Communication Services -1.16%." or null. */
 export function moversNote(group) {
@@ -103,12 +105,48 @@ export function usRiskNotes(groups) {
   ].filter(Boolean);
 }
 
+const FUTURES_NOTE = 'Front-month futures trade above the index by the cost of carry: read their move from their own previous close, not the gap to the index.';
+
+const RANGED_SYMBOLS = Object.freeze(['^NSEI', '^NSEBANK']);
+
+/** Where each main Indian index stands inside its session's range: a reversal does not show in the change from the last close. */
+export function indiaRangeNotes(group) {
+  return group.quotes
+    .filter((q) => q.ok && RANGED_SYMBOLS.includes(q.symbol) && q.dayHigh > q.dayLow && q.prevClose > 0)
+    .map((q) => {
+      const from = (level) => { const move = (level / q.prevClose - 1) * 100; return `${move > 0 ? '+' : ''}${fixed(move)}%`; };
+      return `${q.name} session range: high ${fixed(q.dayHigh)} (${from(q.dayHigh)}), low ${fixed(q.dayLow)} (${from(q.dayLow)}); last is ${fixed(q.dayHigh - q.price, 0)} points below the high.`;
+    });
+}
+
+/** Brent in rupees: what an Indian refiner pays moves with both the barrel and the dollar. */
+export function rupeeCrudeNote(group) {
+  const [brent, rupee] = ['BZ=F', 'USDINR=X'].map((symbol) => group.quotes.find((q) => q.ok && q.symbol === symbol && Number.isFinite(q.changePct)));
+  if (!brent || !rupee) return null;
+  const move = ((1 + brent.changePct / 100) * (1 + rupee.changePct / 100) - 1) * 100;
+  return `Brent in rupees: ₹${INR_PRICE.format(brent.price * rupee.price)} a barrel (${move > 0 ? '+' : ''}${fixed(move)}% after the move in USD/INR).`;
+}
+
+/** The morning edition as it applies at `now`: the pre-open framing is wrong once the NSE is trading. */
+export function morningEdition(edition, now) {
+  if (exchangeStatus('NSE', now).state !== 'open') return edition;
+  return {
+    ...edition,
+    label: 'Market brief',
+    focus: 'Written while India is trading. Lead with India\'s session so far and which sectors and heavyweights drive it, then what the finished Asian ' +
+      'sessions, live European trade and US index futures add. Use the longer view (week, month, year) to say whether a move extends or breaks a trend.',
+  };
+}
+
 /** The groups with their notes (shown on the page and in the prompt); a group without any is returned as it is. */
 export function withSessionNotes(groups, now, { taiwanFlows = null } = {}) {
   const notesFor = (group) => {
     if (group.id === ASIA_GROUP.id) return sessionNotes(group, now);
     if (group.id === ASIA_DEPTH_GROUP.id) return [taiwanFlowsNote(taiwanFlows)];
     if (group.id === US_RISK_GROUP.id) return usRiskNotes(groups);
+    if (group.id === US_FUTURES_GROUP.id) return [FUTURES_NOTE];
+    if (group.id === 'india') return indiaRangeNotes(group);
+    if (group.id === 'macro') return [rupeeCrudeNote(group)];
     return RANKED_GROUPS.has(group.id) ? [moversNote(group)] : [];
   };
   return groups.map((group) => {

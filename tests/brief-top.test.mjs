@@ -23,11 +23,26 @@ test('the tape shows only the drivers that loaded, with their session, and does 
   assert.doesNotMatch(html, /Brent/);
 });
 
-test('the verdict gives the stance, every vote and three opening sentences, escaped', () => {
+test('the verdict gives the stance and every vote, escaped, and repeats no sentence from the commentary', () => {
   const html = renderBriefTop({ markets, text, board, now: EIGHT });
   assert.match(html, /cautious/);
   assert.match(html, /Macro &lt;b&gt;.*cautious 4\/5/);
-  assert.match(html, /<li>Nifty fell 1\.2% to 25,819\.4\.<\/li><li>Asia is mixed\.<\/li><li>Oil slipped\.<\/li>/);
+  for (const [first] of [text.india, text.global, text.macro]) assert.ok(!html.includes(firstSentence(first)));
+});
+
+test('the verdict prints the Nifty averages, what changed and the next dated events, and drops "Before the bell" once India trades', () => {
+  const nifty = { ...live('^NSEI', 'Nifty 50'), price: 25129.1, trend: { average50: 24895.4, average200: 24027.2 } };
+  const facts = {
+    markets: [{ id: 'india', title: 'India', quotes: [nifty] }], text, board,
+    changes: { since: 'Tue 29 Dec', lines: ['Stance <moved>'] },
+    events: [{ event: 'US Fed meeting minutes', at: new Date('2026-12-30T19:00:00Z'), date: '2026-12-31', time: '00:30 IST' }],
+  };
+  const early = renderBriefTop({ ...facts, now: EIGHT });
+  assert.match(early, /Before the bell/);
+  assert.match(early, /last 25,129, 50-day average 24,895, 200-day average 24,027/);
+  assert.match(early, /Since Tue 29 Dec:<\/strong> Stance &lt;moved&gt;/);
+  assert.match(early, /Tomorrow 00:30 IST: US Fed meeting minutes/);
+  assert.match(renderBriefTop({ ...facts, now: Date.UTC(2026, 11, 30, 9, 2) }), /At a glance/);
 });
 
 test('a decimal or an abbreviation does not end the first sentence', () => {

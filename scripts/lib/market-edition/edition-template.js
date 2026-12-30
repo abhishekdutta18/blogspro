@@ -8,6 +8,7 @@ import { DETAIL_GROUP_IDS } from './global-depth.js';
 import { PERIODS, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
+import { STANCES } from './view-board.js';
 import { BRIEF_TOP_STYLES, firstSentence, renderBriefTop } from './brief-top.js';
 import { EXPLORER_STYLES, renderMarketExplorer } from './market-explorer.js';
 import { escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
@@ -72,8 +73,9 @@ function storyItem(story) {
 
 function sectorCalls(sectors = []) {
   if (sectors.length === 0) return '';
-  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(s.call)}</span></td><td>${escapeHtml(s.reason)}</td></tr>`).join('');
-  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const tested = sectors.some((s) => s.invalidation);
+  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(s.call)}</span></td><td>${escapeHtml(s.reason)}</td>${tested ? `<td>${escapeHtml(s.invalidation || '')}</td>` : ''}</tr>`).join('');
+  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th>${tested ? '<th scope="col">Wrong if</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function boardDetails(board) {
@@ -83,10 +85,16 @@ function boardDetails(board) {
   return `<details><summary>How the analyst board voted</summary><ul class="board">${items}</ul></details>`;
 }
 
+/** "2 cautious, 1 neutral": the votes themselves, since a one-word summary of a split board misleads. */
+export function voteTally(takes = []) {
+  return STANCES.map((stance) => [takes.filter((t) => t.stance === stance).length, stance])
+    .filter(([count]) => count > 0).sort(([a], [b]) => b - a).map(([count, stance]) => `${count} ${stance}`).join(', ');
+}
+
 function viewSection(view, board, id) {
   const consensus = board?.consensus;
   const badge = consensus
-    ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst board ${escapeHtml(consensus.agreement)} (${consensus.voters} of 3 views)</p>`
+    ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst votes: ${escapeHtml(voteTally(board.takes))}</p>`
     : '';
   if (!badge && !view) return '';
   const risks = view?.risks?.length ? `<h3 class="sub">What would change our view</h3>${paragraphs(view.risks)}` : '';
@@ -117,7 +125,7 @@ const missingNote = (text) => (text ? '' : '<p class="note">Commentary is unavai
  * The 08:00 brief's page: the tape and verdict first (brief-top.js), then all the market data behind region tabs
  * (market-explorer.js). It needs this page's CSS, so the stored copy of the edition uses the plain body instead.
  */
-function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now }) {
+function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events }) {
   const content = [
     section('Markets', renderMarketExplorer({ markets, histories, period, internals, fpi, now }), 'markets'),
     section('What happened', whatHappened(text, skimmable), 'recap'),
@@ -126,12 +134,12 @@ function interactiveBody({ markets, headlines, text, board, histories, period, i
     section('What to watch', bullets(text?.view?.watch), 'watch'),
   ];
   const sections = BRIEF_SECTIONS.filter((_, i) => content[i]);
-  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections }), ...content].join('\n');
+  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections, changes, events }), ...content].join('\n');
 }
 
 /** The article body (everything below the header); also stored as the edition's content unless `interactive`. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now }) {
-  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now });
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now, changes = null, events = [] }) {
+  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events });
   const { lead, detail } = plainMarkets({ markets, histories, period, internals, fpi });
   return [
     missingNote(text),

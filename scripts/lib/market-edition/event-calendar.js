@@ -86,10 +86,15 @@ function listEvents(list, { kind, idPrefix, event, eastern }) {
   }));
 }
 
+// The Fed publishes a meeting's minutes three weeks after its decision, at 14:00 US Eastern. A holiday can shift the day.
+const FOMC_MINUTES_DAYS = 21;
+const fomcMinutes = () => ({ ...FOMC, dates: FOMC.dates.map((date) => addDays(date, FOMC_MINUTES_DAYS)) });
+
 const ALL_LISTED = () => [
   ...holidayEvents(),
   ...listEvents(RBI_MPC, { kind: 'rbi', idPrefix: 'rbi', event: 'RBI monetary policy decision' }),
   ...listEvents(FOMC, { kind: 'fomc', idPrefix: 'fomc', event: 'US Fed (FOMC) rate decision', eastern: true }),
+  ...listEvents(fomcMinutes(), { kind: 'fomc', idPrefix: 'fomc-minutes', event: 'US Fed meeting minutes', eastern: true }),
   ...listEvents(BLS_JOBS, { kind: 'bls', idPrefix: 'bls-jobs', event: 'US jobs report (nonfarm payrolls)', eastern: true }),
   ...listEvents(BLS_CPI, { kind: 'bls', idPrefix: 'bls-cpi', event: 'US CPI inflation', eastern: true }),
 ];

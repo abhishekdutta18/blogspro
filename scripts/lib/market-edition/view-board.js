@@ -13,17 +13,17 @@ export const PERSONAS = Object.freeze([
   {
     id: 'momentum',
     name: 'Momentum strategist',
-    brief: 'You trade price action and trend. Judge whether momentum and breadth support adding risk today.',
+    brief: 'You judge only price action: trend against the 50- and 200-day averages, breadth, and relative strength against other markets. Ignore the macro story.',
   },
   {
     id: 'risk',
     name: 'Risk manager',
-    brief: 'You look for what can go wrong: volatility, stretched valuations, event risk, currency and oil shocks.',
+    brief: 'You judge only what a holder could lose and what protection costs: implied volatility, positioning, event risk and crowding. Say whether to hedge, and why.',
   },
   {
     id: 'macro',
     name: 'Macro economist',
-    brief: 'You read rates, the dollar, commodities, central-bank policy and fund flows, and what they mean for Indian equities.',
+    brief: 'You judge only rates, the dollar, crude in rupees, central-bank policy and fund flows, and what they mean for Indian equities. Ignore the chart.',
   },
 ]);
 
@@ -35,7 +35,7 @@ export function personaPrompt(persona, { edition, marketText, headlinesText }) {
     `MARKET DATA (the only figures you may cite):\n${marketText}`,
     `HEADLINES:\n${headlinesText || 'No headlines available.'}`,
     'Quotes are marked live or closed; a closed market is not trading now. USD/INR falling means a stronger rupee.',
-    'Give your stance on Indian equities for the next session.',
+    'Give your stance on Indian equities for the next session from your own evidence, even if you expect the others to disagree. The last point must be an action: what you would do, and the level or event that would change your mind.',
     `Reply with JSON only: {"stance": one of ${JSON.stringify(STANCES)}, "conviction": 1-5, "points": [2-3 short reasons citing the data above]}`,
   ].join('\n\n');
 }

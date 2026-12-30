@@ -166,7 +166,7 @@ export const INDIA_HOME_GROUP = Object.freeze({
   instruments: freeze([
     { symbol: '^INDIAVIX', name: 'India VIX', exchange: 'NSE', home: home('INDIAVIX', 'indices', 'IN') },
     { symbol: '^CNXIT', name: 'Nifty IT', exchange: 'NSE', home: home('CNXIT', 'sectors', 'IN') },
-    { symbol: '^CNXFIN', name: 'Nifty Financial Services', exchange: 'NSE', home: home('CNXFIN', 'sectors', 'IN') },
+    { symbol: 'NIFTY_FIN_SERVICE.NS', name: 'Nifty Financial Services', exchange: 'NSE', unit: 'points', home: home('CNXFIN', 'sectors', 'IN') },
     { symbol: '^CNXPSUBANK', name: 'Nifty PSU Bank', exchange: 'NSE', home: home('CNXPSUBANK', 'sectors', 'IN') },
     { symbol: '^CNXAUTO', name: 'Nifty Auto', exchange: 'NSE', home: home('CNXAUTO', 'sectors', 'IN') },
     { symbol: '^CNXPHARMA', name: 'Nifty Pharma', exchange: 'NSE', home: home('CNXPHARMA', 'sectors', 'IN') },
@@ -237,6 +237,10 @@ export const US_CREDIT_GROUP = Object.freeze({
   ]),
 });
 
+/** Shared with the brief's commodities: an input for Indian metal shares beside copper. */
+export const ALUMINIUM = Object.freeze({ symbol: 'ALI=F', name: 'Aluminium', unit: 'USD per tonne', home: home('ALUMINIUM', 'commodities', 'GLOBAL') });
+const METALS_HOME_GROUP = Object.freeze({ id: 'metals-home', title: 'Commodities', instruments: freeze([ALUMINIUM]) });
+
 /** The rest of the US curve for the homepage, which already has the 10-year; the brief's bond group carries all four. */
 export const US_YIELDS_HOME_GROUP = Object.freeze({
   id: 'us-yields-home',
@@ -248,16 +252,30 @@ export const US_YIELDS_HOME_GROUP = Object.freeze({
   ]),
 });
 
+const nse = (symbol, name) => ({ symbol: `${symbol}.NS`, name, exchange: 'NSE', unit: 'INR' });
+
+/** The shares that move the Nifty and its bank, metal, energy and IT indices, so a sector's move can be explained by its members. Brief only: the homepage table is kept short. */
+export const INDIA_STOCKS_GROUP = Object.freeze({
+  id: 'india-stocks',
+  title: 'India: index heavyweights (INR)',
+  instruments: freeze([
+    nse('HDFCBANK', 'HDFC Bank'), nse('ICICIBANK', 'ICICI Bank'), nse('SBIN', 'State Bank of India'),
+    nse('TCS', 'TCS'), nse('INFY', 'Infosys'),
+    nse('RELIANCE', 'Reliance Industries'), nse('ONGC', 'ONGC'), nse('NTPC', 'NTPC'), nse('BPCL', 'BPCL'),
+    nse('TATASTEEL', 'Tata Steel'), nse('JSWSTEEL', 'JSW Steel'), nse('HINDALCO', 'Hindalco'), nse('VEDL', 'Vedanta'),
+  ]),
+});
+
 /** Groups that back up a headline table: the brief prints them after its commentary, so readers reach the analysis first. */
 export const DETAIL_GROUP_IDS = Object.freeze(new Set([
   ASIA_DEPTH_GROUP, ASIA_SECTORS_GROUP, ASIA_STOCKS_GROUP, SOUTHEAST_ASIA_GROUP, US_RISK_GROUP, US_SECTORS_GROUP,
-  US_STOCKS_GROUP, US_CREDIT_GROUP, INDIA_ADR_GROUP, EUROPE_SECTORS_GROUP, EUROPE_STOCKS_GROUP,
+  US_STOCKS_GROUP, US_CREDIT_GROUP, INDIA_ADR_GROUP, INDIA_STOCKS_GROUP, EUROPE_SECTORS_GROUP, EUROPE_STOCKS_GROUP,
 ].map((group) => group.id)));
 
 const HOME_GROUPS = Object.freeze([
   INDIA_HOME_GROUP, INDIA_ADR_GROUP, ASIA_GROUP, ASIA_DEPTH_GROUP, ASIA_STOCKS_GROUP, US_RISK_GROUP, US_SECTORS_GROUP,
   US_STOCKS_GROUP, EUROPE_GROUP, EUROPE_STOCKS_GROUP, FX_GROUP,
-  ASIA_SECTORS_GROUP, SOUTHEAST_ASIA_GROUP, EUROPE_SECTORS_GROUP, US_CREDIT_GROUP, US_YIELDS_HOME_GROUP,
+  ASIA_SECTORS_GROUP, SOUTHEAST_ASIA_GROUP, EUROPE_SECTORS_GROUP, US_CREDIT_GROUP, US_YIELDS_HOME_GROUP, METALS_HOME_GROUP,
 ]);
 
 // home-markets-schedule.js trading windows by region. The ADRs are Indian companies but trade New York hours.
@@ -271,7 +289,7 @@ function homeStyle(instrument) {
 }
 
 function homeHours(instrument) {
-  if (instrument.home.group === 'fx') return 'WEEK';
+  if (['fx', 'commodities'].includes(instrument.home.group)) return 'WEEK';
   return instrument.exchange === 'NYSE' ? 'US' : HOURS_BY_REGION[instrument.home.region];
 }
 

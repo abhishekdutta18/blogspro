@@ -32,7 +32,7 @@ const REASON_MAX = 200;
  * calls, and the news items' own titles and summaries (feed text, not ours) are never offered.
  */
 const PROSE_PATHS = Object.freeze({
-  edition: ['title', 'summary', 'india.*', 'global.*', 'macro.*', 'news.*.analysis', 'view.thesis.*', 'view.sectors.*.reason', 'view.risks.*', 'view.watch.*'],
+  edition: ['title', 'summary', 'india.*', 'global.*', 'macro.*', 'news.*.analysis', 'view.thesis.*', 'view.sectors.*.reason', 'view.sectors.*.invalidation', 'view.risks.*', 'view.watch.*'],
   desk: ['title', 'call', 'recap.*', 'sectors.*.reason', 'ideas.*.title', 'ideas.*.thesis', 'ideas.*.invalidation', 'calendar.*.why', 'stories.*.why'],
 });
 

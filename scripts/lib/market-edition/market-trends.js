@@ -30,7 +30,7 @@ function monthBefore(ms) {
 }
 
 /**
- * { week, month, ytd, fromHigh (percent), range (0 at the 52-week closing low, 100 at the high), above50, above200, asOf } from daily closes in time order, or null when the
+ * { week, month, ytd, fromHigh (percent), range (0 at the 52-week closing low, 100 at the high), average50, average200, above50, above200, asOf } from daily closes in time order, or null when the
  * series is too short or broken. A figure whose starting close is missing is null.
  */
 export function computeTrend(points) {
@@ -39,6 +39,7 @@ export function computeTrend(points) {
   const last = points.at(-1);
   const closes = points.map((p) => p.close);
   const [low, high] = [Math.min(...closes), Math.max(...closes)];
+  const [average50, average200] = [50, 200].map((days) => average(points.slice(-days)));
   const yearStart = Date.UTC(new Date(last.t).getUTCFullYear(), 0, 1);
   return {
     week: changeSince(points, last, last.t - WEEK_DAYS * DAY_MS),
@@ -46,8 +47,10 @@ export function computeTrend(points) {
     ytd: changeSince(points, last, yearStart - 1),
     fromHigh: pct(last.close, high),
     range: high > low ? ((last.close - low) / (high - low)) * 100 : null,
-    above50: last.close > average(points.slice(-50)),
-    above200: last.close > average(points.slice(-200)),
+    average50,
+    average200,
+    above50: last.close > average50,
+    above200: last.close > average200,
     asOf: last.t,
   };
 }
@@ -84,6 +87,6 @@ export function trendText(trend) {
   return [
     ['1 week', trend.week], ['1 month', trend.month], ['year to date', trend.ytd],
   ].filter(([, value]) => Number.isFinite(value)).map(([label, value]) => `${label} ${signedPct(value, 1)}`)
-    .concat(high === 0 ? 'at its 52-week closing high' : `${high.toFixed(1)}% below its 52-week closing high`, `50- and 200-day averages: ${averagesText(trend)}`)
+    .concat(high === 0 ? 'at its 52-week closing high' : `${high.toFixed(1)}% below its 52-week closing high`, `50- and 200-day averages: ${averagesText(trend)} (${trend.average50.toFixed(2)} and ${trend.average200.toFixed(2)})`)
     .join(', ');
 }
