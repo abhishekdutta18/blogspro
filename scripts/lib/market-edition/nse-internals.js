@@ -225,12 +225,22 @@ function dayLabel(iso, { year = false } = {}) {
   return year ? `${label} ${d.getUTCFullYear()}` : label;
 }
 
+const sideOf = (net) => (net >= 0 ? 'long' : 'short');
+
+/** How the net position moved, in words: writers read "net long position down 5,396" beside a net short as the short shrinking. */
+function futuresChange({ net, change }, previousSession) {
+  if (change === null || !previousSession) return '';
+  const day = dayLabel(previousSession);
+  if (change === 0) return `; unchanged since ${day}`;
+  const before = net - change;
+  if (sideOf(before) !== sideOf(net)) return `; it was net ${sideOf(before)} ${COUNT.format(Math.abs(before))} on ${day}`;
+  const verb = Math.abs(net) > Math.abs(before) ? 'widened' : 'narrowed';
+  return `; the net ${sideOf(net)} ${verb} by ${COUNT.format(Math.abs(change))} contracts from ${COUNT.format(Math.abs(before))} on ${day}`;
+}
+
 function futuresLine(who, f, previousSession) {
-  const side = f.net >= 0 ? 'long' : 'short';
   const longShare = Math.round((f.long / (f.long + f.short)) * 100);
-  const change = f.change === null || !previousSession ? '' :
-    `, net long position ${f.change >= 0 ? 'up' : 'down'} ${COUNT.format(Math.abs(f.change))} contracts since ${dayLabel(previousSession)}`;
-  return `- ${who} index futures: net ${side} ${COUNT.format(Math.abs(f.net))} contracts (long ${longShare}% of positions)${change}`;
+  return `- ${who} index futures: net ${sideOf(f.net)} ${COUNT.format(Math.abs(f.net))} contracts (long ${longShare}% of positions)${futuresChange(f, previousSession)}`;
 }
 
 /** True when the session was also the nearest option expiry: settlement then distorts delivery and open interest. */

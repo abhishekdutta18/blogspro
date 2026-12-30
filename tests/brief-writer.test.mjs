@@ -46,6 +46,23 @@ test('a sector call needs a way to be proved wrong, and figures that are in the 
   assert.equal(bad({ name: 'Unknown' }), null);
 });
 
+test('paragraphs the writer wrapped in objects are kept', () => { // the brief of 30 Dec 2026 lost both risks this way
+  const risksOf = (risks) => parseBrief(JSON.stringify(reply({ risks })), options).view.risks;
+  assert.deepEqual(risksOf([{ 'paragraph 1 of 2': 'Fed risk.' }, { 'paragraph 2 of 2': 'Support breaks.' }]), ['Fed risk.', 'Support breaks.']);
+  assert.deepEqual(risksOf([{ 'paragraph 1 of 2': 'Fed risk.', 'paragraph 2 of 2': 'Support breaks.' }]), ['Fed risk.', 'Support breaks.']);
+  assert.deepEqual(risksOf({ 'paragraph 1 of 2': 'Fed risk.', 'paragraph 2 of 2': 'Support breaks.' }), ['Fed risk.', 'Support breaks.']);
+  assert.deepEqual(risksOf(['Fed risk.', { text: 'Support breaks.' }]), ['Fed risk.', 'Support breaks.']);
+});
+
+test('a section that comes back in an unusable form is logged, not lost in silence', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.deepEqual(parseBrief(JSON.stringify(reply({ risks: [{ level: 24700, tags: ['a'] }] })), options).view.risks, []);
+  assert.match(warn.mock.calls.map((c) => c.arguments[0]).join(), /risks/);
+  warn.mock.resetCalls();
+  parseBrief(JSON.stringify(reply({ risks: [] })), options);
+  assert.equal(warn.mock.callCount(), 0);
+});
+
 test('the brief is one call that sees the calendar and the last brief, and is retried once when unusable', async () => {
   const prompts = [];
   const askAI = async (prompt) => { prompts.push(prompt); return prompts.length === 1 ? 'not json' : JSON.stringify(reply()); };

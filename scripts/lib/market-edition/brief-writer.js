@@ -111,7 +111,12 @@ function briefStories(items, headlines, dataText) {
 /** The brief as edition text, or null without a title, an India paragraph, a thesis or any usable sector call. */
 export function parseBrief(reply, { headlines = [], sectorNames = [], dataText = '', bands = new Map(), lenient = false } = {}) {
   const json = extractJson(reply, { repair: lenient });
-  const list = (key) => cleanList(json?.[key], { limit: SLOTS[key], max: MAX_PARAGRAPH_CHARS });
+  const list = (key) => {
+    const items = cleanList(json?.[key], { limit: SLOTS[key], max: MAX_PARAGRAPH_CHARS });
+    const isGiven = Array.isArray(json?.[key]) ? json[key].length > 0 : Boolean(json?.[key]);
+    if (isGiven && items.length === 0) console.warn(`⚠️ [Edition] Brief section "${key}" came back in an unusable form and was left out`);
+    return items;
+  };
   const title = cleanText(json?.title, 120);
   const [india, thesis] = [list('india'), list('thesis')];
   const sectors = briefSectors(json?.sectors, sectorNames, dataText, bands);

@@ -150,8 +150,19 @@ test('internalsToText names the session and states every figure, so the writer c
   assert.match(text, /^NSE market internals \(end of day, session Mon 30 Nov 2026\):/);
   assert.match(text, /Advances 1,234, declines 1,456, unchanged 78 \(advance\/decline ratio 0\.85\)/);
   assert.match(text, /Delivery 41\.23% of traded value \(38\.90% on Fri 27 Nov\)/);
-  assert.match(text, /FII index futures: net short 86,619 contracts \(long 24% of positions\), net long position down 6,619 contracts since Fri 27 Nov/);
-  assert.match(text, /DII index futures: net long 12,150 contracts \(long 56% of positions\), net long position up 7,150 contracts since Fri 27 Nov/);
+  assert.match(text, /FII index futures: net short 86,619 contracts \(long 24% of positions\); the net short widened by 6,619 contracts from 80,000 on Fri 27 Nov/);
+  assert.match(text, /DII index futures: net long 12,150 contracts \(long 56% of positions\); the net long widened by 7,150 contracts from 5,000 on Fri 27 Nov/);
   assert.match(text, /Nifty put-call ratio \(open interest\): 1\.50 for the Tue 1 Dec expiry, 1\.20 across all expiries/);
   assert.equal(internalsToText(null), '');
+});
+
+test('the futures line says in words which way the net position moved', () => {
+  const line = (net, change) => internalsToText({ session: '2026-12-30', previousSession: '2026-12-29', futures: { FII: { long: 22, short: 78, net, change } } });
+  // The brief of 30 Dec 2026 read "net long position down 5,396" as the short contracting.
+  assert.match(line(-90613, -5396), /net short 90,613 contracts .*; the net short widened by 5,396 contracts from 85,217 on Tue 29 Dec/);
+  assert.match(line(-85117, 1502), /; the net short narrowed by 1,502 contracts from 86,619 on Tue 29 Dec/);
+  assert.match(line(4000, -1000), /; the net long narrowed by 1,000 contracts from 5,000 on Tue 29 Dec/);
+  assert.match(line(2000, 5000), /net long 2,000 contracts .*; it was net short 3,000 on Tue 29 Dec/);
+  assert.match(line(-500, 0), /; unchanged since Tue 29 Dec/);
+  assert.match(line(-500, null), /% of positions\)$/);
 });
