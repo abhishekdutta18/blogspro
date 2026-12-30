@@ -210,7 +210,7 @@ const newsSearch = (source, titles, quota, exclude = '') => Object.freeze({
 
 // Publishers whose own feeds carry a summary, which Google News leaves out: only those stories can be explained.
 const DETAILED_FEEDS = Object.freeze([
-  { source: 'BusinessLine', url: 'https://www.thehindubusinessline.com/markets/feeder/default.rss', quota: 3 },
+  { source: 'BusinessLine', url: 'https://www.thehindubusinessline.com/markets/feeder/default.rss', quota: 3, section: '/markets/' }, // the feed also carries farm and company news
   { source: 'OilPrice.com', url: 'https://oilprice.com/rss/main', quota: 2, match: /\bcrude\b|\bbrent\b|oil prices?/i },
 ].map(Object.freeze));
 

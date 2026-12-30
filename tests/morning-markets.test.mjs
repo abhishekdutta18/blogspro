@@ -213,3 +213,20 @@ test('the detail tables follow the commentary, and the headline tables lead', ()
   assert.ok(at('What to watch') < at('Market detail') && at('Market detail') < body.indexOf('US sector table'));
   assert.ok(!renderEditionBody({ markets: [group('india', 'India')], headlines: [], text, board: null }).includes('Market detail'));
 });
+
+test("BusinessLine's places go only to stories from its markets section", async () => {
+  const now = ist(2026, 12, 30, 20);
+  const item = (path, title, minutesAgo) => `<item><title>${title}</title><description>Details of the story.</description><link>https://www.thehindubusinessline.com/${path}/article1.ece</link><pubDate>${new Date(now - minutesAgo * 60_000).toUTCString()}</pubDate></item>`;
+  const xml = `<rss><channel>${[
+    item('economy/agri-business/tilapia', 'Tilapia exports to US may get a boost', 5),
+    item('gold-rate-today/delhi', 'Gold rate today in Delhi and Mumbai', 10),
+    item('companies/markets/stake', 'Honasa to take control of Fang Oral', 15),
+    item('markets/sensex', 'Sensex falls 636 points on late selling', 60),
+    item('markets/forex/rupee', 'Rupee falls 5 paise against US dollar', 90),
+  ].join('')}</channel></rss>`;
+  const feeds = morningFeeds(now).filter((f) => f.source === 'BusinessLine');
+
+  const headlines = await fetchHeadlines({ feeds, now, fetchImpl: async () => new Response(xml) });
+
+  assert.deepEqual(headlines.map((h) => h.title), ['Sensex falls 636 points on late selling', 'Rupee falls 5 paise against US dollar']);
+});

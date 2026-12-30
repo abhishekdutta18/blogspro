@@ -121,6 +121,10 @@ export function mixHeadlines(results, { now = Date.now(), limit = MAX_ITEMS } = 
   return selectHeadlines([...reserved, ...general], { now, limit });
 }
 
+/** Whether a story belongs in the edition: its title fits `match` and its link is under `section`, where the feed sets them. */
+const isWanted = ({ match, section }, item) => (!match || match.test(item.title))
+  && (!section || Boolean(item.link && new URL(item.link).pathname.startsWith(section)));
+
 async function fetchFeed(feed, fetchImpl) {
   try {
     const res = await fetchImpl(feed.url, {
@@ -129,7 +133,7 @@ async function fetchFeed(feed, fetchImpl) {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const all = parseRss(await res.text(), feed.source, { aggregated: Boolean(feed.aggregated) });
-    const items = feed.match ? all.filter((i) => feed.match.test(i.title)) : all;
+    const items = all.filter((i) => isWanted(feed, i));
     if (items.length === 0) console.warn(`⚠️ [Edition] News feed returned no stories (${feed.source}).`);
     return items;
   } catch (error) {
@@ -138,7 +142,7 @@ async function fetchFeed(feed, fetchImpl) {
   }
 }
 
-/** The latest headlines from every feed (`quota`: see mixHeadlines; `match` keeps only titles it matches). An empty list means every feed failed. */
+/** The latest headlines from every feed (`quota`: see mixHeadlines; `match` keeps only titles it matches, `section` only links under that path). An empty list means every feed failed. */
 export async function fetchHeadlines({ fetchImpl = fetch, now = Date.now(), feeds = NEWS_FEEDS, limit = MAX_ITEMS } = {}) {
   const results = await Promise.all(feeds.map(async (feed) => ({ feed, items: await fetchFeed(feed, fetchImpl) })));
   return mixHeadlines(results, { now, limit });
