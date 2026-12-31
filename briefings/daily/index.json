@@ -1,5 +1,17 @@
 [
   {
+    "title": "Midday Indian Market Brief – Cautious Outlook",
+    "date": "2026-12-31",
+    "timestamp": 1798698799420,
+    "excerpt": "House stance remains cautious; focus on defensive positioning and watch for US Fed minutes later today.",
+    "fileName": "swarm-daily-1798698796770.html",
+    "type": "briefing",
+    "frequency": "daily",
+    "liveNews": null,
+    "edition": "daily",
+    "stance": "cautious"
+  },
+  {
     "title": "India pre‑open: Nifty at 1‑month low, volatility up",
     "date": "2026-12-31",
     "timestamp": 1798686191720,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "daily",
     "stance": "neutral"
-  },
-  {
-    "title": "India markets brace after US tech wobble, rupee holds steady",
-    "date": "2026-11-25",
-    "timestamp": 1795564894475,
-    "excerpt": "Indian equities retreated sharply on Monday as global tech stocks fell and financials slumped, while the rupee remained flat at 92.90 per dollar. Volatility rose and investors are likely to stay defensive ahead of key domestic and overseas data releases.",
-    "fileName": "swarm-daily-1795564893743.html",
-    "type": "briefing",
-    "frequency": "daily",
-    "liveNews": null,
-    "edition": "daily",
-    "stance": "cautious"
   }
 ]
