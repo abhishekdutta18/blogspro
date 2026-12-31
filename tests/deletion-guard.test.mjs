@@ -52,6 +52,46 @@ test('swapping whole sentences for a short phrase counts as deleting them; tight
   assert.equal(lost('The Nifty fell 0.6% as banks lagged.', 'fell 0.6%', 'fell 0.8%'), null);
 });
 
+test('a passage cannot be swapped for one of its own sentences', () => {
+  const [first, second] = [COUNTER.slice(0, COUNTER.indexOf(' That support')), 'That support could limit further falls.'];
+  const padded = `${second.slice(0, -1)} and may draw patient long-term investors back into the largest private banks.`;
+  assert.match(lost(`${first} ${padded}`, `${first} ${padded}`, padded), /drops/);
+  assert.match(lost(COUNTER, COUNTER, first), /drops/);
+});
+
+test('words one kept sentence uses do not vouch for another that was dropped', () => {
+  const text = 'The Nifty Bank index fell 1.2% today. The Nifty Bank index fell 3.4% this week.';
+  assert.match(lost(text, text, 'The Nifty Bank index fell 1.2% today.'), /drops/);
+  assert.equal(lost(text, text, 'The Nifty Bank index fell 1.2% today and 3.4% this week.'), null, 'merging keeps both');
+});
+
+test('a sentence cannot be swapped for a different one of similar length', () => {
+  assert.match(lost('Banks lagged. Cheaper crude would help Indian importers.', 'Cheaper crude would help Indian importers.', 'We stay cautious until breadth improves.'), /drops/);
+});
+
+test('leaving off the full stop or starting mid-sentence does not hide a dropped sentence', () => {
+  const swap = 'We stay cautious until breadth improves.';
+  assert.match(lost(COUNTER, 'That support could limit further falls', swap.slice(0, -1)), /drops/);
+  assert.match(lost(COUNTER, 'adding 4,120 crore. That support could limit further falls.', 'adding 4,120 crore. We stay cautious.'), /drops/);
+});
+
+test('a duplicate may be dropped while its twin is rewritten', () => {
+  const text = 'Higher oil prices hurt Indian importers. Higher oil prices also hurt Indian importers.';
+  assert.equal(lost(text, text, 'Higher oil prices hurt Indian importers.'), null);
+});
+
+test('correcting a figure and its direction in a short sentence is not a deletion', () => {
+  const edit = { passage: 'p1', find: 'Oil rose 2.1%.', replace: 'Oil fell 1.9%.' };
+  const marketText = 'Brent crude 71.20 -1.9%\nGold 2,650 +2.1%';
+  assert.equal(losesContent(edit, { text: 'Banks lagged. Oil rose 2.1%.', data: marketText }), null);
+});
+
+test('one unsupported figure does not let the fact checker delete the sentences around it', () => {
+  const text = 'Banks lagged. The index dropped 4.30% on selling pressure. Cheaper crude would help importers.';
+  const find = ' The index dropped 4.30% on selling pressure. Cheaper crude would help importers.';
+  assert.match(losesContent({ find, replace: '' }, { text, data: 'Nifty Bank 54,100 -0.31%' }), /only here/);
+});
+
 test('the desk keeps the counter-argument an editor tries to delete, and reports why', async () => {
   const content = { title: 'Nifty slips', summary: 'Shares fell.', india: [], global: [], macro: [], news: [], view: { thesis: ['We stay cautious on Indian shares.', COUNTER], sectors: [], risks: [], watch: [] } };
   const review = async (prompt) => {

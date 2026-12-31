@@ -191,7 +191,7 @@ export function checkEdit(edit, { passage, sources, others = [], marketText = ''
   if (replace === find) return { ok: false, reason: 'no change' };
   const isWhole = WHOLE_SENTENCES.test(find.trim());
   if (replace.trim() === '' && !isWhole) return { ok: false, reason: 'may only delete whole sentences' };
-  const loss = isWhole ? losesContent(edit, { text: passage.text, others, data: mayTurn ? marketText : '' }) : null;
+  const loss = losesContent(edit, { text: passage.text, others, data: mayTurn ? marketText : '' });
   if (loss) return { ok: false, reason: loss };
   if (/[<>]/.test(replace)) return { ok: false, reason: 'markup in the replacement' };
   if (/blogspro/i.test(replace)) return { ok: false, reason: 'brand name in the replacement' };
