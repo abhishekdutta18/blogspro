@@ -1,5 +1,17 @@
 [
   {
+    "title": "US equities slip, Asian cues mixed; Indian markets set for cautious open",
+    "date": "2026-12-31",
+    "timestamp": 1798684585608,
+    "excerpt": "US indices closed lower on Wednesday, while Asian markets showed mixed signals with Hang Seng down and Hong Kong trading thin. Indian indices are poised to open lower, reflecting weak breadth, modest FPI inflows and a flat rupee at ₹93.68 per US$.",
+    "fileName": "swarm-hourly-1798684582882.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Global markets slip, rupee steadies as Indian indices brace for open",
     "date": "2026-12-30",
     "timestamp": 1798648483419,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty inches up, Bank Nifty slips as volatility spikes and FPI flows turn mixed",
-    "date": "2026-12-14",
-    "timestamp": 1797244396466,
-    "excerpt": "The Nifty 50 eked out a marginal gain while the Bank Nifty and IT indices fell, amid a rise in India VIX and a modest rupee strengthening. FPI equity inflows offset a small debt outflow, and futures positioning showed net short pressure from foreigners and net long from domestic investors.",
-    "fileName": "swarm-hourly-1797244395569.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
