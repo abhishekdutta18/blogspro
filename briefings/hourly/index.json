@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global markets slip, rupee steadies as Indian indices rise",
+    "date": "2026-12-31",
+    "timestamp": 1798734881882,
+    "excerpt": "US equities fell sharply while Europe edged higher, leaving the dollar weaker and oil higher. Indian markets closed higher on broad sector gains, strong delivery and net foreign inflows, setting the stage for a bullish open on Friday.",
+    "fileName": "swarm-hourly-1798734879257.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty and Sensex close higher on sector breadth, FPI inflows and a firmer rupee",
     "date": "2026-12-31",
     "timestamp": 1798713223167,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "neutral"
-  },
-  {
-    "title": "Morning Brief 15 Dec 2026 Pre Market Setup India",
-    "date": "2026-12-15",
-    "timestamp": 1797302064850,
-    "excerpt": "Global risk assets closed lower on Monday as AI concerns and macro headwinds weighed, while Indian markets ended mixed with weak breadth. Asian futures and currencies will guide the opening tone amid volatile FPI positioning and upcoming US data.",
-    "fileName": "swarm-hourly-1797302064068.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
