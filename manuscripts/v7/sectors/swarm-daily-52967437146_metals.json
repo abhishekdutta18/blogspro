@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-52967437146",
+  "verticalId": "metals",
+  "content": {
+    "manuscript": "It looks like you sent an empty message! How can I help you today?",
+    "brief": "It looks like you sent an empty message! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\n# STRATEGIC SIMULATION: BLACK_SWAN_VOLATILITY | METALS, MINING & MATERIALS (2026-2027 HORIZON)\n\nThe LFY (2025) baseline in industrial metals structural liquidity has collapsed under an asymmetric cross-asset margin cascade, invalidating all dealer GEX profiles. Copper and Platinum Group Metals (PGMs) are exhibiting severe backwardation inversion driven by LME warehouse warrant hoarding and physical delivery squeezes. This is not structural demand growth; it is localized collateral panic. Option-implied volatility surfaces for HG1 (COMEX Copper) have violently unanchored, with 25-delta risk reversals screaming extreme downside put skew while historical-to-implied variance spreads widen by 410 bps over the Q3 2026 moving average.\n\nIn the repo market, General Collateral (GC) rates against base metal inventory receipts have decoupled from SOFR by 75 bps. Prime brokers are aggressively increasing haircuts on tier-2 mining equities by 2500 bps, choking off secondary liquidity in leveraged syndicates. The systemic transmission vector is executing through OTC total return swaps, where counterparty credit value adjustments (CVA) are forcing macro funds to liquidate liquid proxy assets to meet daily margin calls. \n\nFor the 2026 monetary pivot, this commodity supply-chain dislocation acts as a direct inflationary shock, preemptively checkmating central bank rate-cut trajectories. Realized SOFR volatility is repricing the front-end curve, pricing out the anticipated 50 bps easing cycle. Industrial consumers caught naked on long-dated supply are forced into emergency cash-raising, driving corporate commercial paper spreads wider by 180 bps. Alpha generation in this branch is strictly non-linear: long delta-hedged gamma buckets via structured variance swaps, paired with immediate short positioning on high-beta mining operators exhibiting negative free cash flow yields at sub-$3.80/lb copper spot prints.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2026-12-31T13:06:38.565Z"
+}

@@ -1,0 +1,6 @@
+{
+  "verticalId": "industries",
+  "content": "<div id=\"sector-industries\" class=\"institutional-sector\" data-vertical-id=\"industries\">\n<h2>HEAVY INDUSTRIES & MANUFACTURING</h2>\nIt looks like you entered an empty set of curly braces `{}`. \n\nDepending on the context, `{}` can mean a few different things:\n\n* **JSON / JavaScript:** An empty object.\n* **Python:** An empty dictionary (`dict()`).\n* **Mathematics / Set Theory:** An empty set ($\\emptyset$).\n* **String Formatting:** A placeholder for variables (e.g., in Python's `.format()` or f-strings).\n* **C / C++ / Java / C#:** An empty code block.\n\nHow can I help you with this? Feel free to share your code, question, or text!\n</div>",
+  "jobId": "swarm-monthly-52967437146",
+  "timestamp": 1798721643773
+}
