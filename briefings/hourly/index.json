@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty and Sensex close higher on sector breadth, FPI inflows and a firmer rupee",
+    "date": "2026-12-31",
+    "timestamp": 1798713223167,
+    "excerpt": "The Nifty 50 and Sensex ended the year in positive territory, driven by strong gains in IT, auto and metal stocks and a modest easing in volatility. Net foreign inflows in equities and debt, along with a firmer rupee, set a cautiously optimistic tone for the first trading day of 2027.",
+    "fileName": "swarm-hourly-1798713221912.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "neutral"
+  },
+  {
     "title": "US equities slip, Asian cues mixed; Indian markets set for cautious open",
     "date": "2026-12-31",
     "timestamp": 1798684585608,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe and US close higher, Indian markets poised for muted open",
-    "date": "2026-12-14",
-    "timestamp": 1797266015659,
-    "excerpt": "European equities edged up while US indices traded modestly higher, buoyed by tech earnings and a softer dollar. Indian markets ended flat with mixed sector performance, narrow breadth and a slight rise in volatility, setting the stage for a cautious start tomorrow.",
-    "fileName": "swarm-hourly-1797266014780.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
