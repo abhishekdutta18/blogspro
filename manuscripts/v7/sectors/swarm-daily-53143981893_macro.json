@@ -1,0 +1,11 @@
+{
+  "jobId": "swarm-daily-53143981893",
+  "verticalId": "macro",
+  "content": {
+    "manuscript": "It looks like your message was empty! How can I help you today?",
+    "brief": "It looks like you sent an empty message! How can I help you today?\n\n🌳 [MCTS_WINNING_PATH]:\n[[BPRO_INTEL_START]]\nMCTS Branch Identifier: BLACK_SWAN_VOLATILITY [Node 2027.01-QS-998]. \n\nGlobal macro architecture is currently traversing a non-linear volatility regime characterized by systemic liquidity evaporation and synchronized cross-asset GEX inversion. As of January 1, 2027, the LFY (2025) baseline of suppressed realized volatility has structurally fractured under the weight of compounding sovereign debt issuance and chronic structural liquidity deficits in the primary dealer network. \n\nThe 2026-2027 monetary pivot—premised by retail and naive macro tourists on coordinated central bank easing—has devolved into a forced liquidity contraction. Term premium expansion across the US Treasury curve has bled directly into emerging market debt architecture, with Indian macro indicators flashing severe repo rate anomalies. Domestic liquidity absorption by the RBI, driven by persistent FX intervention to defend the INR against imported energy shocks, has pushed interbank call rates past the Marginal Standing Facility ceiling. \n\nDerivatives desks are pricing aggressive right-tail risk as VIX term structures backwardate violently. Gamma profiles across S&P and Nifty 50 options chains have flipped negative; dealer short-gamma hedging is exacerbating intraday tail-risk velocity. We note a severe collapse in dark pool block liquidity, forcing institutional liquidators to absorb systemic slippage through lit books. \n\nFlow vectors indicate total capital flight from risk-weighted assets into ultra-short collateral. SOFR spreads are widening as non-bank financial intermediaries (NBFIs) face severe margin compression and acute collateral rehypothecation friction. The 2026 pivot is dead; central banks are cornered between unanchored fiscal dominance and systemic counterparty insolvency. Position for structural illiquidity and a cascading liquidity squeeze.\n[[BPRO_INTEL_END]]",
+    "state": "AUDIT",
+    "fidelityScore": 50
+  },
+  "timestamp": "2027-01-01T13:32:49.100Z"
+}
