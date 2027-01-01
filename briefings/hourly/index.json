@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips, IT drags, FII futures short, rupee steadies",
+    "date": "2027-01-01",
+    "timestamp": 1798799901999,
+    "excerpt": "The Nifty 50 closed marginally lower at 25,275.50 points, with the IT index leading the decline. Broad market breadth was mixed, FII futures remained net short and the rupee edged stronger to ₹93.56 per dollar. FPI flows showed net equity and debt inflows, while futures positioning hinted at cautious sentiment ahead of the New Year.",
+    "fileName": "swarm-hourly-1798799899153.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "Global cues set tone for Indian open as US markets close lower",
     "date": "2027-01-01",
     "timestamp": 1798770979546,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Europe slides, US markets wobble, Indian indices brace for mixed open",
-    "date": "2026-12-15",
-    "timestamp": 1797352396125,
-    "excerpt": "European equities fell sharply while US indices traded mixed, with the S&P 500 down 0.23% and the Nasdaq up 0.40%. Indian markets closed marginally lower, and the data suggest a cautious start for tomorrow’s session.",
-    "fileName": "swarm-hourly-1797352395288.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
