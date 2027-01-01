@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues set tone for Indian open as US markets close lower",
+    "date": "2027-01-01",
+    "timestamp": 1798770979546,
+    "excerpt": "US equities slipped on the last trading day of 2026, while European indices edged higher and Asian markets showed mixed signals. Indian benchmarks closed higher on strong sector breadth, buoyed by net foreign inflows and a stable rupee.",
+    "fileName": "swarm-hourly-1798770976677.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "neutral"
+  },
+  {
     "title": "Global markets slip, rupee steadies as Indian indices rise",
     "date": "2026-12-31",
     "timestamp": 1798734881882,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "evening",
     "stance": "cautious"
-  },
-  {
-    "title": "Nifty slips marginally as US trade talks temper optimism",
-    "date": "2026-12-15",
-    "timestamp": 1797330802788,
-    "excerpt": "Indian equities edged lower on the day, with the Nifty 50 down 0.12% and the Sensex down 0.17%. Weakening US equities, a firmer rupee and subdued commodity prices set a cautious tone for tomorrow.",
-    "fileName": "swarm-hourly-1797330802025.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
-    "stance": "neutral"
   }
 ]
