@@ -1,5 +1,17 @@
 [
   {
+    "title": "Evening wrap Jan 1 2027 Global close and Indian setup",
+    "date": "2027-01-01",
+    "timestamp": 1798821339810,
+    "excerpt": "US equities trade lower on New Year's Day while Indian markets remain shut until Monday. Treasury yields are firmer, the rupee is stable, and oil has climbed sharply.",
+    "fileName": "swarm-hourly-1798821337304.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "cautious"
+  },
+  {
     "title": "Nifty slips, IT drags, FII futures short, rupee steadies",
     "date": "2027-01-01",
     "timestamp": 1798799901999,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "close",
-    "stance": "cautious"
-  },
-  {
-    "title": "US slide, Europe down, Asia weak – Indian markets brace for a cautious open",
-    "date": "2026-12-16",
-    "timestamp": 1797388484358,
-    "excerpt": "Global equity markets retreated on Tuesday, with the S&P 500, Nasdaq and Dow all slipping more than 1%. European indices mirrored the decline, while Asian futures remain in the red. The Indian pre‑market picture shows modestly lower Nifty and Bank Nifty levels, a thin breadth, and mixed foreign flows, setting the tone for a tentative start.",
-    "fileName": "swarm-hourly-1797388483520.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
     "stance": "cautious"
   }
 ]
