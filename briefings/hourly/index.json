@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global jitters and modest Indian market moves set tone for Jan 4",
+    "date": "2027-01-02",
+    "timestamp": 1798857380916,
+    "excerpt": "US equities slipped and European markets closed higher, while Asian indices were flat. Indian indices closed modestly lower on Friday, reflecting mixed sector breadth, FPI inflows and a slightly stronger rupee.",
+    "fileName": "swarm-hourly-1798857378232.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "morning",
+    "stance": "cautious"
+  },
+  {
     "title": "Evening wrap Jan 1 2027 Global close and Indian setup",
     "date": "2027-01-01",
     "timestamp": 1798821339810,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "evening",
-    "stance": "cautious"
-  },
-  {
-    "title": "Nifty slides 1% as banks and IT bleed, volatility eases",
-    "date": "2026-12-16",
-    "timestamp": 1797417203065,
-    "excerpt": "The Nifty 50 fell 1.02% to 25,666.70 points, led by losses in Bank Nifty and IT. Broad market weakness, a modest drop in India VIX and mixed sector performance were underpinned by FII short positioning and a net equity inflow of over ₹2,700 crore.",
-    "fileName": "swarm-hourly-1797417202239.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "close",
     "stance": "cautious"
   }
 ]
