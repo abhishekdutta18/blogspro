@@ -7,33 +7,42 @@
  * `symbol` is the homepage label (letters and digits only, what frontend/src/lib/markets.js accepts),
  * `yahoo` the chart-API symbol, `style` a display style of home-markets.js, `region` a REGIONS key,
  * `hours` a MARKET_HOURS key of home-markets-schedule.js. Grain and softs futures are quoted in US cents.
+ * `changeFromBars` measures the day's move from daily bars (home-markets.js); CSI 300 has only one, so it keeps Yahoo's.
  * Every Yahoo symbol was checked against the live endpoint before it was added; ^TOPX (Topix) returned 404
  * and TON-USD had an unreliable previous close, so neither is here.
  */
 
+import { DEPTH_HOME_INSTRUMENTS } from './global-depth.js';
+
 export const REGIONS = Object.freeze({
   US: 'United States', CN: 'China', DE: 'Germany', JP: 'Japan', IN: 'India', UK: 'United Kingdom',
-  FR: 'France', IT: 'Italy', CA: 'Canada', BR: 'Brazil', EU: 'Euro area', GLOBAL: 'Global',
+  FR: 'France', IT: 'Italy', CA: 'Canada', BR: 'Brazil', EU: 'Euro area',
+  HK: 'Hong Kong', TW: 'Taiwan', KR: 'South Korea', AU: 'Australia',
+  SG: 'Singapore', ID: 'Indonesia', MY: 'Malaysia', GLOBAL: 'Global',
 });
 
 export const GROUPS = Object.freeze([
   { id: 'indices', title: 'Equity indices', file: 'indices.json' },
+  { id: 'sectors', title: 'Sectors', file: 'sectors.json' },
+  { id: 'stocks', title: 'Large companies', file: 'stocks.json' },
   { id: 'fx', title: 'Currencies', file: 'fx.json' },
+  { id: 'rates', title: 'Rates and credit', file: 'rates.json' },
   { id: 'commodities', title: 'Commodities', file: 'commodities.json' },
   { id: 'crypto', title: 'Crypto', file: 'crypto.json' },
 ]);
 
 const define = (group, rows) => rows.map((row) => Object.freeze({ ...row, group }));
 
+/** The wider instruments that also get a daily forecast (scripts/publish-home-forecasts.js). */
 export const EXTENDED_INSTRUMENTS = Object.freeze([
 ...define('indices', [
   { symbol: 'DJI', yahoo: '^DJI', name: 'Dow Jones', style: 'num', region: 'US', hours: 'US' },
   { symbol: 'RUT', yahoo: '^RUT', name: 'Russell 2000', style: 'num', region: 'US', hours: 'US' },
   { symbol: 'VIX', yahoo: '^VIX', name: 'VIX volatility', style: 'num', region: 'US', hours: 'US' },
-  { symbol: 'SSEC', yahoo: '000001.SS', name: 'Shanghai Composite', style: 'num', region: 'CN', hours: 'CN' },
-  { symbol: 'SZCOMP', yahoo: '399001.SZ', name: 'Shenzhen Component', style: 'num', region: 'CN', hours: 'CN' },
+  { symbol: 'SSEC', yahoo: '000001.SS', name: 'Shanghai Composite', style: 'num', region: 'CN', hours: 'CN', changeFromBars: true },
+  { symbol: 'SZCOMP', yahoo: '399001.SZ', name: 'Shenzhen Component', style: 'num', region: 'CN', hours: 'CN', changeFromBars: true },
   { symbol: 'CSI300', yahoo: '000300.SS', name: 'CSI 300', style: 'num', region: 'CN', hours: 'CN' },
-  { symbol: 'HSI', yahoo: '^HSI', name: 'Hang Seng', style: 'num', region: 'CN', hours: 'CN' },
+  { symbol: 'HSI', yahoo: '^HSI', name: 'Hang Seng', style: 'num', region: 'HK', hours: 'CN', changeFromBars: true },
   { symbol: 'DAX', yahoo: '^GDAXI', name: 'DAX', style: 'num', region: 'DE', hours: 'EU' },
   { symbol: 'FTSE', yahoo: '^FTSE', name: 'FTSE 100', style: 'num', region: 'UK', hours: 'EU' },
   { symbol: 'CAC40', yahoo: '^FCHI', name: 'CAC 40', style: 'num', region: 'FR', hours: 'EU' },
@@ -77,6 +86,12 @@ export const EXTENDED_INSTRUMENTS = Object.freeze([
   { symbol: 'LINKUSDT', yahoo: 'LINK-USD', name: 'Chainlink (LINK)', style: 'usd', region: 'GLOBAL', hours: 'ALWAYS' },
 ]),
 ]);
+
+/**
+ * Everything the 15-minute job publishes and the Markets table lists beside the core set: the instruments above plus the
+ * sectors, companies and extra indices the 08:00 morning brief is written from (global-depth.js), which get no forecast.
+ */
+export const WIDER_INSTRUMENTS = Object.freeze([...EXTENDED_INSTRUMENTS, ...DEPTH_HOME_INSTRUMENTS]);
 
 /**
  * Display names for the core instruments (HOME_INSTRUMENTS), so the homepage Markets table can list core and

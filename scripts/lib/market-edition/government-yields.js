@@ -110,8 +110,8 @@ async function fetchOne(source, fetchImpl, now) {
 }
 
 /** Histories for the countries whose publisher answered; failures are logged by the caller via `onError`. */
-export async function fetchGovernmentYields({ fetchImpl = fetch, now = Date.now(), onError = () => {} } = {}) {
-  const results = await Promise.allSettled(GOVERNMENT_YIELDS.map((source) => fetchOne(source, fetchImpl, now)));
+export async function fetchGovernmentYields({ fetchImpl = fetch, now = Date.now(), onError = () => {}, sources = GOVERNMENT_YIELDS } = {}) {
+  const results = await Promise.allSettled(sources.map((source) => fetchOne(source, fetchImpl, now)));
   return results.flatMap((r) => {
     if (r.status === 'fulfilled') return [r.value];
     onError(r.reason);

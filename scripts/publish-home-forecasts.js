@@ -45,7 +45,8 @@ const YAHOO_CONCURRENCY = 3;
 const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /**
- * Every Markets-table instrument gets a daily forecast. Core instruments go first, so a Yahoo rate limit
+ * The Markets table's core and main wider instruments get a daily forecast; its sectors, companies and extra indices
+ * (WIDER_INSTRUMENTS beyond EXTENDED_INSTRUMENTS) do not. Core instruments go first, so a Yahoo rate limit
  * (which stops the run's requests for the day) only ever leaves wider ones out.
  */
 export const FORECAST_INSTRUMENTS = Object.freeze([...HOME_INSTRUMENTS, ...EXTENDED_INSTRUMENTS]);

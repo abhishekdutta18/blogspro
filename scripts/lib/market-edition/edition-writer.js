@@ -12,7 +12,8 @@ import { cleanList, cleanText, extractJson } from './json-reply.js';
 const STORY_LIMIT = 8;
 export const SECTOR_CALLS = Object.freeze(['overweight', 'neutral', 'underweight']);
 
-const SHARED_RULES = [
+/** Voice and accuracy rules every writer shares. */
+export const WRITER_RULES = Object.freeze([
   'You write for Indian investors. Voice: direct, data-driven, sceptical, no hype, no filler.',
   'Never mention the publication name. Never invent figures: every number you write must appear in MARKET DATA.',
   'Each quote is marked "live" or "closed, <day> session". Describe closed markets in the past tense for that ' +
@@ -27,9 +28,13 @@ const SHARED_RULES = [
     'interplay or "investors should". Say what the data shows or what to watch ("The level to watch is ..."). No em dashes.',
   'Write complete paragraphs of plain text. No markdown, no bullet characters, no headings inside strings.',
   'Every list holds one paragraph per string: fill each slot the shape shows, and keep each key exactly as shown.',
+]);
+
+const SHARED_RULES = Object.freeze([
+  ...WRITER_RULES,
   'Word counts are minimums, not targets: a short paragraph fails the edition. Develop each point with the data, ' +
     'the cause and what it means for Indian investors until it reaches its count.',
-];
+]);
 
 /**
  * A JSON-shape list with one slot per expected paragraph. Models copy the shape literally: a one-item example
@@ -63,9 +68,9 @@ function boardToText(board) {
   return `House stance: ${board.consensus.stance} (board ${board.consensus.agreement}).\n${takes.join('\n')}`;
 }
 
-function prompt(context, task, shape) {
+function prompt(context, task, shape, rules = SHARED_RULES) {
   return [
-    ...SHARED_RULES,
+    ...rules,
     `Edition: ${context.edition.label}, ${context.dateLabel}. ${context.edition.focus}`,
     `MARKET DATA:\n${context.marketText}`,
     ...task,
@@ -278,12 +283,14 @@ const MAX_ATTEMPTS = 2;
  * reserves it, so a long reply is not mistaken for a short one.
  */
 // desk: the daily report's whole brief in one call (daily-desk.js), about 900 words of JSON.
-export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200, desk: 2000 });
+// brief: the 08:00 brief in one call (brief-writer.js), about 1,100 words of JSON.
+export const SECTION_OUTPUT_TOKENS = Object.freeze({ overview: 2600, news: 2400, view: 2200, desk: 2000, brief: 2600 });
 
 /** Below this share of its paragraphs' word floors, a section's first reply is asked for again. */
 const SHORT_SECTION_RATIO = 0.75;
 const DESK_MIN_IDEAS = 3;
 const DESK_MIN_IDEA_WORDS = 40;
+const BRIEF_MIN_WORDS = 800;
 const wordCount = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
 const sumWords = (texts) => texts.reduce((total, text) => total + wordCount(text), 0);
 
@@ -303,6 +310,10 @@ const SECTION_LENGTH = Object.freeze({
   news: (stories) => ({ written: sumWords(stories.map((s) => s.analysis)), floor: stories.length * MIN_WORDS.story }),
   // The brief's ideas carry most of its prose; the prompt asks for 40-60 words each and at least three ideas.
   desk: (d) => ({ written: sumWords(d.ideas.map((i) => i.thesis)), floor: atLeast(d.ideas.length, DESK_MIN_IDEAS) * DESK_MIN_IDEA_WORDS }),
+  brief: (b) => ({
+    written: sumWords([...b.india, ...b.global, ...b.macro, ...b.news.map((s) => s.analysis), ...b.view.thesis, ...b.view.risks, ...b.view.sectors.map((s) => s.reason)]),
+    floor: BRIEF_MIN_WORDS,
+  }),
   view: (v) => ({
     written: sumWords([...v.thesis, ...v.risks]),
     floor: atLeast(v.thesis.length, VIEW_SLOTS.thesis) * MIN_WORDS.thesis + atLeast(v.risks.length, VIEW_SLOTS.risks) * MIN_WORDS.risk,

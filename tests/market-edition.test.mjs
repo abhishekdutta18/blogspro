@@ -395,8 +395,8 @@ test('charts: bars sort, sign and escape; line chart needs two points', () => {
 
   assert.equal(lineChart({ title: 'Nifty 50', points: [{ t: 0, close: 1 }] }), '');
   const line = lineChart({ title: 'Nifty 50', points: [{ t: Date.UTC(2026, 9, 23), close: 100 }, { t: Date.UTC(2026, 10, 20), close: 110 }] });
-  assert.match(line, /<svg viewBox="0 0 360 190" role="img" aria-label="Nifty 50, one month: 100 to 110 \(\+10\.00%\)">/);
-  assert.match(line, /<title>20 Nov: 110<\/title>/);
+  assert.match(line, /<svg viewBox="0 0 360 190" role="img" aria-label="Nifty 50, one month: 100\.00 to 110\.00 \(\+10\.00%\)">/);
+  assert.match(line, /<title>20 Nov: 110\.00<\/title>/);
   assert.deepEqual(niceTicks(0, 100), [0, 50, 100]);
 });
 
@@ -467,7 +467,7 @@ test('fetchMarketSnapshot computes the day change from daily bars, so an after-c
   // Only the Indian groups read bars; the rest keep Yahoo's previous close (FX daily bars are unreliable).
   const spx = groups.flatMap((g) => g.quotes).find((q) => q.symbol === '^GSPC');
   assert.equal(spx.prevClose, 26150.6);
-  const indian = (u) => /%5E(NSE|BSE|CNX|INDIAVIX)/.test(u);
+  const indian = (u) => /%5E(NSE|BSE|CNX|INDIAVIX)|NIFTY_FIN_SERVICE/.test(u);
   assert.ok(urls.filter(indian).every((u) => u.includes('interval=1d&range=5d')), 'Indian session quotes ask for daily bars');
   assert.ok(urls.filter((u) => !indian(u)).every((u) => u.includes('interval=1d&range=1d')), 'other quotes keep range=1d');
 
@@ -512,7 +512,7 @@ test('renderEditionBody line charts end on the live quote when the one-month ser
   const nifty = { symbol: '^NSEI', name: 'Nifty 50', points: [candle(3, 23440.8), candle(27, 25607.2), candle(30, 26150.55)] };
   const quote = { symbol: '^NSEI', name: 'Nifty 50', ok: true, price: 25893.25, change: -257.3, changePct: -0.98, asOf: Date.UTC(2026, 11, 1, 10, 0) };
   const html = renderEditionBody({ markets: [{ id: 'india', title: 'India', quotes: [quote] }], headlines: [], text: null, board: null, histories: [nifty] });
-  assert.match(html, /aria-label="Nifty 50, one month: 23,440\.8 to 25,893\.25 \(\+10\.46%\)"/);
+  assert.match(html, /aria-label="Nifty 50, one month: 23,440\.80 to 25,893\.25 \(\+10\.46%\)"/);
   assert.match(html, /<title>1 Dec: 25,893\.25<\/title><\/circle><\/svg>/);
   assert.match(html, /<title>30 Nov: 26,150\.55<\/title>/, 'the 30 Nov close stays on the line');
 });
@@ -575,7 +575,7 @@ test('generateMarketEdition builds a full edition: 3 board calls, then 3 writer 
   const page = result.renderPage('https://blogspro.in/briefings/hourly/x.html');
   assert.match(page, /Market close · 23 Nov 2026, 16:01 IST/);
   assert.match(page, /Oil relief\. detail/);
-  assert.match(page, /<td><span class="call overweight">overweight<\/span><\/td><td>Demand\.<\/td>/);
+  assert.match(page, /<td><span class="call overweight">Overweight<\/span><\/td><td>Demand\.<\/td>/);
   assert.match(page, /Equity indices/);
   assert.match(page, /<svg viewBox/);
   assert.match(page, /<link rel="canonical" href="https:\/\/blogspro\.in\/briefings\/hourly\/x\.html">/);

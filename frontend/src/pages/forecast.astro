@@ -1,7 +1,7 @@
 ---
 /**
  * Forecast page — /forecast.html. Google TimesFM's five-session forecast with its 80% range for every
- * instrument in the Markets table, picked from a list (the homepage panel follows the Markets table instead),
+ * main index, currency, commodity and crypto in the Markets table, picked from a list (the homepage panel follows the Markets table instead),
  * with a pointer to how the forecasts have done. Data: /data/forecasts.json, refreshed daily on the server.
  */
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -21,7 +21,7 @@ const picker = forecastPickerGroups({ groups, instruments: [...HOME_INSTRUMENTS,
 <BaseLayout title={`Forecast — ${siteConfig.name}`} description="Five-session forecasts with an 80% range for equity indices, currencies, commodities and crypto, made daily by Google TimesFM.">
   <section class="py-8" aria-labelledby="forecast-page-heading">
     <h1 id="forecast-page-heading" class="font-serif text-3xl text-ink">Forecast</h1>
-    <p class="mt-2 text-sm text-ink-2">The next five sessions for every instrument in the Markets table, made once a day around 07:00 IST. Model output, not advice.</p>
+    <p class="mt-2 text-sm text-ink-2">The next five sessions for the main indices, currencies, commodities and crypto, made once a day around 07:00 IST. Model output, not advice.</p>
     <label class="mt-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
       Instrument
       <select class="min-h-11 max-w-full border border-rule bg-transparent px-2 text-ink" data-forecast-picker>

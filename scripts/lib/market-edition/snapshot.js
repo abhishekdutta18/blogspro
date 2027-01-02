@@ -35,6 +35,30 @@ export function saveEditionSnapshot(snapshot, id, { dir = snapshotDir() } = {}) 
   }
 }
 
+const MAX_BRIEF_AGE_MS = 5 * 86_400_000; // a long weekend; anything older is not "the last brief"
+
+/**
+ * The newest saved snapshot of an edition written before `now`, or null. Never throws: the comparison is optional.
+ * Ones from the last 12 hours are skipped, so a rerun on the same morning is compared with the previous day.
+ */
+export function readPreviousSnapshot(editionId, now = Date.now(), { dir = snapshotDir(), minAgeMs = 12 * 3_600_000 } = {}) {
+  try {
+    const files = fs.readdirSync(dir)
+      .filter((name) => name.endsWith('.json') && !name.startsWith('failed-'))
+      .map((name) => ({ file: path.join(dir, name), saved: fs.statSync(path.join(dir, name)).mtimeMs }))
+      .filter(({ saved }) => now - saved <= MAX_BRIEF_AGE_MS)
+      .sort((a, b) => b.saved - a.saved);
+    for (const { file } of files) {
+      const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const age = now - Date.parse(snapshot.at);
+      if (snapshot.edition === editionId && age >= minAgeMs && age <= MAX_BRIEF_AGE_MS) return snapshot;
+    }
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn(`⚠️ [Edition] Previous brief not read: ${error.message}`);
+  }
+  return null;
+}
+
 /**
  * Saves the snapshot attached to a failed edition (EditionIncompleteError.snapshot) as
  * `failed-swarm-<freq>-<now>.json`, so the raw replies behind an unpublished edition can be read.

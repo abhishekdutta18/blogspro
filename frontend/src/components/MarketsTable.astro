@@ -2,8 +2,9 @@
 /**
  * MarketsTable — the homepage Markets section: one cross-asset table with asset-class tabs, a sparkline of
  * today's prices per row, and a larger chart of the instrument picked in the table (Nifty 50 first).
- * It lists the 17 core instruments and the wider set (the ten largest economies' equity indices, more
- * currencies, commodities and crypto) together; rows come from lib/marketRows.js.
+ * It lists the 17 core instruments and the wider set (more equity indices, sectors, large companies, currencies,
+ * commodities and crypto) together; rows come from lib/marketRows.js. The asset-class tabs combine with a country
+ * filter (lib/marketFilter.js). Unfiltered, each group opens on its key rows with a "Show all" button.
  * Core rows are built from a dated snapshot; in the browser, /data/markets.json replaces the figures and the
  * label and supplies the 5-minute chart points (see lib/markets.js, lib/marketChartView.js), re-checked every
  * two minutes. Wider rows start as dashes and fill from /data/markets/<group>.json (lib/marketsExtended.js)
@@ -12,17 +13,19 @@
  */
 import { marketAssets, marketsAsOf } from '../data/marketData';
 import { formatIsoDate } from '../lib/format';
-import { buildMarketGroups, MARKET_CLASSES } from '../lib/marketRows.js';
-import { CORE_DISPLAY, EXTENDED_INSTRUMENTS, REGIONS } from '../../../scripts/lib/market-edition/home-universe.js';
+import { BY_ECONOMY, buildMarketGroups, MARKET_CLASSES } from '../lib/marketRows.js';
+import { ALL, countryOptions } from '../lib/marketFilter.js';
+import { CORE_DISPLAY, REGIONS, WIDER_INSTRUMENTS } from '../../../scripts/lib/market-edition/home-universe.js';
 
 // The chart opens on this instrument; readers pick another from the table.
 const DEFAULT_SYMBOL = 'NSE:NIFTY';
-const groups = buildMarketGroups({ core: CORE_DISPLAY, extended: EXTENDED_INSTRUMENTS, snapshot: marketAssets, regions: REGIONS });
+const groups = buildMarketGroups({ core: CORE_DISPLAY, extended: WIDER_INSTRUMENTS, snapshot: marketAssets, regions: REGIONS });
 const DEFAULT_ROW = groups.flatMap((group) => group.rows).find((row) => row.symbol === DEFAULT_SYMBOL);
 // Built rows carry the snapshot date; in the browser each row gets its own last-trade time.
 const SNAPSHOT_TIME = formatIsoDate(marketsAsOf).replace(/ \d{4}$/, '');
 
-const CLASSES = [{ id: 'all', label: 'All' }, ...MARKET_CLASSES.filter((cls) => groups.some((group) => group.id === cls.id))];
+const CLASSES = [{ id: ALL, label: 'All' }, ...MARKET_CLASSES.filter((cls) => groups.some((group) => group.id === cls.id))];
+const COUNTRIES = [{ id: ALL, label: 'All countries' }, ...countryOptions(groups)];
 const COLUMNS = 7;
 ---
 
@@ -42,6 +45,7 @@ const COLUMNS = 7;
       <span class="text-xs text-ink-3">Latest session, 5-minute closes · times in IST · pick an instrument below</span>
       <button type="button" class="lc-action ml-auto text-xs" data-svg-download="Intraday chart">Download SVG</button>
     </figcaption>
+    <p class="mt-1 min-h-5 text-sm text-ink-2" data-detail-trend></p>
     <div class="relative mt-3" data-detail-plot>
       <svg class="mc-svg overflow-visible" tabindex="0" role="img" aria-label="Intraday chart" data-detail-svg hidden></svg>
       <div class="mc-tip" data-detail-tip hidden>
@@ -52,12 +56,20 @@ const COLUMNS = 7;
     </div>
   </figure>
 
-  <div class="flex flex-wrap gap-x-5 gap-y-2 text-sm mb-4" role="group" aria-label="Filter by asset class">
-    {CLASSES.map((assetClass, index) => (
-      <button type="button" class="market-filter" data-class={assetClass.id} aria-pressed={String(index === 0)}>
-        {assetClass.label}
-      </button>
-    ))}
+  <div class="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm mb-4">
+    <div class="flex flex-wrap gap-x-5 gap-y-2" role="group" aria-label="Filter by asset class">
+      {CLASSES.map((assetClass, index) => (
+        <button type="button" class="market-filter" data-class={assetClass.id} aria-pressed={String(index === 0)}>
+          {assetClass.label}
+        </button>
+      ))}
+    </div>
+    <label class="flex items-center gap-2 text-ink-2 sm:ml-auto">
+      Country
+      <select class="min-h-11 max-w-full border border-rule bg-transparent px-2 text-ink" data-market-country>
+        {COUNTRIES.map((country) => <option value={country.id}>{country.label}</option>)}
+      </select>
+    </label>
   </div>
 
   <div class="overflow-x-auto">
@@ -79,12 +91,12 @@ const COLUMNS = 7;
             <th scope="rowgroup" colspan={COLUMNS} class="pt-6 pb-2 text-left text-xs font-medium uppercase tracking-[0.14em] text-ink-3">{group.title}</th>
           </tr>
           {group.rows.map((row) => (
-            <tr class="market-row border-b border-rule" data-class={row.cls} data-market-symbol={row.symbol} data-market-name={row.name} data-core={row.snapshot ? '' : undefined}>
+            <tr class="market-row border-b border-rule" data-class={row.cls} data-region={row.region} data-market-symbol={row.symbol} data-market-name={row.name} data-key={row.key ? '' : undefined} hidden={!row.key} data-core={row.snapshot ? '' : undefined} data-no-forecast={row.forecast ? undefined : ''}>
               <td class="py-2.5 pr-4">
                 <button type="button" class="market-pick" data-pick aria-pressed={String(row.symbol === DEFAULT_SYMBOL)} aria-label={`Chart ${row.name}`}>
                   <span class="font-medium">{row.name}</span>
                   <span class="ml-2 font-mono text-xs text-ink-3">{row.symbol}</span>
-                  {row.cls === 'indices' && <span class="ml-2 text-xs text-ink-3">{row.regionName}</span>}
+                  {BY_ECONOMY.has(row.cls) && <span class="ml-2 text-xs text-ink-3">{row.regionName}</span>}
                 </button>
               </td>
               <td class="py-2.5 pr-4 text-right font-mono num" data-field="price">{row.snapshot?.price ?? '—'}</td>
@@ -95,9 +107,19 @@ const COLUMNS = 7;
               <td class="py-2.5 text-right font-mono num text-ink-2 hidden md:table-cell" data-field="open">{row.snapshot?.open ?? '—'}</td>
             </tr>
           ))}
+          {group.rows.some((row) => !row.key) && (
+            <tr class="border-b border-rule">
+              <td colspan={COLUMNS}>
+                <button type="button" class="market-more min-h-11" aria-expanded="false" data-market-more={`Show all ${group.rows.length} ${group.title.toLowerCase()}`}>
+                  Show all {group.rows.length} {group.title.toLowerCase()}
+                </button>
+              </td>
+            </tr>
+          )}
         </tbody>
       ))}
     </table>
+    <p class="py-6 text-sm text-ink-3" role="status" data-market-none hidden>No instruments of this type for this country.</p>
   </div>
 
   <p class="mt-4 text-xs text-ink-3">
@@ -115,6 +137,8 @@ const COLUMNS = 7;
     border-bottom: 2px solid transparent;
   }
   .market-filter:hover { color: var(--ink); }
+  .market-more { color: var(--accent); text-underline-offset: 3px; }
+  .market-more:hover { text-decoration: underline; }
   .market-pick { text-align: left; }
   .market-pick:hover .font-medium { text-decoration: underline; text-underline-offset: 3px; }
   .market-pick[aria-pressed='true'] .font-medium { color: var(--accent); }
@@ -130,17 +154,21 @@ const COLUMNS = 7;
   import { watchExtendedMarkets } from '../lib/marketsExtended.js';
   import { createDetailChart, renderSparkline } from '../lib/marketChartView.js';
   import { wireDownloads } from '../lib/svgExport.js';
+  import { loadTrends, trendLine } from '../lib/marketTrends.js';
+  import { wireMarketFilters } from '../lib/marketFilter.js';
 
   const root = document.getElementById('markets');
   if (root) {
     const chart = createDetailChart(root.querySelector('[data-market-detail]'));
     const download = root.querySelector('[data-market-detail] [data-svg-download]');
     wireDownloads(root);
+    wireMarketFilters(root);
     const picks = [...root.querySelectorAll('[data-pick]')];
     const field = (name) => root.querySelector(`[data-detail-${name}]`);
     // Parsed items by symbol: the 5-minute file (core rows) and the 15-minute group files (the rest).
     let core = null;
     let wider = null;
+    let trends = new Map();
     const itemFor = (symbol) => core?.items.get(symbol) ?? wider?.get(symbol) ?? null;
     let selected = picks.find((b) => b.getAttribute('aria-pressed') === 'true')?.closest('tr') ?? null;
 
@@ -153,6 +181,7 @@ const COLUMNS = 7;
       const change = selected.querySelector('[data-field="change"]');
       field('change').textContent = change.textContent;
       const tone = ['text-up', 'text-down'].find((c) => change.classList.contains(c)) ?? '';
+      field('trend').textContent = trendLine(trends.get(selected.dataset.marketSymbol));
       field('change').className = `font-mono num text-sm ${tone}`;
       // Draw once the row's own file has answered, so a core row never says "no prices" while it loads.
       const loaded = selected.hasAttribute('data-core') ? core : wider;
@@ -172,12 +201,16 @@ const COLUMNS = 7;
       // The forecast panel (MarketForecast.astro) follows the same pick. `fmt` lets it format a wider row's
       // figures, which it does not get from the 5-minute file it listens to.
       const symbol = selected.dataset.marketSymbol;
-      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol, name: selected.dataset.marketName, fmt: itemFor(symbol)?.fmt ?? null } }));
+      document.dispatchEvent(new CustomEvent('market:pick', { detail: { symbol, name: selected.dataset.marketName, fmt: itemFor(symbol)?.fmt ?? null, hasForecast: !selected.hasAttribute('data-no-forecast') } }));
     }));
 
     onMarkets((data) => {
       core = data;
       renderSparklines(new Set(data.items.keys()));
+      renderDetail();
+    });
+    loadTrends().then((loaded) => {
+      trends = loaded;
       renderDetail();
     });
     loadLiveMarkets().then((data) => { if (!data) chart.unavailable(); });
@@ -194,21 +227,4 @@ const COLUMNS = 7;
   } else {
     loadLiveMarkets();
   }
-</script>
-
-<script is:inline>
-  (() => {
-    const filters = document.querySelectorAll('.market-filter');
-    // One <tbody> per asset class, so a filter shows or hides a whole group with its heading.
-    const groups = document.querySelectorAll('.market-group');
-    filters.forEach(button => {
-      button.addEventListener('click', () => {
-        const selected = button.dataset.class || 'all';
-        filters.forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-        groups.forEach(group => {
-          group.hidden = selected !== 'all' && group.dataset.class !== selected;
-        });
-      });
-    });
-  })();
 </script>

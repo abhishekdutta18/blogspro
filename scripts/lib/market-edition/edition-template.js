@@ -4,102 +4,31 @@
  * snapshot, not from the model, so the table is right even when the commentary is missing.
  */
 
-import { PERIODS, formatLastTrade, latestQuoteTime, moveText, quotesBySymbol, withLatestClose } from './market-data.js';
+import { DETAIL_GROUP_IDS } from './global-depth.js';
+import { PERIODS, quotesBySymbol, withLatestClose } from './market-data.js';
 import { CHART_STYLES, divergingBarChart, lineChart } from './charts.js';
 import { SHARE_BUTTON } from '../share-button.js';
-import { internalsRows, internalsSessionLabel } from './nse-internals.js';
-import { flowsRows, flowsDateLabel } from './fpi-flows.js';
+import { STANCES } from './view-board.js';
+import { BRIEF_TOP_STYLES, firstSentence, renderBriefTop } from './brief-top.js';
+import { EXPLORER_STYLES, renderMarketExplorer } from './market-explorer.js';
+import { capital, escapeHtml, flowsTable, internalsTable, marketTables, trendTable } from './market-tables.js';
 
-const NUMBER = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const BASIS_POINTS = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
-export function escapeHtml(value) {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function signed(value, suffix = '') {
-  if (value === null || !Number.isFinite(value)) return '—';
-  return `${value > 0 ? '+' : value < 0 ? '−' : ''}${NUMBER.format(Math.abs(value))}${suffix}`;
-}
-
-function direction(value) {
-  if (value === null || !Number.isFinite(value) || value === 0) return 'flat';
-  return value > 0 ? 'up' : 'down';
-}
-
-function quoteRow(q) {
-  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="3" class="na">Unavailable</td></tr>`;
-  const dir = direction(q.change);
-  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}</td>` +
-    `<td class="${dir}">${signed(q.change)}</td><td class="${dir}">${moveText(q)?.replace('-', '−') ?? '—'}</td></tr>`;
-}
-
-function yieldRow(q) {
-  if (!q.ok) return `<tr><th scope="row">${escapeHtml(q.name)}</th><td colspan="2" class="na">Unavailable</td></tr>`;
-  const bp = Number.isFinite(q.changeBp) ? q.changeBp : null;
-  return `<tr><th scope="row">${escapeHtml(q.name)}</th><td>${NUMBER.format(q.price)}%</td>` +
-    `<td class="${direction(bp)}">${bp === null ? '—' : `${bp > 0 ? '+' : bp < 0 ? '−' : ''}${BASIS_POINTS.format(Math.abs(bp))} bp`}</td></tr>`;
-}
-
-/** Bond yields: percent and basis points, then the spreads. */
-function yieldTable(g) {
-  const notes = (g.notes || []).length ? `<ul class="bond-notes">${g.notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>` : '';
-  return `
-    <table class="quotes">
-      <caption>${escapeHtml(g.title)}</caption>
-      <thead><tr><th scope="col">Bond</th><th scope="col">Yield</th><th scope="col">Change</th></tr></thead>
-      <tbody>${g.quotes.map(yieldRow).join('')}</tbody>
-    </table>${notes}`;
-}
-
-function marketTables(groups, period) {
-  return groups.map((g) => (g.kind === 'yield' ? yieldTable(g) : `
-    <table class="quotes">
-      <caption>${escapeHtml(g.title)}${latestQuoteTime(g) ? ` <span class="asof">as of ${escapeHtml(formatLastTrade(latestQuoteTime(g)))}</span>` : ''}</caption>
-      <thead><tr><th scope="col">Instrument</th><th scope="col">Last</th><th scope="col">Change</th><th scope="col">${escapeHtml(period.column)}</th></tr></thead>
-      <tbody>${g.quotes.map(quoteRow).join('')}</tbody>
-    </table>`)).join('');
-}
-
-/** NSE breadth, delivery, futures positioning and put-call ratio for their session, or '' when there are none. */
-function internalsTable(internals) {
-  const rows = internalsRows(internals);
-  if (rows.length === 0) return '';
-  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
-  return `
-    <table class="quotes internals">
-      <caption>NSE internals <span class="asof">${escapeHtml(internalsSessionLabel(internals))}</span></caption>
-      <tbody>${body}</tbody>
-    </table>`;
-}
-
-/** NSDL's net FPI investment and futures trading for its reporting date, or '' when there are none. */
-function flowsTable(fpi) {
-  const rows = flowsRows(fpi);
-  if (rows.length === 0) return '';
-  const body = rows.map(([label, value]) => `<tr><th scope="row">${escapeHtml(label)}</th><td>${escapeHtml(value)}</td></tr>`).join('');
-  return `
-    <table class="quotes internals">
-      <caption>FPI flows <span class="asof">${escapeHtml(flowsDateLabel(fpi))}</span></caption>
-      <tbody>${body}</tbody>
-    </table>`;
-}
-
-function section(title, inner) {
-  return inner ? `<section><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
+function section(title, inner, id = '') {
+  return inner ? `<section${id ? ` id="${id}"` : ''}><h2>${escapeHtml(title)}</h2>${inner}</section>` : '';
 }
 
 const paragraphs = (list = []) => list.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
 const bullets = (list = []) => (list.length ? `<ul>${list.map((p) => `<li>${escapeHtml(p)}</li>`).join('')}</ul>` : '');
-const subsection = (title, list) => (list?.length ? `<h3 class="sub">${escapeHtml(title)}</h3>${paragraphs(list)}` : '');
+/** Paragraphs whose first sentence is bold, so a reader can skim the argument. */
+const skimmable = (list) => list.map((p) => {
+  const lead = firstSentence(p);
+  return `<p><strong class="lead-in">${escapeHtml(lead)}</strong>${escapeHtml(p.trimStart().slice(lead.length))}</p>`;
+}).join('');
+const subsection = (title, list, render = paragraphs) => (list?.length ? `<h3 class="sub">${escapeHtml(title)}</h3>${render(list)}` : '');
 
 // Volatility index: a % move in VIX is not an equity move, so it stays out of the index bars.
-const NON_EQUITY = new Set(['^INDIAVIX']);
+const NON_EQUITY = new Set(['^INDIAVIX', '^VIX', '^VIX3M']);
 
 function dayMoves(markets, ids) {
   return markets
@@ -111,23 +40,26 @@ function dayMoves(markets, ids) {
 
 /** Charts above the tables. Currencies, yields and commodities stay table-only: "up" means different things there. */
 function marketCharts(markets, histories, period) {
-  const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global']) });
+  const indices = divergingBarChart({ title: 'Equity indices', caption: period.caption, items: dayMoves(markets, ['india', 'global', 'europe']) });
+  // Apart from the indices above: at 08:00 IST these are today's moves, India's and the US's are the last session's.
+  const asia = divergingBarChart({ title: 'Asia-Pacific indices', caption: 'latest session vs previous close', items: dayMoves(markets, ['asia']) });
   const sectors = divergingBarChart({ title: 'NSE sectors', caption: period.caption, items: dayMoves(markets, ['sectors']) });
+  const usSectors = divergingBarChart({ title: 'S&P 500 sectors', caption: period.caption, items: dayMoves(markets, ['us-sectors']) });
   // Each line ends on the quote in the table below it: the one-month series can stop a session early.
   const quotes = quotesBySymbol(markets);
   const lines = histories
     .map((h) => lineChart({ title: h.name, points: withLatestClose(h.points, quotes.get(h.symbol)) }))
     .filter(Boolean).join('');
-  const bars = [indices, sectors].filter(Boolean).join('');
+  const bars = [asia, indices, usSectors, sectors].filter(Boolean).join('');
   return [bars && `<div class="charts">${bars}</div>`, lines && `<div class="charts two">${lines}</div>`].filter(Boolean).join('');
 }
 
-function whatHappened(text) {
+function whatHappened(text, render) {
   if (!text) return '';
   return [
-    subsection('India', text.india),
-    subsection('Global markets', text.global),
-    subsection('Rupee, rates and commodities', text.macro),
+    subsection('India', text.india, render),
+    subsection('Global markets', text.global, render),
+    subsection('Rupee, rates and commodities', text.macro, render),
   ].join('');
 }
 
@@ -139,40 +71,88 @@ function storyItem(story) {
   return `<li><h3>${title}</h3><span class="source">${escapeHtml(story.source)}</span>${analysis}</li>`;
 }
 
+/** The price limit code worked out (sector-bands.js), then the event the writer named. */
+const wrongIf = ({ limit, invalidation }) => [limit && `<strong>${escapeHtml(limit)}</strong>`, invalidation && escapeHtml(invalidation)].filter(Boolean).join('<br>');
+
 function sectorCalls(sectors = []) {
   if (sectors.length === 0) return '';
-  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(s.call)}</span></td><td>${escapeHtml(s.reason)}</td></tr>`).join('');
-  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const tested = sectors.some((s) => s.invalidation || s.limit);
+  const rows = sectors.map((s) => `<tr><th scope="row">${escapeHtml(s.name)}</th><td><span class="call ${escapeHtml(s.call)}">${escapeHtml(capital(s.call))}</span></td><td>${escapeHtml(s.reason)}</td>${tested ? `<td>${wrongIf(s)}</td>` : ''}</tr>`).join('');
+  return `<h3 class="sub">Sector calls</h3><table class="calls"><thead><tr><th scope="col">Sector</th><th scope="col">Call</th><th scope="col">Why</th>${tested ? '<th scope="col">Wrong if</th>' : ''}</tr></thead><tbody>${rows}</tbody></table>${sectors.some((s) => s.limit) ? '<p class="asof">Price limits are each index\'s own normal two-week move, from its last 20 sessions.</p>' : ''}`;
 }
 
-function boardDetails(board) {
+function boardDetails(board, open = false) {
   if (!board?.takes?.length) return '';
   const items = board.takes.map((t) =>
-    `<li><strong>${escapeHtml(t.persona)}</strong>: ${escapeHtml(t.stance)}, conviction ${t.conviction}/5. ${escapeHtml(t.points.join(' '))}</li>`).join('');
-  return `<details><summary>How the analyst board voted</summary><ul class="board">${items}</ul></details>`;
+    `<li><strong>${escapeHtml(t.persona)}</strong>: ${escapeHtml(capital(t.stance))}, conviction ${t.conviction}/5. ${escapeHtml(t.points.join(' '))}</li>`).join('');
+  const scored = board.takes.some((t) => t.signals) ? '<p class="asof">Votes are scored from the data by fixed rules, so a small move does not change them.</p>' : '';
+  return `<details${open ? ' open' : ''}><summary>How the analyst board voted</summary><ul class="board">${items}</ul>${scored}</details>`;
 }
 
-function viewSection(view, board) {
+/** "2 cautious, 1 neutral": the votes themselves, since a one-word summary of a split board misleads. */
+export function voteTally(takes = []) {
+  return STANCES.map((stance) => [takes.filter((t) => t.stance === stance).length, stance])
+    .filter(([count]) => count > 0).sort(([a], [b]) => b - a).map(([count, stance]) => `${count} ${stance}`).join(', ');
+}
+
+function viewSection(view, board, id, open = false) {
   const consensus = board?.consensus;
   const badge = consensus
-    ? `<p class="stance"><span class="badge">${escapeHtml(consensus.stance)}</span> Analyst board ${escapeHtml(consensus.agreement)} (${consensus.voters} of 3 views)</p>`
+    ? `<p class="stance"><span class="badge">${escapeHtml(capital(consensus.stance))}</span> Analyst votes: ${escapeHtml(voteTally(board.takes))}</p>`
     : '';
   if (!badge && !view) return '';
   const risks = view?.risks?.length ? `<h3 class="sub">What would change our view</h3>${paragraphs(view.risks)}` : '';
-  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board)}`);
+  return section('Our view', `${badge}${paragraphs(view?.thesis)}${sectorCalls(view?.sectors)}${risks}${boardDetails(board, open)}`, id);
 }
 
-/** The article body (everything below the header); also stored as the edition's content. */
-export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null }) {
-  const stories = text?.news?.length ? text.news : headlines.slice(0, 8);
-  const missing = text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>';
+/** Prices and charts first; the depth behind them goes to "Market detail" after the commentary. */
+function plainMarkets({ markets, histories, period, internals, fpi }) {
+  const headline = markets.filter((g) => !DETAIL_GROUP_IDS.has(g.id));
+  const detail = markets.filter((g) => DETAIL_GROUP_IDS.has(g.id));
+  return {
+    lead: `${marketCharts(markets, histories, period)}${trendTable(markets)}${marketTables(headline, period)}${internalsTable(internals)}${flowsTable(fpi)}`,
+    detail: marketTables(detail, period),
+  };
+}
+
+/** The brief's sections in page order, for its section links. */
+const BRIEF_SECTIONS = Object.freeze([
+  { id: 'markets', label: 'Markets' }, { id: 'recap', label: 'Recap' }, { id: 'news', label: 'News' },
+  { id: 'view', label: 'Our view' }, { id: 'watch', label: 'Watchlist' },
+].map(Object.freeze));
+
+const newsList = (stories) => (stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : '');
+const storiesFor = (text, headlines) => (text?.news?.length ? text.news : headlines.slice(0, 8));
+const missingNote = (text) => (text ? '' : '<p class="note">Commentary is unavailable for this edition; prices and headlines are live.</p>');
+
+/**
+ * The 08:00 brief's page: the tape and verdict first (brief-top.js), then all the market data behind region tabs
+ * (market-explorer.js). It needs this page's CSS, so the stored copy of the edition uses the plain body instead.
+ */
+function interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events, cash }) {
+  const content = [
+    section('Markets', renderMarketExplorer({ markets, histories, period, internals, fpi, now }), 'markets'),
+    section('What happened', whatHappened(text, skimmable), 'recap'),
+    section('News that matters', newsList(storiesFor(text, headlines)), 'news'),
+    viewSection(text?.view || null, board, 'view', true),
+    section('What to watch', bullets(text?.view?.watch), 'watch'),
+  ];
+  const sections = BRIEF_SECTIONS.filter((_, i) => content[i]);
+  return [missingNote(text), renderBriefTop({ markets, text, board, now, sections, changes, events, cash }), ...content].join('\n');
+}
+
+/** The article body (everything below the header); also stored as the edition's content unless `interactive`. */
+export function renderEditionBody({ markets, headlines, text, board, histories = [], period = PERIODS.session, internals = null, fpi = null, interactive = false, now, changes = null, events = [], cash = null }) {
+  if (interactive) return interactiveBody({ markets, headlines, text, board, histories, period, internals, fpi, now, changes, events, cash });
+  const { lead, detail } = plainMarkets({ markets, histories, period, internals, fpi });
   return [
-    missing,
-    section('Markets', `${marketCharts(markets, histories, period)}${marketTables(markets, period)}${internalsTable(internals)}${flowsTable(fpi)}`),
+    missingNote(text),
+    section('Markets', lead),
     section('What happened', whatHappened(text)),
-    section('News that matters', stories.length ? `<ol class="stories">${stories.map(storyItem).join('')}</ol>` : ''),
+    section('News that matters', newsList(storiesFor(text, headlines))),
     viewSection(text?.view || null, board),
     section('What to watch', bullets(text?.view?.watch)),
+    section('Market detail', detail),
   ].join('\n');
 }
 
@@ -192,11 +172,11 @@ h2{font-size:1.35rem;margin:2.5rem 0 1rem;padding-top:1rem;border-top:2px solid 
 .quotes thead th{font-size:.75rem;color:var(--ink-3);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
 .asof{font-weight:400;font-size:.8rem;color:var(--ink-3)}.up{color:var(--pos)}.down{color:var(--neg)}.na{color:var(--ink-3)}
 .stories{padding-left:1.25rem}.stories li{margin-bottom:1.25rem}.source{font-size:.8rem;color:var(--ink-3)}.stories p{margin:.25rem 0 0}
-.badge{display:inline-block;padding:.1rem .6rem;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;text-transform:capitalize;margin-right:.5rem}
+.badge{display:inline-block;padding:.1rem .6rem;border-radius:999px;background:var(--ink);color:var(--bg);font-weight:700;margin-right:.5rem}
 .stance{color:var(--ink-2)}details{margin-top:1rem;color:var(--ink-2)}summary{cursor:pointer}.board li{margin:.5rem 0}
 h3.sub{font-size:1.1rem;margin:1.75rem 0 .5rem}
 .calls{width:100%;border-collapse:collapse;font-size:.92rem;margin:.5rem 0 1rem}.calls th,.calls td{padding:.5rem;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
-.calls thead th{font-size:.75rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}.call{font-weight:700;text-transform:capitalize;white-space:nowrap}
+.calls thead th{font-size:.75rem;color:var(--ink-3);text-transform:uppercase;letter-spacing:.06em}.call{font-weight:700;white-space:nowrap}
 footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.8rem;color:var(--ink-3)}
 @media (max-width:30rem){h1{font-size:1.6rem}.quotes{font-size:.85rem}.quotes th,.quotes td{padding:.35rem .3rem}}
 .pdf-link{font-size:.9rem;margin:.5rem 0 0}
@@ -207,8 +187,23 @@ h1{font-size:20pt}h2{font-size:14pt;break-after:avoid}h3{break-after:avoid}
 .quotes,.calls,.charts svg,figure,.stories li,.board li{break-inside:avoid}p{orphans:3;widows:3}
 a{color:inherit;text-decoration:none}footer{break-inside:avoid}}`;
 
+/** Tags a shared link and search engines read. JSON is escaped so no title can close its script element. */
+function shareMetadata({ title, summary, canonicalUrl, now }) {
+  const article = {
+    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: title, description: summary,
+    ...(canonicalUrl ? { url: canonicalUrl, mainEntityOfPage: canonicalUrl } : {}),
+    ...(now ? { datePublished: now.toISOString() } : {}),
+    publisher: { '@type': 'Organization', name: 'BlogsPro', url: 'https://blogspro.in' },
+  };
+  return `<meta property="og:type" content="article">
+<meta property="og:site_name" content="BlogsPro">
+${canonicalUrl ? `<meta property="og:url" content="${escapeHtml(canonicalUrl)}">` : ''}
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">${JSON.stringify(article).replace(/</g, '\\u003c')}</script>`;
+}
+
 /** Full HTML page for an edition. `extraStyles` adds a layout's own CSS (the daily desk report). */
-export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '' }) {
+export function renderEditionPage({ edition, title, summary, timeLabel, body, canonicalUrl, pdfHref, extraStyles = '', now }) {
   const pageTitle = `${title} — ${edition.label}`;
   const canonical = canonicalUrl ? `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">` : '';
   return `<!DOCTYPE html>
@@ -221,7 +216,8 @@ export function renderEditionPage({ edition, title, summary, timeLabel, body, ca
 <meta property="og:title" content="${escapeHtml(pageTitle)}">
 <meta property="og:description" content="${escapeHtml(summary)}">
 ${canonical}
-<style>${STYLES}${CHART_STYLES}${extraStyles}</style>
+${shareMetadata({ title, summary, canonicalUrl, now })}
+<style>${STYLES}${CHART_STYLES}${EXPLORER_STYLES}${BRIEF_TOP_STYLES}${extraStyles}</style>
 </head>
 <body>
 <main>
@@ -241,4 +237,4 @@ ${body}
 }
 
 // Building blocks shared with the daily desk layout (daily-desk-template.js).
-export { section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable, flowsTable };
+export { escapeHtml, section, paragraphs, bullets, marketTables, marketCharts, whatHappened, storyItem, boardDetails, internalsTable, flowsTable };

@@ -5,6 +5,7 @@
  *   - India G-Secs: the CCIL curve that publish-home-bonds.js already writes to data/bonds.json — read from
  *     disk (the editions run in the same web root), else from the public copy. The 91-day T-bill comes from
  *     CCIL's tenor table; 2Y-30Y are zero-coupon yields of the latest NSS fit, compared with the previous fit.
+ *   - Japan, Germany and the UK, 10-year (only when asked for, `overseas`): each country's official publisher.
  * `notes` carry the spreads and the benchmark bond. A missing or week-old CCIL curve drops the India rows and
  * says so; it is never shown as current.
  */
@@ -12,6 +13,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { nssYield } from '../home-bonds/ccil.js';
 import { dayLabel } from './exchange-calendar.js';
+import { GOVERNMENT_YIELDS, fetchGovernmentYields } from './government-yields.js';
 import { fetchQuotes } from './market-data.js';
 
 export const BOND_GROUP_ID = 'bonds';
@@ -87,13 +89,40 @@ function bondNotes(quotes, bonds) {
   return notes;
 }
 
-/** The bond group for the edition: US rows (with `period`'s Yahoo range), then India rows, plus notes. */
-export async function fetchBondMarket({ fetchImpl = fetch, env = process.env, now = Date.now(), readFile, query } = {}) {
-  const [us, bonds] = await Promise.all([
+const OVERSEAS_10Y = Object.freeze({
+  'GOV:JP': Object.freeze({ name: 'Japan 10Y', publisher: 'Ministry of Finance' }),
+  'GOV:DE': Object.freeze({ name: 'Germany 10Y', publisher: 'Bundesbank' }),
+  'GOV:UK': Object.freeze({ name: 'UK 10Y', publisher: 'Bank of England' }),
+});
+
+/** Official 10-year yields as rows dated to the publisher's latest day; a country that fails or is stale is left out. */
+async function overseasRows(fetchImpl, now) {
+  const series = await fetchGovernmentYields({
+    fetchImpl, now, sources: GOVERNMENT_YIELDS.filter((s) => OVERSEAS_10Y[s.symbol]),
+    onError: (error) => console.warn(`⚠️ [Edition] Overseas yield unavailable: ${error.message}`),
+  });
+  return Object.entries(OVERSEAS_10Y).flatMap(([symbol, { name, publisher }]) => {
+    const points = series.find((s) => s.symbol === symbol)?.points ?? [];
+    const [previous, latest] = points.slice(-2);
+    if (!latest || now - latest.t > MAX_CURVE_AGE_DAYS * DAY_MS) return [];
+    return [{
+      symbol, name, ok: true, kind: 'yield', price: latest.close, changeBp: toBp(latest.close - previous.close),
+      changeBasis: 'vs previous published day', status: `${publisher} yield of ${dayLabel(new Date(latest.t).toISOString().slice(0, 10))}`,
+    }];
+  });
+}
+
+/**
+ * The bond group for the edition: US rows (with `period`'s Yahoo range), then India rows, then with `overseas` the
+ * Japanese, German and UK 10-year yields, plus notes.
+ */
+export async function fetchBondMarket({ fetchImpl = fetch, env = process.env, now = Date.now(), readFile, query, overseas = false } = {}) {
+  const [us, bonds, abroad] = await Promise.all([
     fetchQuotes(US_TREASURIES, { fetchImpl, ...(query ? { query } : {}) }),
     loadIndiaBonds({ env, fetchImpl, ...(readFile ? { readFile } : {}) }),
+    overseas ? overseasRows(fetchImpl, now) : [],
   ]);
   const usRows = us.map((q) => (q.ok ? { ...q, kind: 'yield', changeBp: q.change === null ? null : toBp(q.change) } : { ...q, kind: 'yield' }));
-  const quotes = [...usRows, ...indiaBondRows(bonds, now)];
+  const quotes = [...usRows, ...indiaBondRows(bonds, now), ...abroad];
   return { id: BOND_GROUP_ID, title: 'Government bond yields', kind: 'yield', quotes, notes: bondNotes(quotes, bonds) };
 }

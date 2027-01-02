@@ -1,6 +1,6 @@
 /**
  * Building blocks of the 15-minute extended markets job (scripts/publish-home-markets-extended.js):
- * batched Yahoo requests, so some 40 instruments never hit it at once, and the per-group file, which keeps
+ * batched Yahoo requests, so some 100 instruments never hit it at once, and the per-group file, which keeps
  * the core file's row shape and adds `fetchedAt` (when Yahoo last answered for that row) so the schedule can
  * tell an idle market from one that has not been fetched for a day.
  */

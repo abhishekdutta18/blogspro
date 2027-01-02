@@ -39,7 +39,7 @@ test('fetchMarketSnapshot asks for the period range and snapshotToText names the
   };
   const groups = await fetchMarketSnapshot({ fetchImpl, period: PERIODS.week });
   // Indian groups read the week-over-week change from a month of daily bars (sessionChange); the rest use range=5d.
-  assert.ok(urls.length > 0 && urls.every((u) => u.includes(/%5E(NSE|BSE|CNX|INDIAVIX)/.test(u) ? 'interval=1d&range=1mo' : 'interval=1d&range=5d')));
+  assert.ok(urls.length > 0 && urls.every((u) => u.includes(/%5E(NSE|BSE|CNX|INDIAVIX)|NIFTY_FIN/.test(u) ? 'interval=1d&range=1mo' : 'interval=1d&range=5d')));
   const text = snapshotToText(groups, NOW.getTime(), PERIODS.week);
   assert.match(text, /\+5\.00% over the last 5 sessions/);
   assert.doesNotMatch(text, /vs previous close/);

@@ -52,6 +52,19 @@ test('weekends, lunch breaks and half days', () => {
   assert.equal(exchangeStatus('LSE', Date.UTC(2026, 11, 28, 10, 0)).holiday, 'Boxing Day (substitute day)');
 });
 
+test('2027 holidays: every overseas exchange is shut on 1 January, and an early close ends the session', () => {
+  const newYear = ist(2027, 1, 1, 8);
+  for (const id of ['LSE', 'JPX', 'HKEX', 'KRX', 'SSE', 'TWSE', 'ASX']) {
+    const s = exchangeStatus(id, newYear);
+    assert.equal(s.state, 'holiday', id);
+    assert.equal(s.nextSession, '2027-01-04', id);
+    assert.equal(s.calendarKnown, true, id);
+  }
+  assert.equal(exchangeStatus('NYSE', ist(2027, 1, 1, 21)).state, 'holiday');
+  assert.equal(exchangeStatus('ASX', Date.UTC(2026, 11, 31, 3, 30)).state, 'after-close'); // 14:30 in Sydney, half day
+  assert.equal(exchangeStatus('ASX', Date.UTC(2027, 3, 26, 3, 0)).state, 'open', 'the ASX trades on the 2027 ANZAC Day substitute');
+});
+
 test('zonedTimeToUtc follows daylight saving: 09:30 New York is 14:30Z in winter and 13:30Z in summer', () => {
   assert.equal(zonedTimeToUtc('2026-03-06', '09:30', 'America/New_York'), Date.UTC(2026, 2, 6, 14, 30));
   assert.equal(zonedTimeToUtc('2026-03-09', '09:30', 'America/New_York'), Date.UTC(2026, 2, 9, 13, 30));
@@ -89,7 +102,7 @@ test('a year loaded from the NSE circular counts as known for NSE only', () => {
   const map = nseHolidayMap({ 2027: [{ date: '2027-01-26', name: 'Republic Day' }] });
   assert.deepEqual(map, { '2027-01-26': 'Republic Day' });
   assert.ok(Object.isFrozen(map));
-  for (const ex of Object.values(EXCHANGES).filter((e) => e.id !== 'NSE')) assert.deepEqual(ex.years, [2026], ex.id);
+  for (const ex of Object.values(EXCHANGES).filter((e) => e.id !== 'NSE')) assert.deepEqual(ex.years, [2026, 2027], ex.id);
 });
 
 test('every equity and rates instrument names an exchange; 24-hour markets do not', () => {

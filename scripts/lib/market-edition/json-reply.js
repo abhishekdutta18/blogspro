@@ -197,12 +197,25 @@ export function cleanText(value, max = 1500) {
 // A list item needs at least one letter or digit; "]", "],", '"}' and the like are JSON debris, not text.
 const HAS_WORD = /[\p{L}\p{N}]/u;
 
+const PARAGRAPH_KEY = /^paragraph\b/i;
+
 /**
- * Up to `limit` cleaned strings from an array, skipping empty items and punctuation-only debris. With `split`, an
+ * The text in a list item. Models sometimes wrap a paragraph in an object, keyed by the prompt's own label
+ * ({"paragraph 1 of 2": "..."}) or as {"text": "..."}. An object with several other fields is not guessed at.
+ */
+function textsIn(item) {
+  if (!item || typeof item !== 'object' || Array.isArray(item)) return [item];
+  const entries = Object.entries(item).filter(([, v]) => typeof v === 'string');
+  return entries.length === 1 || entries.every(([key]) => PARAGRAPH_KEY.test(key)) ? entries.map(([, v]) => v) : [];
+}
+
+/**
+ * Up to `limit` cleaned strings from an array (or one object of paragraphs), skipping empty items and punctuation-only debris. With `split`, an
  * item over `max` characters becomes several paragraphs (split at sentence ends) instead of being cut.
  */
 export function cleanList(value, { limit = 5, max = 1500, split = false } = {}) {
-  if (!Array.isArray(value)) return [];
+  if (!value || typeof value !== 'object') return [];
+  const items = (Array.isArray(value) ? value : [value]).flatMap(textsIn);
   const clean = (v) => (split ? splitParagraph(cleanText(v, Number.MAX_SAFE_INTEGER), max) : [cleanText(v, max)]);
-  return value.flatMap(clean).filter((t) => HAS_WORD.test(t)).slice(0, limit);
+  return items.flatMap(clean).filter((t) => HAS_WORD.test(t)).slice(0, limit);
 }

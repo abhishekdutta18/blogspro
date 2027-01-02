@@ -12,14 +12,16 @@
 import { exchangeDate, marketStatus, sessionChange } from './market-data.js';
 
 // The India 10-year G-Sec is left out on purpose: there is no reliable free quote for it.
+// `changeFromBars` measures the move from daily bars: after the close Yahoo's previous close can be a session old (30 Dec
+// 2026: Nifty shown -1.23% for a -0.78% day). It matches what the morning brief does; never set it on a currency.
 // `exchange` (exchange-calendar.js) keeps an index off "live" on its holidays; 24-hour markets have none.
 export const HOME_INSTRUMENTS = Object.freeze([
-  { symbol: 'NSE:NIFTY', yahoo: '^NSEI', style: 'inr', exchange: 'NSE' },
-  { symbol: 'BSE:SENSEX', yahoo: '^BSESN', style: 'inr', exchange: 'NSE' },
-  { symbol: 'NSE:BANKNIFTY', yahoo: '^NSEBANK', style: 'inr', exchange: 'NSE' },
+  { symbol: 'NSE:NIFTY', yahoo: '^NSEI', style: 'inr', exchange: 'NSE', changeFromBars: true },
+  { symbol: 'BSE:SENSEX', yahoo: '^BSESN', style: 'inr', exchange: 'NSE', changeFromBars: true },
+  { symbol: 'NSE:BANKNIFTY', yahoo: '^NSEBANK', style: 'inr', exchange: 'NSE', changeFromBars: true },
   { symbol: 'SPX', yahoo: '^GSPC', style: 'num', exchange: 'NYSE' },
   { symbol: 'IXIC', yahoo: '^IXIC', style: 'num', exchange: 'NYSE' },
-  { symbol: 'NI225', yahoo: '^N225', style: 'num', exchange: 'JPX' },
+  { symbol: 'NI225', yahoo: '^N225', style: 'num', exchange: 'JPX', changeFromBars: true },
   { symbol: 'USDINR', yahoo: 'USDINR=X', style: 'fx2' },
   { symbol: 'EURINR', yahoo: 'EURINR=X', style: 'fx2' },
   { symbol: 'GBPINR', yahoo: 'GBPINR=X', style: 'fx2' },
@@ -200,6 +202,20 @@ export function sessionQuote(quote, daily = null, recent = null) {
   }
   const sessions = isCurrency(quote.symbol) ? dailyFromIntraday(barsOf(recent), quote.exchangeTz || 'UTC') : barsOf(daily);
   return betweenSessions(rest, sessions);
+}
+
+/**
+ * sessionQuote, with the change taken from the daily bars where Yahoo's previous close is wrong (`changeFromBars`).
+ * If that request fails the quote counts as failed, so the previous row stays rather than a wrong move going out; if
+ * Yahoo has no earlier session (it happens for some NSE sector indices) the price shows with its change unknown.
+ */
+export function measuredQuote(instrument, intraday, daily = null, recent = null) {
+  if (!intraday.ok) return intraday;
+  const quote = sessionQuote(intraday, daily, recent);
+  if (!instrument.changeFromBars) return quote;
+  if (!daily?.ok) return { ok: false };
+  const { prevClose, change, changePct } = sessionChange(quote, daily.bars, 1);
+  return { ...quote, prevClose, change, changePct };
 }
 
 /**

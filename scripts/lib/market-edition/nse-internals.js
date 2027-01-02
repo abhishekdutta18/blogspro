@@ -225,13 +225,27 @@ function dayLabel(iso, { year = false } = {}) {
   return year ? `${label} ${d.getUTCFullYear()}` : label;
 }
 
-function futuresLine(who, f, previousSession) {
-  const side = f.net >= 0 ? 'long' : 'short';
-  const longShare = Math.round((f.long / (f.long + f.short)) * 100);
-  const change = f.change === null || !previousSession ? '' :
-    `, net long position ${f.change >= 0 ? 'up' : 'down'} ${COUNT.format(Math.abs(f.change))} contracts since ${dayLabel(previousSession)}`;
-  return `- ${who} index futures: net ${side} ${COUNT.format(Math.abs(f.net))} contracts (long ${longShare}% of positions)${change}`;
+const sideOf = (net) => (net >= 0 ? 'long' : 'short');
+
+/** How the net position moved, in words: writers read "net long position down 5,396" beside a net short as the short shrinking. */
+function futuresChange({ net, change }, previousSession) {
+  if (change === null || !previousSession) return '';
+  const day = dayLabel(previousSession);
+  if (change === 0) return `; unchanged since ${day}`;
+  const before = net - change;
+  if (sideOf(before) !== sideOf(net)) return `; it was net ${sideOf(before)} ${COUNT.format(Math.abs(before))} on ${day}`;
+  const verb = Math.abs(net) > Math.abs(before) ? 'widened' : 'narrowed';
+  return `; the net ${sideOf(net)} ${verb} by ${COUNT.format(Math.abs(change))} contracts from ${COUNT.format(Math.abs(before))} on ${day}`;
 }
+
+function futuresLine(who, f, previousSession) {
+  const longShare = Math.round((f.long / (f.long + f.short)) * 100);
+  return `- ${who} index futures: net ${sideOf(f.net)} ${COUNT.format(Math.abs(f.net))} contracts (long ${longShare}% of positions)${futuresChange(f, previousSession)}`;
+}
+
+/** True when the session was also the nearest option expiry: settlement then distorts delivery and open interest. */
+const isExpirySession = (internals) => Boolean(internals.pcr?.expiry) && internals.pcr.expiry === internals.session;
+const EXPIRY_NOTE = 'Expiry session: settlement and lapsed contracts distort delivery and open-interest changes, so they do not show conviction.';
 
 /** The internals as a MARKET DATA block the writer may cite, or '' when there are none. */
 export function internalsToText(internals) {
@@ -247,7 +261,9 @@ export function internalsToText(internals) {
     lines.push(`- Delivery ${delivery.pct.toFixed(2)}% of traded value${before}`);
   }
   for (const who of PARTICIPANTS) if (futures?.[who]) lines.push(futuresLine(who, futures[who], previousSession));
-  if (pcr?.near !== null && pcr?.near !== undefined) {
+  if (isExpirySession(internals)) {
+    lines.push(`- ${EXPIRY_NOTE}`);
+  } else if (pcr?.near !== null && pcr?.near !== undefined) {
     const all = pcr.all !== null ? `, ${pcr.all.toFixed(2)} across all expiries` : '';
     lines.push(`- Nifty put-call ratio (open interest): ${pcr.near.toFixed(2)} for the ${dayLabel(pcr.expiry)} expiry${all}`);
   }
@@ -279,6 +295,7 @@ export function internalsRows(internals) {
   if (pcr?.near !== null && pcr?.near !== undefined) {
     rows.push(['Nifty put-call ratio (OI)', `${pcr.near.toFixed(2)} for ${dayLabel(pcr.expiry)} expiry${pcr.all !== null ? `, ${pcr.all.toFixed(2)} all expiries` : ''}`]);
   }
+  if (rows.length > 0 && isExpirySession(internals)) rows.push(['Note', EXPIRY_NOTE]);
   return rows;
 }
 
