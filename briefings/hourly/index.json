@@ -1,5 +1,17 @@
 [
   {
+    "title": "Nifty slips marginally as banks and IT weigh, FPI flows turn net positive",
+    "date": "2027-01-02",
+    "timestamp": 1798886133643,
+    "excerpt": "The Nifty 50 closed at 25,275.50, down 0.14%, while the Sensex edged lower by 0.02%. Broad market breadth was mixed, with advances outnumbering declines but delivery ratios falling, and FPI equity and debt inflows turned net positive on the Friday session.",
+    "fileName": "swarm-hourly-1798886129135.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "close",
+    "stance": "cautious"
+  },
+  {
     "title": "Global jitters and modest Indian market moves set tone for Jan 4",
     "date": "2027-01-02",
     "timestamp": 1798857380916,
@@ -585,18 +597,6 @@
     "frequency": "hourly",
     "liveNews": null,
     "edition": "morning",
-    "stance": "cautious"
-  },
-  {
-    "title": "Evening wrap 16 Dec 2026: Indian markets close lower on weak breadth and FPI selling",
-    "date": "2026-12-16",
-    "timestamp": 1797438871533,
-    "excerpt": "Indian equities closed lower on Wednesday as selling pressure across breadth and futures positioning outweighed modest domestic inflows, leaving the Nifty 50 down 0.90 percent to 25666.70 points while the Sensex dropped 1.10 percent to 83528.36 points.",
-    "fileName": "swarm-hourly-1797438870650.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "evening",
     "stance": "cautious"
   }
 ]
