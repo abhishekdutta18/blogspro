@@ -1,5 +1,17 @@
 [
   {
+    "title": "Global cues set tone for Indian markets ahead of Monday open",
+    "date": "2027-01-02",
+    "timestamp": 1798907905350,
+    "excerpt": "European equities edged higher while US indices closed lower on Friday, and Treasury yields rose modestly. The rupee steadied at ₹93.55 per dollar, oil and gold posted gains, and Bitcoin slipped. Indian markets closed lower on Friday, with mixed sector performance and modest foreign flows, pointing to a cautious start on Monday.",
+    "fileName": "swarm-hourly-1798907901763.html",
+    "type": "briefing",
+    "frequency": "hourly",
+    "liveNews": null,
+    "edition": "evening",
+    "stance": "neutral"
+  },
+  {
     "title": "Nifty slips marginally as banks and IT weigh, FPI flows turn net positive",
     "date": "2027-01-02",
     "timestamp": 1798886133643,
@@ -586,17 +598,5 @@
     "liveNews": null,
     "edition": "close",
     "stance": "neutral"
-  },
-  {
-    "title": "US, Europe tumble, Asia steadies; Indian markets set for cautious open",
-    "date": "2026-12-17",
-    "timestamp": 1797474799047,
-    "excerpt": "Global equities closed mixed with the S&P 500 down 0.15% and Nasdaq up 1.48%, while Europe slipped sharply. Asian markets are live, with the Nikkei up 2.54% and Hang Seng down 0.47%. The Indian pre‑market outlook points to a modestly lower open as breadth remains weak and FII futures remain net short.",
-    "fileName": "swarm-hourly-1797474798166.html",
-    "type": "briefing",
-    "frequency": "hourly",
-    "liveNews": null,
-    "edition": "morning",
-    "stance": "cautious"
   }
 ]
